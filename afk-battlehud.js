@@ -383,7 +383,7 @@
 var h=parseInt(localStorage.getItem('afkBvH')||'0',10);
 function apply(px){bv.style.height=px+'px';bv.style.aspectRatio='auto';}
 if(h>120)apply(h);
-var hd=document.createElement('div');hd.id='afk-bv-handle';hd.textContent='↕ 拖曳調整戰鬥框';
+var hd=document.createElement('div');hd.id='afk-bv-handle';hd.textContent='';
 hd.style.cssText='text-align:center;font-size:11px;color:#c9b896;padding:4px 0;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none';
 bv.parentNode.insertBefore(hd,bv.nextSibling);
 var sy=0,sh=0,drag=false;
