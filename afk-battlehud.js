@@ -174,7 +174,7 @@
     s.textContent = [
       '#m-status,#m-stat-modal{display:none;}',   /* 桌機:本外掛完全不出現(桌機有完整的狀態面板) */
       /* 外觀(無條件宣告:沒啟用時 display:none 看不到) —— 沿用上游 #mobile-vitals 的皮,換掉的只是內容 */
-      '#m-status{flex-direction:column;flex:0 0 auto;gap:3px;width:100%;padding:3px 6px 4px;border:1px solid #8d6846;border-radius:4px;background:linear-gradient(180deg,rgba(48,47,57,.98),rgba(28,27,34,.98));box-shadow:0 4px 12px rgba(0,0,0,.72);font-size:11px;color:#e8e2d6;line-height:1.2;}',
+      '#m-status{flex-direction:column;flex:0 0 auto;gap:2px;width:100%;padding:2px 5px 3px;border:1px solid #8d6846;border-radius:4px;background:linear-gradient(180deg,rgba(48,47,57,.98),rgba(28,27,34,.98));box-shadow:0 4px 12px rgba(0,0,0,.72);font-size:10px;color:#e8e2d6;line-height:1.2;}',
       /* 啟用模式①手機:上游手機版面在 → 它就是單欄流裡的一員(sticky 釘頂、order 排到最前) */
       '@media ' + MOBILE_MQ + '{',
       '#mobile-vitals{display:none !important;}',
@@ -191,9 +191,9 @@
       '#m-status .ms-row1{gap:6px 12px;flex-wrap:wrap;}',
       '#m-status .ms-seg{white-space:nowrap;}',
       /* 暱稱可能很長:限寬 + 省略號,免把整列擠爆(其餘欄位都是短數字) */
-      '#m-status #ms-name{display:inline-block;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;color:#fff;font-weight:bold;font-size:12px;}',
+      '#m-status #ms-name{display:inline-block;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;color:#fff;font-weight:bold;font-size:11px;}',
       '#m-status .ms-lv,#m-status .ms-ac,#m-status .ms-mr{color:#b3a893;}',
-      '#m-status #ms-lv{color:#fff;font-size:12px;}',
+      '#m-status #ms-lv{color:#fff;font-size:11px;}',
       '#m-status #ms-ac,#m-status #ms-mr{color:#bfdbfe;font-size:11px;}',
       '#m-status .ms-gold{color:#fbbf24;font-weight:bold;}',
       /* 🔮 席琳標記靠右;只換字色不換整條底色 */
@@ -213,11 +213,11 @@
       '#m-stat-body #status-panel{display:flex !important;width:100% !important;margin:0 !important;}',
       '#m-status .ms-row2{gap:10px;padding:0 3px;}',
       /* 水晶斜切(與 afk-hpbar 桌機條同一套):整條 skewX(-12deg),文字反斜回來才不歪 */
-      '#m-status .ms-bar{position:relative;flex:1 1 0;min-width:0;height:14px;overflow:hidden;transform:skewX(-12deg);border:1px solid #7dd3fc;border-radius:3px;background:#082f49;}',
+      '#m-status .ms-bar{position:relative;flex:1 1 0;min-width:0;height:12px;overflow:hidden;transform:skewX(-12deg);border:1px solid #7dd3fc;border-radius:3px;background:#082f49;}',
       '#m-status .ms-bar-fill{position:absolute;left:0;top:0;bottom:0;width:0%;transition:width .25s;}',
       '#m-status .ms-hp .ms-bar-fill{background:linear-gradient(90deg,#f43f5e,#fb7185,#fecdd3);}',
       '#m-status .ms-mp .ms-bar-fill{background:linear-gradient(90deg,#0284c7,#38bdf8,#e0f2fe);}',
-      '#m-status .ms-bar-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;transform:skewX(12deg);font-size:9px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75);}',
+      '#m-status .ms-bar-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;transform:skewX(12deg);font-size:8px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75);}',
       '#m-status .ms-hp .ms-bar-txt b{color:#fecaca;}',
       '#m-status .ms-mp .ms-bar-txt b{color:#bfdbfe;}',
       /* 經驗值:貼在整條最下緣的細線,不佔高度(絕對定位) */
@@ -275,8 +275,8 @@
     setTxt(el.ac, txt(SRC.ac) || '--');
     setTxt(el.mr, txt(SRC.mr) || '--');
     (function(){var g=(typeof player!=='undefined'&&player)?Number(player.gold):NaN;
-      if(isFinite(g)){var u=['','萬','億','兆','京'],i=0,v=Math.abs(g);
-        while(v>=10000&&i<4){v/=10000;i++;}
+      if(isFinite(g)){var u=['','K','M','B','T','Q'],i=0,v=Math.abs(g);
+        while(v>=1000&&i<5){v/=1000;i++;}
         setTxt(el.gold,(g<0?'-':'')+(i?v.toFixed(2):Math.floor(v).toLocaleString())+u[i]);}
       else setTxt(el.gold, txt(SRC.gold) || '--');})();
     setTxt(el.hp, txt(SRC.hp) || '--');
