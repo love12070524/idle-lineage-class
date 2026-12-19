@@ -17,7 +17,7 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'afk-overhead';
-      el.style.cssText = 'position:fixed;z-index:9400;pointer-events:none;transform:translate(-50%,-100%);text-align:center;width:120px';
+      el.style.cssText = 'position:fixed;z-index:9400;pointer-events:none;transform:translate(-50%,-100%);text-align:center;width:48px';
       el.innerHTML =
         '<div id="afk-oh-title" style="color:#ffffff;font-size:13px;font-weight:900;letter-spacing:2px;text-shadow:0 1px 2px #000;white-space:nowrap"></div>' +
         '<div id="afk-oh-name" style="font-size:13px;font-weight:bold;text-shadow:0 1px 2px #000;white-space:nowrap"></div>' +
