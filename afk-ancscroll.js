@@ -62,12 +62,9 @@
       DB.items[s.id] = {
         // eff 讓核心道具欄顯示「使用」按鈕／雙擊可用（misc 無 eff 不顯示）；
         // 實際使用由本檔包 useItem 攔截。
-        n: '賦予武器強化卷軸', type: 'misc', eff: 'anc_scroll', p: 0, c: s.cls, noJunk: true,
+        n: '賦予卷軸', type: 'misc', eff: 'anc_scroll', p: 0, c: s.cls, noJunk: true,
         img: 'assets/icons/items/對武器施法的卷軸.png', gachaWeight: 0,
-        d: '使用後嘗試將裝備中的武器賦予詞綴，成功率 7%，成功後隨機獲得其一：' +
-           '遠古（傷害+2、魔傷+1）／太初（魔傷+2）／永恆（傷害+4）／不朽（命中+4）／' +
-           '祝福（傷害+1、命中+1、額外魔法點數+2）／詛咒（傷害-1、命中-1、額外魔法點數-2）。' +
-           '失敗僅消耗卷軸、武器不變；遠古系與祝福／詛咒各自覆蓋同家族詞綴。'
+        d: '使用後選擇一件裝備中的武器／防具／飾品（含遺物）賦予詞綴，成功率 7%，成功後隨機獲得遠古／太初／永恆／不朽／祝福／詛咒其一，效果依部位套用。失敗僅消耗卷軸、裝備不變；遠古系與祝福／詛咒各自覆蓋同家族詞綴。'
       };
     });
     return true;
@@ -80,25 +77,80 @@
     try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
   }
 
-  function useScroll(item, scroll) {
-    if (typeof player === 'undefined' || !player || player.dead) return;
-    var wpn = player.eq && player.eq.wpn;
-    if (!wpn) { logSys('<span class="text-red-400">沒有裝備中的武器，無法賦予。</span>'); return; }
-    var d = DB.items[wpn.id];
-    if (!d || d.type !== 'wpn') { logSys('<span class="text-red-400">只能對武器賦予。</span>'); return; }
+  var SLOT_LABEL = { wpn:'武器', offwpn:'副手武器', helm:'頭盔', armor:'盔甲', shield:'盾牌', cloak:'斗篷',
+    tshirt:'T恤', gloves:'手套', boots:'靴子', ring1:'戒指1', ring2:'戒指2', ring3:'戒指3', ring4:'戒指4',
+    amulet:'項鍊', ear1:'耳環1', ear2:'耳環2', belt:'腰帶' };
+  var EFFECT = {
+    wpn: { '遠古':'傷害+2、魔法傷害+1', '太初':'魔法傷害+2', '永恆':'傷害+4', '不朽':'命中+4',
+           '祝福':'傷害+1、命中+1、額外魔法點數+2', '詛咒':'傷害-1、命中-1、額外魔法點數-2' },
+    arm: { '遠古':'傷害減免+2', '太初':'魔防+4', '永恆':'AC-2', '不朽':'迴避+2',
+           '祝福':'AC-1、傷害減免+1', '詛咒':'AC+1、傷害減免-1' },
+    acc: { '遠古':'傷害減免+1、魔防+1', '太初':'魔防+2、額外魔法點數+2', '永恆':'傷害+1、AC-1', '不朽':'傷害+1、命中+1',
+           '祝福':'AC-1、魔防+1', '詛咒':'AC+1、魔防-1' }
+  };
+  function catOf(key, d) {
+    if (key === 'wpn' || key === 'offwpn' || d.type === 'wpn') return 'wpn';
+    if (d.type === 'acc') return 'acc';
+    return 'arm';
+  }
+  function targets() {
+    var out = [];
+    if (!player || !player.eq) return out;
+    Object.keys(player.eq).forEach(function (k) {
+      var e = player.eq[k]; if (!e || !e.id) return;
+      var d = DB.items[e.id]; if (!d) return;
+      if (d.remains || d.doll || d.slot === 'doll') return;
+      if (d.type !== 'wpn' && d.type !== 'arm' && d.type !== 'acc') return;
+      out.push({ key: k, item: e, d: d, cat: catOf(k, d) });
+    });
+    return out;
+  }
+  function applyTo(item, scroll, t) {
     item.cnt = (item.cnt || 1) - 1;
     if (item.cnt <= 0) player.inv = player.inv.filter(function (i) { return i.uid !== item.uid; });
     if (Math.random() >= SUCCESS_RATE) {
-      logSys('<span class="text-slate-400">賦予失敗……' + scroll.label + '之力潰散了，僅消耗 1 張卷軸，武器安然無恙。</span>');
-      refresh();
-      return;
+      logSys('<span class="text-slate-400">賦予失敗……僅消耗 1 張卷軸，裝備安然無恙。</span>');
+      refresh(); return;
     }
     var got = scroll.pool[Math.floor(Math.random() * scroll.pool.length)];
-    wpn[got.family] = got.value;
+    t.item[got.family] = got.value;
     logSys('<span class="text-yellow-300 font-bold">賦予成功！</span>' +
-      (typeof getItemFullName === 'function' ? getItemFullName(wpn) : d.n) +
-      ' <span class="text-slate-400">（' + got.effect + '）</span>');
+      (typeof getItemFullName === 'function' ? getItemFullName(t.item) : t.d.n) +
+      ' <span class="text-slate-400">（' + (EFFECT[t.cat][got.label] || got.effect) + '）</span>');
     refresh();
+  }
+  function closePick() { var m = document.getElementById('afk-ancscroll-modal'); if (m) m.style.display = 'none'; }
+  function useScroll(item, scroll) {
+    if (typeof player === 'undefined' || !player || player.dead) return;
+    var list = targets();
+    if (!list.length) { logSys('<span class="text-red-400">沒有裝備中的武器／防具／飾品，無法賦予。</span>'); return; }
+    var m = document.getElementById('afk-ancscroll-modal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'afk-ancscroll-modal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);padding:12px;box-sizing:border-box;';
+      m.addEventListener('pointerdown', function (e) { if (e.target === m) closePick(); });
+      document.body.appendChild(m);
+    }
+    var rows = list.map(function (t, i) {
+      var name = (typeof getItemFullName === 'function') ? getItemFullName(t.item) : t.d.n;
+      return '<button data-i="' + i + '" style="display:block;width:100%;text-align:left;margin:4px 0;padding:8px;background:#1e293b;border:1px solid #475569;border-radius:6px;color:#e2e8f0;">'
+        + '<span style="color:#fbbf24;">' + (SLOT_LABEL[t.key] || t.key) + '</span> ' + name + '</button>';
+    }).join('');
+    m.innerHTML = '<div style="background:#0f172a;border:1px solid #b45309;border-radius:10px;max-width:480px;width:100%;max-height:88dvh;overflow-y:auto;padding:12px;box-sizing:border-box;">'
+      + '<div style="color:#fde68a;font-weight:bold;margin-bottom:6px;">選擇要賦予的裝備（成功率 7%）</div>' + rows
+      + '<button data-cancel="1" style="display:block;width:100%;margin-top:8px;padding:8px;background:#334155;border:1px solid #475569;border-radius:6px;color:#e2e8f0;">取消</button></div>';
+    m.style.display = 'flex';
+    m.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        closePick();
+        if (b.dataset.cancel) return;
+        var t = list[Number(b.dataset.i)];
+        // 重新確認卷軸與目標仍在（防彈窗期間狀態變動）
+        if (!player.inv.some(function (i) { return i.uid === item.uid; })) return;
+        if (player.eq[t.key] !== t.item) { logSys('<span class="text-red-400">裝備已變動，請重新使用卷軸。</span>'); return; }
+        applyTo(item, scroll, t);
+      });
+    });
   }
 
   function init() {
