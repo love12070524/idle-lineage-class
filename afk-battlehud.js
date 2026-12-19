@@ -378,3 +378,18 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+/* 戰鬥框上下拖曳調整高度 */
+(function(){function init(){var bv=document.getElementById('battle-view');if(!bv||document.getElementById('afk-bv-handle'))return;
+var h=parseInt(localStorage.getItem('afkBvH')||'0',10);
+function apply(px){bv.style.height=px+'px';bv.style.aspectRatio='auto';}
+if(h>120)apply(h);
+var hd=document.createElement('div');hd.id='afk-bv-handle';hd.textContent='↕ 拖曳調整戰鬥框';
+hd.style.cssText='text-align:center;font-size:11px;color:#c9b896;padding:4px 0;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none';
+bv.parentNode.insertBefore(hd,bv.nextSibling);
+var sy=0,sh=0,drag=false;
+hd.addEventListener('pointerdown',function(e){drag=true;sy=e.clientY;sh=bv.getBoundingClientRect().height;hd.setPointerCapture(e.pointerId);});
+hd.addEventListener('pointermove',function(e){if(!drag)return;var nh=Math.max(140,Math.min(window.innerHeight*0.85,sh+(e.clientY-sy)));apply(Math.round(nh));});
+hd.addEventListener('pointerup',function(){drag=false;localStorage.setItem('afkBvH',String(Math.round(bv.getBoundingClientRect().height)));});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,800)});else setTimeout(init,800);
+setInterval(init,3000);})();
