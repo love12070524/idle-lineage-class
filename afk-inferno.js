@@ -4,7 +4,7 @@
 * 上游 v4.0 新增煉獄模式（js/33–js/36）：65 級開啟、五個難度、討伐 1,500 殺後
 * 打追獵者拿戰利品（碎片／結晶／寶箱／餘燼），在席琳神殿兌換席琳結晶。
 * 核心 HUD 只顯示「難度・進度・區域」，玩家看不到還要打多久、收益如何，
-* 血量見底也沒人提醒。本外掛補三件事，全部只讀核心狀態、不改煉獄規則：
+* 血量見底也沒人提醒。本外掛補三件事（另加煉獄經驗倍率，見下）：
 *
 * 1. HUD 追加效率資訊：依本次工作階段實際擊殺速率，估「約 X 分鐘完成討伐」
 * 與「席琳結晶約 Y/時」（用該難度戰利品的兌換價值換算）。
@@ -94,6 +94,27 @@ console.warn('[AFK-inferno] 核心沒有煉獄（infernoWorldKill/infernoUpdateH
 return;
 }
 
+// 煉獄經驗 ×18：核心煉獄沿用瘋狂席琳，applySherineBuff 出怪時已把 mob.exp ×10；
+// 煉獄自然怪再 ×1.8（10×1.8=18）。只動煉獄自然怪，非煉獄／瘋狂席琳不受影響；
+// _afkInfernoExp 旗標防同一隻怪重複套用（變身等路徑會再呼叫 applySherineBuff）。
+// 經驗入帳在 killMob 直接讀 mob.exp，玩家／傭兵／寵物皆同享此倍率。
+if (typeof window.applySherineBuff === 'function' && !window.applySherineBuff._afkInfernoExp) {
+var origSherineBuff = window.applySherineBuff;
+var wrappedSherineBuff = function (idx) {
+var ret = origSherineBuff.apply(this, arguments);
+try {
+var mob = (typeof mapState!== 'undefined' && mapState && mapState.mobs)? mapState.mobs[idx]: null;
+if (mob && mob._infernoNatural && !mob._afkInfernoExp && active()) {
+mob._afkInfernoExp = true;
+mob.exp = Math.floor((mob.exp || 0) * 1.8);
+}
+} catch (e) { /* 經驗倍率失敗不影響出怪 */}
+return ret;
+};
+wrappedSherineBuff._afkInfernoExp = true;
+window.applySherineBuff = wrappedSherineBuff;
+}
+
 var origKill = window.infernoWorldKill;
 window.infernoWorldKill = function () {
 var before = (typeof player!== 'undefined' && player)? (player.infernoKills || 0): 0;
@@ -155,7 +176,7 @@ logSys('<span class="c-sherine">戰利品已可兌換席琳結晶 ×' + total + 
 } catch (e) { /* 輪詢失敗不影響遊戲 */}
 }, 1000);
 
-console.log('[AFK-inferno] hooks OK — 煉獄 HUD 效率估計／低血撤退／兌換提醒已啟用。');
+console.log('[AFK-inferno] hooks OK — 煉獄經驗×18／HUD 效率估計／低血撤退／兌換提醒已啟用。');
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
