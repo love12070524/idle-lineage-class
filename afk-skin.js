@@ -87,6 +87,9 @@
        panel 底緣貼在新版號上方 1.3%,字級同步縮到 1.1vh——三者一起才塞得下(smoke 驗不壓標題/版號)。
        只在 panel 存在時挪(stage 掛 .afk-has-panel,見 ensurePanel)→ 關掉本外掛首頁就是原版版面。 */
     '#login-update-notes{display:none !important;}',
+    /* 首頁圈內整塊(開始遊戲~版權)往下拉 */
+    'body.m-mobile #main-menu{margin-top:7dvh !important;}',
+    'body:not(.m-mobile) #main-menu{top:54% !important;}',
     '#login-art-stage.afk-has-panel #login-meta-layer{top:37.5%;}',
     '#afk-plugin-panel{position:absolute;z-index:5;left:5.8%;width:25.4%;top:19%;bottom:64%;',
       'display:flex;flex-direction:column;align-items:center;justify-content:flex-end;',
