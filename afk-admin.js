@@ -91,16 +91,25 @@
   function init() {
     setInterval(function () {
       var panel = document.getElementById('tab-content-panel');
-      if (!panel || document.getElementById('afk-admin-entry')) return;
-      var btn = document.createElement('button');
-      btn.id = 'afk-admin-entry';
-      btn.type = 'button';
-      btn.textContent = '🛠 管理員面板';
-      btn.style.cssText = 'display:block;width:100%;margin:6px 0;padding:.6em;border-radius:10px;border:1px solid #a21caf;background:linear-gradient(180deg,#2e1065,#1e1b4b);color:#f0abfc;font-size:14px;font-weight:bold;cursor:pointer';
-      btn.addEventListener('click', openAdmin);
-      var titleBtn = document.getElementById('afk-title-entry');
-      if (titleBtn && titleBtn.parentNode) titleBtn.parentNode.insertBefore(btn, titleBtn.nextSibling);
-      else panel.parentNode.insertBefore(btn, panel);
+      if (!panel || !panel.parentNode) return;
+      // 與自訂封號共用同一排容器(afk-title.js 亦同):稱號左、管理右,各佔一半
+      var row = document.getElementById('afk-title-admin-row');
+      if (!row) {
+        row = document.createElement('div');
+        row.id = 'afk-title-admin-row';
+        row.style.cssText = 'display:flex;gap:6px;margin:6px 0';
+      }
+      if (row.parentNode !== panel.parentNode) panel.parentNode.insertBefore(row, panel);
+      var btn = document.getElementById('afk-admin-entry');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'afk-admin-entry';
+        btn.type = 'button';
+        btn.textContent = '🛠 管理員面板';
+        btn.addEventListener('click', openAdmin);
+      }
+      btn.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #a21caf;background:linear-gradient(180deg,#2e1065,#1e1b4b);color:#f0abfc;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
+      if (btn.parentNode !== row) row.appendChild(btn);
     }, 900);
     console.log('[AFK-admin] hooks OK — 管理員面板已啟用。');
   }
