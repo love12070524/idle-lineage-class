@@ -46,20 +46,7 @@
     if (!menu) { console.warn('[AFK-syncinfo] 找不到 #main-menu,原作者/最後同步資訊不顯示。'); return; }
     if (document.getElementById('afk-syncinfo')) return;
     injectCSS();
-    // 頂部:本次更新內容(原作者署名與最後同步時間已依需求移除)
-    var foot = document.createElement('div');
-    foot.id = 'afk-syncinfo';
-    foot.innerHTML =
-      '<div class="afk-si-row" style="color:#fcd34d;font-weight:bold;">✨ 本次更新</div>' +
-      '<div class="afk-si-row">同步上游 v4.0：煉獄模式・雙匕首・新套裝</div>' +
-      '<div class="afk-si-row">100 級轉生系統（席琳神殿・艾蕾娜）</div>' +
-      '<div class="afk-si-row">菁英變異怪・每日懸賞・成就稱號・寶石鑲嵌</div>' +
-      '<div class="afk-si-row">無盡試煉塔・今日熱點・週末活動</div>' +
-      '<div class="afk-si-row">變身大改版：屬性加成・稀有金色・圖鑑收藏</div>' +
-      '<div class="afk-si-row">強化上限 +20・遺物強化卷軸・賦予卷軸</div>' +
-      '<div class="afk-si-row">召喚術 68/72 階上限 2 隻</div>';
-    menu.appendChild(foot);
-    console.log('[AFK-syncinfo] hooks OK — 首頁顯示原作者與加掛版版本號。');
+    console.log('[AFK-syncinfo] hooks OK — 首頁資訊已清空（依需求不顯示更新內容）。');
 
   }
 
