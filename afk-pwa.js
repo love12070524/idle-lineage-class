@@ -19,9 +19,11 @@
  * 另有「程式桶對帳」(reconcileCode)：程式桶桶名固定、換版不倒桶(改動的檔靠 ?v= 換 URL 自然抓新),
  *   每次載入把「本頁實際引用的 js/css 清單」送進 SW,清掉舊 ?v= 殘留,桶不會越長越肥。
  *
- * 沒有「程式更新」UI 的原因：
- *   sw.js 已把導覽文件改 network-first——線上開頁一律最新「殼」,JS 帶 ?v= 換版即換 URL,
- *   「線上＝永遠最新」自動且無條件,不需頁面端偵測落後/強制刷新/讓使用者選自動更新。離線退快取照常。
+ * 「程式更新」UI(2026-12-19 補)：
+ *   sw.js 導覽 network-first 只在「真的重新載入」時生效;手機 APP 切到背景再切回來、
+ *   或長時間掛著不關,頁面根本不重載 → 永遠停在舊版(玩家回報「手機 APP 不會更新」)。
+ *   故本檔定時/切回前景時抓 version.json 比對 code,變了就跳「有新版」橫幅讓玩家自己
+ *   點更新(不強制 reload 打斷戰鬥;reload 前核心 beforeunload 會先存檔)。
  *
  * 設計重點：
  *   - SW 註冊沿用 afk-sw.js;本檔只負責「安裝 UI / 圖桶對帳」。
@@ -207,10 +209,53 @@
     }).catch(function () {});
   }
 
+  // ----- 新版偵測:APP 不重載就永遠舊版,故主動比對 version.json 的 code -----------
+  var baseCode = null;       // 本頁載入時的版本 code(第一次抓到的當基準)
+  var updateSnoozeUntil = 0; // 按「稍後」後暫停提醒到這個時間
+  function showUpdateBanner() {
+    if (document.getElementById('afk-pwa-update')) return;
+    var bar = document.createElement('div');
+    bar.id = 'afk-pwa-update';
+    bar.setAttribute('style', 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99999;background:#1e293b;border:1px solid #f59e0b;border-radius:12px;padding:12px 14px;color:#e2e8f0;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);');
+    bar.innerHTML =
+      '<div style="flex:1;font-size:14px;line-height:1.5;">🆕 <b>有新版可以更新</b><br><span style="font-size:12px;color:#94a3b8;">點更新會重新載入,存檔會先自動保存。</span></div>' +
+      '<button type="button" id="afk-pwa-update-later" style="padding:9px 12px;border-radius:8px;border:1px solid #475569;background:#334155;color:#e2e8f0;cursor:pointer;">稍後</button>' +
+      '<button type="button" id="afk-pwa-update-now" style="padding:9px 14px;border-radius:8px;border:1px solid #16a34a;background:#15803d;color:#fff;font-weight:bold;cursor:pointer;">立即更新</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#afk-pwa-update-now').addEventListener('click', function () { location.reload(); });
+    bar.querySelector('#afk-pwa-update-later').addEventListener('click', function () {
+      updateSnoozeUntil = Date.now() + 30 * 60 * 1000;
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+    });
+  }
+  function checkForUpdate() {
+    if (document.hidden || Date.now() < updateSnoozeUntil) return;
+    fetch('version.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) {
+        if (!v || !v.code) return;
+        if (baseCode === null) { baseCode = v.code; return; }
+        if (v.code !== baseCode) showUpdateBanner();
+      })
+      .catch(function () {});
+  }
+  function watchForNewVersion() {
+    checkForUpdate();  // 先記基準
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {   // 從背景切回 APP:最常見的「以為重開了其實沒重載」
+        if (reg) reg.update().catch(function () {});
+        checkForUpdate();
+      }
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) checkForUpdate(); }); // bfcache 還原
+    setInterval(checkForUpdate, 5 * 60 * 1000);  // 長時間掛著不關也查得到
+  }
+
   function init() {
     injectHead();
     registerInstallSetting();
     bindInstallEvents();
+    if (/^https?:$/.test(location.protocol)) watchForNewVersion();
     if (pwaCapable()) {
       watchUpdates();
     }

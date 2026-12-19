@@ -29,8 +29,8 @@
  *
  * 圖桶失效走 reconcileImages 逐張對帳(見上);不再背景預抓——圖片一律 on-demand 用到才抓、不主動下載整包。
  * ========================================================================== */
-const CODE_VERSION = 'code-5ec7874e93ce';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
-const BUILD_ID     = '1219-1423'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
+const CODE_VERSION = 'code-a3e366261724';   // ← scripts/stamp-sw-version.mjs 自動覆寫,勿手改(只用來讓 sw.js 內容變動→觸發更新偵測,不是桶名)
+const BUILD_ID     = '1219-1718'; // ← stamp 在 CODE_VERSION 變動時一起更新成台灣時間 MMDD-HHMM(僅供畫面辨識版本)
 const IMG_VERSION  = 'img-v3';    // 固定桶名,不再 bump(失效改走逐張對帳,見 reconcileImages)
 const CODE_CACHE = 'code-v1';     // 固定桶名,不隨版本換(檔案以 ?v= 定址;殘留由 reconcileCode 對帳清掉)
 const IMG_CACHE  = IMG_VERSION;
@@ -296,7 +296,9 @@ async function navFirst(e, req) {
   const cache = await caches.open(CODE_CACHE);
   const u = new URL(req.url);
   const putKey = u.origin + u.pathname;
-  const netP = fetch(req).then((res) => {
+  // cache:'no-cache' 強制向伺服器驗證:GitHub Pages 對 index.html 給 max-age=600,
+  //   不加的話發版後 10 分鐘內 network-first 仍可能拿到 HTTP 快取的舊殼。
+  const netP = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
     if (res && res.ok) cache.put(putKey, res.clone()).catch(() => {});
     return res;
   });
