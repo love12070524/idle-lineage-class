@@ -222,11 +222,11 @@
           var def = Math.min(max, Math.max(safe, cur + 1));
           var opts = '';
           for (var t = cur + 1; t <= max; t++) opts += '<option value="' + t + '"' + (t === def ? ' selected' : '') + '>+' + t + (t <= safe ? '（安定）' : '') + '</option>';
-          act += '<div class="col-span-2 flex gap-2 mt-2"><button class="flex-1 btn border-blue-600 bg-blue-900 hover:bg-blue-800 py-3 text-base font-bold text-blue-300 shadow" onclick="executeAutoSafeEnhance(\'' + uid + '\', ' + isEq + ', \'' + scrollId + '\', Number(document.getElementById(\'auto-enh-target\').value))">一鍵強化到指定值</button><select id="auto-enh-target" class="btn border-blue-700 bg-slate-800 text-blue-200 font-bold px-2 py-3 rounded shadow">' + opts + '</select></div>';
+          act += '<div class="col-span-2 w-full btn border-slate-600 bg-slate-800 shadow" style="display:flex;align-items:stretch;gap:0;padding:0;overflow:hidden;box-sizing:border-box"><button class="flex-1 hover:bg-slate-700 py-3 text-base font-bold text-blue-300" style="background:transparent;border:0;cursor:pointer" onclick="executeAutoSafeEnhance(\'' + uid + '\', ' + isEq + ', \'' + scrollId + '\', Number(document.getElementById(\'auto-enh-target\').value))">一鍵強化到指定值</button><select id="auto-enh-target" class="text-blue-200 font-bold px-2 py-3" style="background:rgba(15,23,42,.65);border:0;border-left:1px solid #475569;cursor:pointer;text-align:center">' + opts + '</select></div>';
         } else {
           act += '<div class="col-span-2 text-center text-red-400 font-bold py-3">沒有' + (DB.items[scrollId] ? DB.items[scrollId].n : '遺物專用卷軸') + '。</div>';
         }
-        if (scroll) act += '<label class="col-span-2 flex items-center justify-center gap-2 py-2 text-sm text-slate-300 cursor-pointer"><input type="checkbox" id="afk-same-name-enh"> 同名稱裝備一起強化到指定值</label>';
+        if (scroll) act += '<label class="col-span-2 w-full btn border-slate-600 bg-slate-800 hover:bg-slate-700 py-3 text-base font-bold text-white shadow" style="display:flex;align-items:center;gap:10px;justify-content:center;cursor:pointer;box-sizing:border-box"><input type="checkbox" id="afk-same-name-enh" style="width:20px;height:20px;accent-color:#eab308;cursor:pointer" onchange="this.parentNode.style.borderColor=this.checked?\'#eab308\':\'\';this.parentNode.style.color=this.checked?\'#fde047\':\'\'"> 同名稱裝備一起強化到指定值</label>';
         act += '<button class="col-span-2 w-full btn py-3 bg-slate-700 text-lg font-bold mt-2" onclick="returnToItemModal(\'' + uid + '\', ' + isEq + ')">返回</button>';
         if (actEl) actEl.innerHTML = act;
       };

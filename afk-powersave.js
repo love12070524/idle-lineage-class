@@ -17,12 +17,25 @@
 
     // on() 掛在 sprite ticker 與怪物卡渲染的熱路徑上（每秒數十次），不能每次同步讀 localStorage。
     // 唯一寫入者是本檔 set()（面板勾選），快取不會過期。
-    var _ps = {};
+    var _ps = { noanim: false };
+    // 強制清除舊省電狀態:noanim 曾讓全部變身/主角空白,永久不准再開;
+    // nofx 一次性清掉(之後面板仍可自行勾回),避免舊 localStorage 一直卡住顯示。
+    try {
+        localStorage.setItem('afk_ps_noanim', '0');
+        if (!localStorage.getItem('afk_ps_reset_1220')) {
+            localStorage.setItem('afk_ps_nofx', '0');
+            localStorage.setItem('afk_ps_reset_1220', '1');
+        }
+    } catch (e) {}
     function on(k) {
+        if (k === 'noanim') return false;
         if (k in _ps) return _ps[k];
         try { return (_ps[k] = localStorage.getItem('afk_ps_' + k) === '1'); } catch (e) { return false; }
     }
-    function set(k, v) { try { localStorage.setItem('afk_ps_' + k, v ? '1' : '0'); } catch (e) {} _ps[k] = !!v; }
+    function set(k, v) {
+        if (k === 'noanim') v = false;
+        try { localStorage.setItem('afk_ps_' + k, v ? '1' : '0'); } catch (e) {} _ps[k] = !!v;
+    }
 
     // ① 關戰鬥動畫：包住 8fps ticker 會呼叫的 sprite 函式，開啟時直接 no-op（畫面停在當前幀、不再逐幀動）。
     //   _petAnimApply=寵物/召喚物 sprite(js/22 自己的 ticker,已改間接呼叫讓 wrapper 生效);漏包它=關動畫後召喚物照樣跑(踩過)。
@@ -141,7 +154,7 @@
         //   只會讓「省電模式」跟標題畫面兩邊不一致,不是我們能決定的東西。
         //   音樂/音效無頭環境量不到(沒有使用者手勢→不會播),排最後是依「音訊解碼常駐且切背景不停」推估。
         var opts = [
-            { k: 'noanim', name: '關閉戰鬥動畫', desc: '怪物/玩家/傭兵/寵物/召喚的逐幀動畫停止（傷害/戰鬥數值不變）' },
+            // noanim 已強制清除且不再提供:它會讓主角變身整隻空白
             { k: 'nofx', name: '關閉光暈與濾鏡', desc: '裝備與怪物的發光、畫面濾鏡等裝飾效果關閉' },
             { core: 'vfx', name: '關閉戰鬥特效', desc: '不再播放技能與攻擊的特效動畫' },
             { core: 'vfxnum', name: '關閉傷害數字', desc: '不再跳出傷害/治療的浮動數字' },

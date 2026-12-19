@@ -39,6 +39,8 @@
       '#game-screen *{will-change:auto !important}'
     ].join('');
     s.textContent += '#battle-view .pm-body{animation:none !important}';
+    // 效能優化不得藏主角:變身本體/保底圖/頭上名稱稱號強制可見(只救 visibility/opacity/filter,不改尺寸位置)
+    s.textContent += '#battle-view #player-morph-sprite,#battle-view #player-morph-sprite img.pm-body,#battle-view #afk-dk-fallback,#afk-overhead{visibility:visible !important;opacity:1 !important;filter:none !important}';
     document.head.appendChild(s);
     // updateUI / renderMobs 節流：150ms 內合併成一次（尾隨執行，畫面不掉更新）
     ['updateUI', 'renderMobs'].forEach(function (name) {

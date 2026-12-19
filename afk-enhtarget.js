@@ -74,11 +74,29 @@
         window.showEnhanceOptions = function () {
           var r = origShow2.apply(this, arguments);
           try {
+            // 一鍵強化改成跟上面卷軸/同名稱一樣的整體框框:外框單一全寬框,
+            // 按鈕與目標下拉收進框內(下拉以分隔線區隔),不再是兩個分開的藍框。
+            var sel = document.getElementById('auto-enh-target');
+            var row = sel && sel.parentNode;
+            if (row && row.tagName === 'DIV') {
+              row.className = 'col-span-2 w-full btn border-slate-600 bg-slate-800 shadow';
+              row.style.cssText = 'display:flex;align-items:stretch;gap:0;padding:0;overflow:hidden;box-sizing:border-box';
+              var btn = row.querySelector('button');
+              if (btn) {
+                btn.className = 'flex-1 hover:bg-slate-700 py-3 text-base font-bold text-blue-300';
+                btn.style.cssText = 'background:transparent;border:0;cursor:pointer';
+              }
+              sel.className = 'text-blue-200 font-bold px-2 py-3';
+              sel.style.cssText = 'background:rgba(15,23,42,.65);border:0;border-left:1px solid #475569;cursor:pointer;text-align:center';
+            }
+          } catch (e) {}
+          try {
             var actEl = document.getElementById('modal-actions');
             if (actEl && !document.getElementById('afk-same-name-enh')) {
               var lab = document.createElement('label');
-              lab.style.cssText = 'display:flex;align-items:center;gap:6px;justify-content:center;padding:.5em;color:#cbd5e1;font-size:14px;cursor:pointer';
-              lab.innerHTML = '<input type="checkbox" id="afk-same-name-enh"> 同名稱裝備一起強化到指定值';
+              lab.className = 'col-span-2 w-full btn border-slate-600 bg-slate-800 hover:bg-slate-700 py-3 text-base font-bold text-white shadow';
+              lab.style.cssText = 'display:flex;align-items:center;gap:10px;justify-content:center;cursor:pointer;box-sizing:border-box';
+              lab.innerHTML = '<input type="checkbox" id="afk-same-name-enh" style="width:20px;height:20px;accent-color:#eab308;cursor:pointer" onchange="this.parentNode.style.borderColor=this.checked?\'#eab308\':\'\';this.parentNode.style.color=this.checked?\'#fde047\':\'\'"> 同名稱裝備一起強化到指定值';
               actEl.appendChild(lab);
             }
           } catch (e) {}

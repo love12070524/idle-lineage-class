@@ -48,18 +48,39 @@
     }
     return el;
   }
+  function anchorRect() {
+    // 容器 #player-morph-sprite 原生 height:1px、保底自建時也可能 width:0,
+    // 只看容器 rect 會把名稱稱號一起藏掉。改找實際本體圖/保底圖的有效 rect,
+    // 都沒有就用戰鬥框底部中央當錨點,名稱稱號永遠顯示。
+    var bv = document.getElementById('battle-view');
+    if (!bv || bv.classList.contains('hidden')) return null;
+    var vr = bv.getBoundingClientRect();
+    if (!vr.width || !vr.height) return null;
+    var cands = bv.querySelectorAll('#player-morph-sprite img.pm-body, #afk-dk-fallback, #player-morph-sprite');
+    var best = null;
+    for (var i = 0; i < cands.length; i++) {
+      var r = cands[i].getBoundingClientRect();
+      if (r.width > 10 && r.height > 10 && r.right > vr.left && r.left < vr.right && r.bottom > vr.top && r.top < vr.bottom) {
+        if (!best || r.width * r.height > best.width * best.height) best = r;
+      }
+    }
+    if (best) return best;
+    return { left: vr.left + vr.width * 0.455 - 60, right: vr.left + vr.width * 0.455 + 60,
+             top: vr.bottom - 102, bottom: vr.bottom - 2, width: 120, height: 100 };
+  }
   function render() {
     var gs = document.getElementById('game-screen');
-    var sp = document.querySelector('#battle-view #player-morph-sprite');
     var el = document.getElementById('afk-overhead');
-    if (!gs || gs.classList.contains('hidden') || !sp || typeof player === 'undefined' || !player) {
+    var r = anchorRect();
+    if (!gs || gs.classList.contains('hidden') || !r || typeof player === 'undefined' || !player) {
       if (el) el.style.display = 'none';
       return;
     }
     el = ensureEl();
-    var r = sp.getBoundingClientRect();
-    if (!r.width) { el.style.display = 'none'; return; }
+    if (el.parentNode !== document.body) document.body.appendChild(el);
     el.style.display = 'block';
+    el.style.visibility = 'visible';
+    el.style.opacity = '1';
     el.style.left = (r.left + r.width / 2) + 'px';
     el.style.top = (r.top - 4) + 'px';
     var t = document.getElementById('afk-oh-title');
@@ -110,6 +131,9 @@
     host.appendChild(btn);
   }
   function init() {
+    // 強制清除舊的頭上顯示關閉狀態(名稱/稱號/血條),避免 localStorage 卡住不見
+    try { localStorage.setItem('afkOhTitle', '1'); localStorage.setItem('afkOhName', '1'); localStorage.setItem('afkOhBars', '1'); } catch (e) {}
+    render();
     setInterval(function () {
       var panel = document.getElementById('tab-content-panel');
       if (panel && panel.parentNode) {

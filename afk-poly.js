@@ -271,8 +271,21 @@ _dkSeeded[folder] = true;
 // (afk-offline)、SW 快取/探測失敗任一發生,主角 sprite 從未建立或圖壞掉=全部變身空白。
 // 本保底用自己的 interval,不經那兩層 wrapper:偵測目前變身(套裝優先),核心渲染正常就放行
 // (保留攻擊/技能動作),異常或被擋才強制覆蓋 idle 循環+獨立保底圖。
+function forceClearDisplaySwitches() {
+try {
+if (localStorage.getItem('afk_ps_noanim') === '1') localStorage.setItem('afk_ps_noanim', '0');
+if (!localStorage.getItem('afk_display_reset_1220')) {
+localStorage.setItem('afk_ps_nofx', '0');
+localStorage.setItem('lineage_vfx_off', '0');
+localStorage.setItem('afk_display_reset_1220', '1');
+}
+window.__vfxOff = false;
+if (typeof _applyVfxPref === 'function') _applyVfxPref();
+} catch (e) {}
+}
 function dkFallback() {
 try {
+try { if (localStorage.getItem('afk_ps_noanim') === '1') localStorage.setItem('afk_ps_noanim', '0'); } catch (e) {}
 injectExtraForms();
 var name = null, folder = null;
 if (typeof player !== 'undefined' && player) {
@@ -293,9 +306,17 @@ var bd = sp && sp.querySelector('img.pm-body');
 var blocked = false;
 try { blocked = localStorage.getItem('afk_ps_noanim') === '1'; } catch (e) {}
 try { if (typeof state !== 'undefined' && state && state.ff && !state.ffSmall) blocked = true; } catch (e) {}
-var bodyOk = !!(sp && bd && bd.getAttribute('src') && bd.complete && bd.naturalWidth > 0 &&
-sp.style.display !== 'none' && sp.style.visibility !== 'hidden' &&
-bd.style.display !== 'none' && bd.style.visibility !== 'hidden');
+var bodyOk = false;
+try {
+var br = bd && bd.getBoundingClientRect(), vr = bv.getBoundingClientRect();
+var cs = bd && window.getComputedStyle ? getComputedStyle(bd) : null;
+var scs = sp && window.getComputedStyle ? getComputedStyle(sp) : null;
+bodyOk = !!(sp && bd && bd.getAttribute('src') && bd.complete && bd.naturalWidth > 0 &&
+br && br.width > 10 && br.height > 10 && vr && br.right > vr.left && br.left < vr.right &&
+br.bottom > vr.top && br.top < vr.bottom &&
+(!cs || (cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0)) &&
+(!scs || (scs.display !== 'none' && scs.visibility !== 'hidden' && Number(scs.opacity) > 0)));
+} catch (e) {}
 var isDK = !!DK_FALLBACK[name];
 if (!isDK && !blocked && bodyOk) { if (old) old.remove(); return; } // 核心正常渲染,不干擾動作
 if (isDK) dkSeedCache(folder);
@@ -305,7 +326,7 @@ var ent = (typeof ANIM_MANIFEST !== 'undefined') && ANIM_MANIFEST['assets/morpha
 if (ent && ent.idle_) idleN = ent.idle_;
 } catch (e) {}
 _dkFrame = (_dkFrame + 1) % Math.max(1, idleN);
-var src = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_' + _dkFrame + '.png';
+var src = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_' + _dkFrame + '.png?afkshow=1220';
 if (!sp) {
 sp = document.createElement('div');
 sp.id = 'player-morph-sprite';
@@ -315,6 +336,8 @@ if (sp.parentElement !== bv) bv.appendChild(sp);
 sp.style.display = 'block';
 sp.style.visibility = 'visible';
 sp.style.opacity = '1';
+sp.style.width = '184px';
+sp.style.height = '150px';
 if (!sp.style.left) sp.style.left = 'calc(45.5% - 92px)';
 if (!sp.style.bottom) sp.style.bottom = '2px';
 sp.style.zIndex = '29';
@@ -324,6 +347,7 @@ bd.className = 'pm-body';
 bd.alt = ''; bd.draggable = false;
 sp.appendChild(bd);
 }
+bd.onerror = function () { if (bd.getAttribute('src') !== 'assets/morphanim/%E6%AD%BB%E4%BA%A1%E9%A8%8E%E5%A3%AB/idle_0.png?afkshow=1220') bd.src = 'assets/morphanim/%E6%AD%BB%E4%BA%A1%E9%A8%8E%E5%A3%AB/idle_0.png?afkshow=1220'; };
 if (bd.getAttribute('src') !== src) bd.src = src;
 bd.style.display = 'block';
 bd.style.visibility = 'visible';
@@ -338,12 +362,14 @@ bv.appendChild(old);
 }
 if (old.parentElement !== bv) bv.appendChild(old);
 old.style.cssText = 'position:absolute;left:calc(45.5% - 60px);bottom:2px;height:98px;width:auto;max-width:180px;object-fit:contain;display:block;visibility:visible;opacity:1;image-rendering:pixelated;pointer-events:none;z-index:30';
+old.onerror = function () { if (old.getAttribute('src') !== 'assets/morphanim/%E6%AD%BB%E4%BA%A1%E9%A8%8E%E5%A3%AB/idle_0.png?afkshow=1220') old.src = 'assets/morphanim/%E6%AD%BB%E4%BA%A1%E9%A8%8E%E5%A3%AB/idle_0.png?afkshow=1220'; };
 if (old.getAttribute('src') !== src) old.src = src;
 } catch (e) {}
 }
 
 function init() {
-if (enabled()) { injectExtraForms(); injectStats(); purgeStaleMorphCache(); setInterval(dkFallback, 120); }
+forceClearDisplaySwitches();
+if (enabled()) { injectExtraForms(); injectStats(); purgeStaleMorphCache(); dkFallback(); setInterval(dkFallback, 120); }
 addNpc();
 if (typeof window.getPolyState === 'function' &&!window.getPolyState.__afkPoly) {
 var origGet = window.getPolyState;
