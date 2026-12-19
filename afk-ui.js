@@ -42,8 +42,8 @@
 
   // 把「還沒發出的 back」集中到下一個 task 一次發:同一輪事件裡連關兩層時,
   //   history.back() 是非同步的,逐次比對歷史位置會誤判(第二次看到的還是舊位置)。
-  function scheduleBack(n) {
-    pendingBack += n;
+  //   pendingBack 由 pop() 在 close() 之前先記帳(見 pop),這裡只負責排程發出。
+  function scheduleBack() {
     if (flushing) return;
     flushing = true;
     setTimeout(function () {
@@ -65,8 +65,13 @@
     var i = h ? stack.indexOf(h) : -1;
     if (i < 0) return;
     var doomed = stack.splice(i);        // 自己與壓在自己上面的層一起收(歷史格是連續的)
+    // ⚠ 先記帳再 close:close 回呼裡若立刻 push 新層(例:轉生的雙重確認——第一框按「繼續」
+    //   的 onOk 馬上開第二框),push 看到 pendingBack>0 就 replaceState 重用這一格、不多壓歷史;
+    //   若等 close 完才記帳,新層會先 pushState 佔新格,隨後排程的 history.go(-1) 落到舊格,
+    //   popstate 又把剛開的新層當「序號比目前位置大」立刻關掉——玩家看到的就是按了沒反應。
+    pendingBack += doomed.length;
     for (var k = doomed.length - 1; k >= 0; k--) { try { doomed[k].close(); } catch (e) {} }
-    scheduleBack(doomed.length);
+    scheduleBack();
   };
 
   N.top = function () { return stack.length ? stack[stack.length - 1] : null; };
