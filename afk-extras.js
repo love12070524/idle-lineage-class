@@ -89,7 +89,7 @@ var cost = (player.afkPetEvo + 1) * 200000;
 if ((player.gold || 0) < cost) { alert('金幣不足，需要 ' + cost.toLocaleString() + '。'); return;}
 player.gold -= cost;
 player.afkPetEvo += 1;
-if (typeof logSys === 'function') logSys('🐾 寵物進化為！傷害/命中 +' + player.afkPetEvo + '。');
+if (typeof logSys === 'function') logSys('🐾 寵物進化為' + PET_STAGES[player.afkPetEvo] + '！傷害/命中 +' + player.afkPetEvo + '。');
 if (typeof calcStats === 'function') calcStats();
 openPetGuild();
 };
@@ -140,10 +140,15 @@ kills: player.afkEliteKills || 0
 }));
 } catch (e) {}
 }
+var _offlineTries = 0;
 function offlineReport() {
 try {
 var raw = localStorage.getItem('afkLastSeen');
-if (!raw || typeof player === 'undefined' ||!player) return;
+if (!raw) return;
+if (typeof player === 'undefined' ||!player) {
+if (++_offlineTries <= 90) setTimeout(offlineReport, 2000);
+return;
+}
 var prev = JSON.parse(raw);
 var mins = Math.floor((Date.now() - prev.t) / 60000);
 if (mins < 5) return;
@@ -152,6 +157,7 @@ overlay('afk-offline-ov', '🌙 離線收益報告',
 '<div style="line-height:1.9">離線時間：約 ' + mins + ' 分鐘<br>' +
 '金幣變化：' + (dg >= 0? '+': '') + dg.toLocaleString() + '<br>' +
 '等級：Lv.' + prev.lv + ' → Lv.' + (player.lv || 1) + '</div>');
+snapshot();
 } catch (e) {}
 }
 function init() {
@@ -165,7 +171,7 @@ window.gainItem = function (id) {
 var r = origGain.apply(this, arguments);
 try {
 var d = typeof DB!== 'undefined' && DB.items[id];
-var name = d? d.name: String(id);
+var name = d? (d.n || d.name || String(id)): String(id);
 if (watchList().some(function (w) { return name.indexOf(w) >= 0;})) dropAlert(name);
 } catch (e) {}
 return r;
@@ -182,6 +188,10 @@ var pet = player.afkPetEvo || 0;
 var glv = player.afkGuild? player.afkGuild.lv: 0;
 player.d.extraDmg = (player.d.extraDmg || 0) + pet + Math.floor(glv / 2);
 player.d.extraHit = (player.d.extraHit || 0) + pet;
+if (glv > 0 && player.mhp) {
+player.mhp = Math.floor(player.mhp * (1 + glv / 100));
+if (player.hp > player.mhp) player.hp = player.mhp;
+}
 }
 } catch (e) {}
 return r;
@@ -194,7 +204,7 @@ window.getItemFullName = function (item) {
 var r = origName.apply(this, arguments);
 try {
 var d = item && typeof DB!== 'undefined' && DB.items[item.id];
-if (d && (d.type === 'weapon' || d.type === 'armor' || d.type === 'acc')) {
+if (d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc')) {
 r += ' <span style="color:#f5c542">[評分 ' + gearScore(d, item.en) + ']</span>';
 }
 } catch (e) {}
