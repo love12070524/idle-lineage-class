@@ -281,6 +281,7 @@ return r;
 };
 window.interactNPC.__afkPoly = true;
 }
+try { if (DB.items.scroll_poly) DB.items.scroll_poly.img = 'assets/icons/items/變形卷軸.png'; } catch (e) {}
 console.log('[AFK-poly] hooks OK — 變身卷軸大改版，入口席琳神殿薇拉。');
 }
 

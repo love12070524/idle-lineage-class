@@ -136,6 +136,22 @@
         }
       } catch (e) {}
     }, 1500);
+    if (typeof window.useItem === 'function' && !window.useItem.__afkPanacea) {
+      var origUse = window.useItem;
+      window.useItem = function (u) {
+        var item = (player && player.inv || []).find(function (x) { return x.uid === u; });
+        var d = item && DB.items[item.id];
+        if (d && d.eff === 'panacea' && player) {
+          var before = player.panaceaUsed || 0;
+          player.panaceaUsed = Math.max(0, before - 40);
+          var r = origUse.apply(this, arguments);
+          player.panaceaUsed = before + Math.max(0, (player.panaceaUsed || 0) - Math.max(0, before - 40));
+          return r;
+        }
+        return origUse.apply(this, arguments);
+      };
+      window.useItem.__afkPanacea = true;
+    }
     console.log('[AFK-mobimgfix] hooks OK — 缺圖怪物補圖已啟用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
