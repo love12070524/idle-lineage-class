@@ -211,12 +211,13 @@
       '#m-stat-body{width:100%;}',
       /* 這個面板在手機被核心藏起來,移進彈窗要強制顯示 */
       '#m-stat-body #status-panel{display:flex !important;width:100% !important;margin:0 !important;}',
-      '#m-status .ms-row2{gap:8px;}',
-      '#m-status .ms-bar{position:relative;flex:1 1 0;min-width:0;height:20px;overflow:hidden;border:1px solid #5f5148;border-radius:2px;background:#15151b;}',
+      '#m-status .ms-row2{gap:10px;padding:0 3px;}',
+      /* 水晶斜切(與 afk-hpbar 桌機條同一套):整條 skewX(-12deg),文字反斜回來才不歪 */
+      '#m-status .ms-bar{position:relative;flex:1 1 0;min-width:0;height:20px;overflow:hidden;transform:skewX(-12deg);border:1px solid #7dd3fc;border-radius:3px;background:#082f49;}',
       '#m-status .ms-bar-fill{position:absolute;left:0;top:0;bottom:0;width:0%;transition:width .25s;}',
-      '#m-status .ms-hp .ms-bar-fill{background:#dc2626;}',
-      '#m-status .ms-mp .ms-bar-fill{background:#2563eb;}',
-      '#m-status .ms-bar-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75);}',
+      '#m-status .ms-hp .ms-bar-fill{background:linear-gradient(90deg,#f43f5e,#fb7185,#fecdd3);}',
+      '#m-status .ms-mp .ms-bar-fill{background:linear-gradient(90deg,#0284c7,#38bdf8,#e0f2fe);}',
+      '#m-status .ms-bar-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5px;transform:skewX(12deg);font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75);}',
       '#m-status .ms-hp .ms-bar-txt b{color:#fecaca;}',
       '#m-status .ms-mp .ms-bar-txt b{color:#bfdbfe;}',
       /* 經驗值:貼在整條最下緣的細線,不佔高度(絕對定位) */
@@ -258,6 +259,18 @@
     try { if (window.state && state.ff && !state.ffSmall) return; } catch (e) {}
 
     setTxt(el.name, txt(SRC.name) || txt(SRC.nameFallback) || '--');
+    // 名稱依性向變色:桌機 st-class 由 afk-hpbar 上色,但這裡只鏡射文字、顏色寫死白色,
+    // 手機上永遠看不到變色 → 同一套公式自己算(正義漸藍/中立白/邪惡漸紅,滿值發光)。
+    try {
+      var av = (typeof player !== 'undefined' && player) ? Math.max(-32767, Math.min(32767, player.alignmentValue || 0)) : 0;
+      var at = av / 32767;
+      var ac = at > 0.05 ? 'rgb(' + Math.round(255 - 180 * at) + ',' + Math.round(255 - 80 * at) + ',255)'
+        : (at < -0.05 ? 'rgb(255,' + Math.round(255 + 200 * at) + ',' + Math.round(255 + 200 * at) + ')' : '#ffffff');
+      if (el.name && el.name.style.color !== ac) el.name.style.color = ac;
+      var glow = Math.abs(at) > 0.9 ? '0 0 6px ' + ac : '';
+      if (el.name && el.name.style.textShadow !== glow) el.name.style.textShadow = glow;
+      if (el.name) el.name.title = '性向 ' + (av > 0 ? '正義 +' + av : (av < 0 ? '邪惡 ' + av : '中立'));
+    } catch (e) {}
     setTxt(el.lv, txt(SRC.lv) || '--');
     setTxt(el.ac, txt(SRC.ac) || '--');
     setTxt(el.mr, txt(SRC.mr) || '--');
