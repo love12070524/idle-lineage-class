@@ -131,12 +131,11 @@ function addEntrance() {
 try {
 if (typeof MAP_CATEGORIES !== 'undefined' && Array.isArray(MAP_CATEGORIES.special) &&
 !MAP_CATEGORIES.special.some(function (m) { return m.v === 'afk_tower'; })) {
-MAP_CATEGORIES.special.push({ v: 'afk_tower', t: '🗼 無盡試煉塔', c: '#fbbf24' });
+MAP_CATEGORIES.special.push({ v: 'afk_tower', t: '無盡試煉塔', c: '#fbbf24' });
 }
 if (typeof MAP_REGIONS !== 'undefined') {
-var region = MAP_REGIONS.find(function (r) { return r.key === 'sherine'; });
-if (region && !region.maps.some(function (m) { return m.v === 'afk_tower'; })) {
-region.maps.push({ v: 'afk_tower', t: '🗼 無盡試煉塔' });
+if (!MAP_REGIONS.some(function (r) { return r.key === 'afk_tower_region'; })) {
+MAP_REGIONS.push({ key: 'afk_tower_region', label: '無盡試煉塔', maps: [{ v: 'afk_tower', t: '無盡試煉塔' }] });
 }
 }
 } catch (e) {}

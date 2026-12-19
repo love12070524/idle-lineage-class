@@ -64,7 +64,7 @@ var opt = sel.querySelector('option[value="__afk_hotspot"]');
 if (!opt) {
 opt = document.createElement('option');
 opt.value = '__afk_hotspot';
-sel.appendChild(opt);
+sel.insertBefore(opt, sel.firstChild);
 if (!sel.__afkHotspotHook) {
 sel.__afkHotspotHook = true;
 sel.addEventListener('change', function () {
@@ -73,7 +73,7 @@ if (sel.value === '__afk_hotspot') setTimeout(function () { window.__afkHotspotG
 }
 }
 var h = todayHotspot();
-opt.textContent = h ? ('🔥 今日熱點：' + h.t) : '🔥 今日熱點';
+opt.textContent = h ? ('今日熱點：' + h.t) : '今日熱點';
 opt.disabled = !enabled();
 } catch (e) {}
 }
