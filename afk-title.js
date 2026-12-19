@@ -103,7 +103,7 @@
         if (!btn) {
           btn = document.createElement('button');
           btn.id = 'afk-title-entry'; btn.type = 'button';
-          btn.textContent = '👑 自訂封號';
+          btn.textContent = '自訂封號';
           btn.addEventListener('click', openPicker);
         }
         btn.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';

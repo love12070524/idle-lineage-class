@@ -181,7 +181,7 @@
         btn = document.createElement('button');
         btn.id = 'afk-admin-entry';
         btn.type = 'button';
-        btn.textContent = '🛠 管理員面板';
+        btn.textContent = '管理員面板';
         btn.addEventListener('click', openAdmin);
       }
       btn.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #a21caf;background:linear-gradient(180deg,#2e1065,#1e1b4b);color:#f0abfc;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';

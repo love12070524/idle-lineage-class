@@ -49,19 +49,30 @@ function boostObj(obj, nested) {
   });
 }
 
-/* 說明文字數字同步：×N 倍率增益部分×2、N% ×2上限100、其餘正數×2；
- * 秒數（持續/間隔）與門檻語意無法由文字判斷，一律不動，避免顯示與實際不符。 */
+/* 說明文字數字同步：×N／N倍 倍率增益部分×2、N% ×2上限100、+N／N點·HP·MP ×2；
+ * 補涵蓋格式：雙擊/穿透/格檔 N（機率類 ×2上限100）、AC-N（防禦負值加倍，
+ * 但「AC-0～AC-6」範圍門檻不動）、傷害/攻擊力 -N（減傷/削弱敵方，加倍）、
+ * ER÷N（drPerEr 減半，除數同步減半）。
+ * 不動：秒數（持續/間隔）、門檻（HP大於N、防禦N以下）、消耗（消耗 MP N／消耗 N 點）、
+ * 每 N 點<屬性> 的換算門檻（只放大後面的收益，避免淨效果不變）、層數/次數/等級、
+ * 負面懲罰（如 MR-100 不加重）。 */
 function boostDesc(text) {
   if (!text) return text;
   return String(text).replace(
-    /×\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*%|([+＋])\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)(\s*(?:點|HP|MP))/g,
-    function (m, mult, pct, sign, plusNum, plainNum, unit) {
-      if (mult != null) {
-        var mv = parseFloat(mult);
+    /(每\s*\d+(?:\.\d+)?\s*點(?:體質|敏捷|力量|智力|精神|魅力))|(消耗\s*\d+(?:\.\d+)?\s*點)|×\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*倍|(\d+(?:\.\d+)?)\s*%|(雙擊|穿透|格檔)\s*(\d+(?:\.\d+)?)|(^|[^～\d])AC-(\d+(?:\.\d+)?)(?!～)|(傷害|攻擊力)(\s*永久)?\s*-\s*(\d+(?:\.\d+)?)|ER÷(\d+(?:\.\d+)?)|([+＋])\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)(\s*(?:點|HP|MP))/g,
+    function (m, keepPer, keepCost, mult, times, pct, rateWord, rateNum, acPre, acNum, negWord, negPerm, negNum, erDiv, sign, plusNum, plainNum, unit) {
+      if (keepPer != null || keepCost != null) return m;
+      if (mult != null || times != null) {
+        var mv = parseFloat(mult != null ? mult : times);
         var nv = mv > 1 ? 1 + (mv - 1) * 2 : (mv < 1 ? mv / 2 : mv);
-        return '×' + (Math.round(nv * 100) / 100);
+        nv = Math.round(nv * 100) / 100;
+        return mult != null ? '×' + nv : nv + ' 倍';
       }
       if (pct != null) return Math.min(100, parseFloat(pct) * 2) + '%';
+      if (rateWord != null) return rateWord + ' ' + Math.min(100, parseFloat(rateNum) * 2);
+      if (acNum != null) return acPre + 'AC-' + (parseFloat(acNum) * 2);
+      if (negWord != null) return negWord + (negPerm || '') + ' -' + (parseFloat(negNum) * 2);
+      if (erDiv != null) return 'ER÷' + (Math.round(parseFloat(erDiv) / 2 * 100) / 100);
       if (sign != null) return sign + (parseFloat(plusNum) * 2);
       return (parseFloat(plainNum) * 2) + unit;
     });
