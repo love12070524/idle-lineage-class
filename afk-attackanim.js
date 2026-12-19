@@ -41,18 +41,26 @@
     var s = document.createElement('style');
     s.id = 'afk-attackanim-style';
     s.textContent =
-      '#battle-view #player-morph-sprite{transition:transform 1.1s ease-in-out}';
+      '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:transform 1.3s ease-in-out}' +
+      '@keyframes afkWalkBob{0%,100%{margin-bottom:0}50%{margin-bottom:4px}}' +
+      '#battle-view #player-morph-sprite .pm-body,#battle-view .party-sprite .pm-body{animation:afkWalkBob .45s ease-in-out infinite}';
     document.head.appendChild(s);
     setInterval(slash, 1100);
     setInterval(function () {
-      var sp = document.querySelector('#battle-view #player-morph-sprite');
       var view = document.getElementById('battle-view');
-      if (!sp || !view) return;
+      if (!view) return;
       var w = view.clientWidth || 360;
-      var x = Math.round((Math.random() * 0.55 - 0.1) * w);
-      var y = Math.round(Math.random() * 36 - 18);
-      sp.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    }, 1600);
+      document.querySelectorAll('#battle-view #player-morph-sprite, #battle-view .party-sprite').forEach(function (sp, i) {
+        setTimeout(function () {
+          var x = Math.round((Math.random() * 0.4 - 0.08) * w);
+          var y = Math.round(Math.random() * 30 - 15);
+          var prevX = sp.__afkX || 0;
+          var flip = x < prevX ? -1 : 1;
+          sp.__afkX = x;
+          sp.style.transform = 'translate(' + x + 'px,' + y + 'px) scaleX(' + flip + ')';
+        }, i * 220);
+      });
+    }, 1800);
     setInterval(mobLunge, 1700);
     console.log(TAG + ' hooks OK — 攻擊型態動畫已啟用。');
   }

@@ -1,25 +1,25 @@
 /* ============================================================================
-* afk-gems.js — 寶石鑲嵌：全怪物掉寶石（一般 1.5%、頭目 20%），鑲進裝備加屬性。
-* 紅寶石：傷害+1/2/4｜藍寶石：命中+1/2/4、魔傷+1/2/3
-* 綠寶石：HP+2%/4%/7%｜黃寶石：AC-1/2/3、MR+3/6/10（一/二/三階）
-* 孔數：武器 2、防具 2、飾品 1（含遺物）。拆卸收費 10,000 金幣/件，寶石全數返還。
-* 入口：席琳神殿 NPC 魯比。寶石存在裝備實體 gems 陣列，隨存檔保存；
-* 關閉外掛時加成不套用、寶石仍在裝備上，重新開啟即恢復。
+* afk-gems.js — 強化石鑲嵌：全怪物掉強化石（一般 1.5%、頭目 20%），鑲進裝備加屬性。
+* 紅強化石：傷害+1/2/4｜藍強化石：命中+1/2/4、魔傷+1/2/3
+* 綠強化石：HP+2%/4%/7%｜黃強化石：AC-1/2/3、MR+3/6/10（一/二/三階）
+* 孔數：武器 2、防具 2、飾品 1（含遺物）。拆卸收費 10,000 金幣/件，強化石全數返還。
+* 入口：席琳神殿 NPC 魯比。強化石存在裝備實體 gems 陣列，隨存檔保存；
+* 關閉外掛時加成不套用、強化石仍在裝備上，重新開啟即恢復。
 * ========================================================================== */
 (function () {
 'use strict';
 function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('gems');}
 if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'gems', name: '寶石鑲嵌', def: true, group: '遊戲玩法',
-desc: '怪物掉寶石鑲進裝備（武器/防具2孔、飾品1孔）。入口：席琳神殿魯比'
+id: 'gems', name: '強化石鑲嵌', def: true, group: '遊戲玩法',
+desc: '怪物掉強化石鑲進裝備（武器/防具2孔、飾品1孔）。入口：席琳神殿魯比'
 });
 
 var DROP_RATE = 0.001, BOSS_DROP_RATE = 0.02, REMOVE_COST = 10000;
 var GEM_TYPES = [
-{ key: 'ruby', label: '紅寶石', desc: '傷害', vals: [1, 2, 4], apply: function (b, v) { b.dmg += v;}},
-{ key: 'sapphire', label: '藍寶石', desc: '命中/魔傷', vals: [1, 2, 4], apply: function (b, v, tier) { b.hit += v; b.mdmg += [1, 2, 3][tier];}},
-{ key: 'emerald', label: '綠寶石', desc: 'HP%', vals: [2, 4, 7], apply: function (b, v) { b.hpPct += v;}},
-{ key: 'topaz', label: '黃寶石', desc: 'AC/MR', vals: [1, 2, 3], apply: function (b, v, tier) { b.ac -= v; b.mr += [3, 6, 10][tier];}}
+{ key: 'ruby', label: '紅強化石', desc: '傷害', vals: [1, 2, 4], apply: function (b, v) { b.dmg += v;}},
+{ key: 'sapphire', label: '藍強化石', desc: '命中/魔傷', vals: [1, 2, 4], apply: function (b, v, tier) { b.hit += v; b.mdmg += [1, 2, 3][tier];}},
+{ key: 'emerald', label: '綠強化石', desc: 'HP%', vals: [2, 4, 7], apply: function (b, v) { b.hpPct += v;}},
+{ key: 'topaz', label: '黃強化石', desc: 'AC/MR', vals: [1, 2, 3], apply: function (b, v, tier) { b.ac -= v; b.mr += [3, 6, 10][tier];}}
 ];
 var TIER_LABEL = ['一階', '二階', '三階'];
 var GEM_BY_ID = {};
@@ -44,8 +44,8 @@ if (DB.items[id]) return;
 var g = GEM_BY_ID[id];
 DB.items[id] = {
 n: g.name, type: 'misc', eff: 'gem', p: 0, c: 'c-relic', gachaWeight: 0, noJunk: true,
-img: 'assets/icons/items/對飾品施法的卷軸.png',
-d: '鑲嵌寶石（' + g.type.desc + ' +' + g.val + '）。到席琳神殿找魯比鑲進裝備：武器/防具 2 孔、飾品 1 孔。'
+img: 'assets/icons/items/元素石.png',
+d: '鑲嵌強化石（' + g.type.desc + ' +' + g.val + '）。到席琳神殿找魯比鑲進裝備：武器/防具 2 孔、飾品 1 孔。'
 };
 });
 }
@@ -55,11 +55,14 @@ try {
 var town = DB.towns && DB.towns.town_sherine;
 if (!town ||!Array.isArray(town.npcs)) return;
 if (!town.npcs.some(function (n) { return n.id === 'npc_gems';})) {
-town.npcs.push({ id: 'npc_gems', n: '魯比', title: '寶石鑲嵌', type: 'gems', d: '寶石匠魯比，能把寶石鑲進裝備，也能完整拆下返還。'});
+town.npcs.push({ id: 'npc_gems', n: '魯比', title: '強化石鑲嵌', type: 'gems', d: '強化石匠魯比，能把強化石鑲進裝備，也能完整拆下返還。'});
+}
+if (!town.npcs.some(function (n) { return n.id === 'npc_gemfuse';})) {
+town.npcs.push({ id: 'npc_gemfuse', n: '熔爐婆婆', title: '強化石合成', type: 'gemfuse', d: '熔爐婆婆能把低階強化石熔合成高階：一階 20 顆合二階、二階 15 顆合三階。'});
 }
 if (typeof TOWN_NPC_POS_OVERRIDE!== 'undefined') {
 var ov = TOWN_NPC_POS_OVERRIDE.town_sherine || (TOWN_NPC_POS_OVERRIDE.town_sherine = {});
-ov.npc_gems = [82, 88];
+ov.npc_gems = [82, 88]; ov.npc_gemfuse = [92, 88];
 }
 } catch (e) {}
 }
@@ -81,7 +84,7 @@ var gems = (player.inv || []).filter(function (i) { return GEM_BY_ID[i.id] && (i
 var gemBtns = gems.length? gems.map(function (g) {
 return '<button type="button" class="btn" style="margin:.2em" onclick="window.__afkGemPick(\'' + g.id + '\')">' +
 GEM_BY_ID[g.id].name + ' ×' + g.cnt + '</button>';
-}).join(''): '<span class="text-slate-400">背包裡沒有寶石（全怪物 1.5%、頭目 20% 掉落）。</span>';
+}).join(''): '<span class="text-slate-400">背包裡沒有強化石（全怪物 1.5%、頭目 20% 掉落）。</span>';
 var gear = gearList();
 var gearRows = gear.length? gear.map(function (x) {
 var d = DB.items[x.it.id];
@@ -94,10 +97,16 @@ return '<div style="display:flex;justify-content:space-between;align-items:cente
 '<br><span class="text-slate-400">孔 ' + (x.it.gems || []).length + '/' + socketsFor(d) + '：' + socked + '</span></span>' + removeBtn + '</div>';
 }).join(''): '<span class="text-slate-400">沒有可鑲嵌的裝備。</span>';
 return '<div style="padding:.5em;line-height:1.7">' +
-'<p class="text-slate-300">「好寶石配好裝備。先選一顆寶石，再選要鑲的裝備。」</p>' +
-'<p>紅寶石 傷害+1/2/4・藍寶石 命中+1/2/4、魔傷+1/2/3・綠寶石 HP+2%/4%/7%・黃寶石 AC-1/2/3、MR+3/6/10（一/二/三階）</p>' +
-'<p><b>1. 選擇寶石</b><br>' + gemBtns + '</p>' +
-'<p><b>2. 裝備孔位</b>（武器/防具 2 孔、飾品 1 孔，含遺物）</p>' + gearRows + '</div>';
+'<p class="text-slate-300">「好強化石配好裝備。先選一顆強化石，再選要鑲的裝備。」</p>' +
+'<p>紅強化石 傷害+1/2/4・藍強化石 命中+1/2/4、魔傷+1/2/3・綠強化石 HP+2%/4%/7%・黃強化石 AC-1/2/3、MR+3/6/10（一/二/三階）</p>' +
+'<p><b>1. 選擇強化石</b><br>' + gemBtns + '</p>' +
+'<p><b>2. 裝備孔位</b>（武器/防具 2 孔、飾品 1 孔，含遺物）</p>' + gearRows +
+'<p><b>3. 強化石合成</b>（一階 20 顆→二階、二階 15 顆→三階）<br>' +
+gems.filter(function (g) { return GEM_BY_ID[g.id].tier < 2; }).map(function (g) {
+var need = GEM_BY_ID[g.id].tier === 0 ? 20 : 15;
+return '<button type="button" class="btn" style="margin:.2em" ' + ((g.cnt || 0) >= need ? '' : 'disabled ') +
+'onclick="window.__afkGemFuse(\'' + g.id + '\')">' + GEM_BY_ID[g.id].name + ' ×' + need + ' → 合成</button>';
+}).join('') + '</p></div>';
 }
 
 window.__afkGemPick = function (gemId) {
@@ -118,6 +127,29 @@ el.innerHTML = '<div style="padding:.5em;line-height:1.7"><p>把 <b>' + GEM_BY_I
 '<button type="button" class="btn" style="width:100%;margin-top:.5em" onclick="window.__afkGemBack()">取消</button></div>';
 };
 
+function fuseHTML() {
+var gems = (player.inv || []).filter(function (i) { return GEM_BY_ID[i.id] && (i.cnt || 0) > 0;});
+var btns = gems.filter(function (g) { return GEM_BY_ID[g.id].tier < 2; }).map(function (g) {
+var need = GEM_BY_ID[g.id].tier === 0 ? 20 : 15;
+return '<button type="button" class="btn" style="margin:.2em" ' + ((g.cnt || 0) >= need ? '' : 'disabled ') +
+'onclick="window.__afkGemFuse(\'' + g.id + '\')">' + GEM_BY_ID[g.id].name + ' ×' + g.cnt + '（需 ' + need + '）→ 合成</button>';
+}).join('') || '<span class="text-slate-400">背包裡沒有可合成的強化石。</span>';
+return '<div style="padding:.5em;line-height:1.7"><p class="text-slate-300">「一階 20 顆熔成二階，二階 15 顆熔成三階。」</p><p>' + btns + '</p></div>';
+}
+window.__afkGemFuse = function (id) {
+var g = GEM_BY_ID[id]; if (!g || g.tier >= 2) return;
+var need = g.tier === 0 ? 20 : 15;
+var stack = (player.inv || []).find(function (i) { return i.id === id; });
+if (!stack || (stack.cnt || 0) < need) return;
+stack.cnt -= need;
+if (stack.cnt <= 0) player.inv = player.inv.filter(function (i) { return i !== stack; });
+var nextId = 'gem_' + g.type.key + '_' + (g.tier + 2);
+if (typeof gainItem === 'function') gainItem(nextId, 1, true);
+if (typeof logSys === 'function') logSys('<span class="text-cyan-300 font-bold">✦ 合成 ' + GEM_BY_ID[nextId].name + ' ×1</span>');
+if (typeof saveGame === 'function') saveGame();
+var el = document.getElementById('interaction-content');
+if (el) el.innerHTML = fuseHTML();
+};
 window.__afkGemBack = function () {
 var el = document.getElementById('interaction-content');
 if (el) el.innerHTML = npcHTML();
@@ -132,7 +164,7 @@ var target = isEq
 if (!gem ||!target ||!DB.items[target.id]) return;
 if (!Array.isArray(target.gems)) target.gems = [];
 if (target.gems.length >= socketsFor(DB.items[target.id])) { logSys('<span class="text-red-400">這件裝備的孔已經滿了。</span>'); return;}
-// 背包內堆疊裝備先拆一件，避免整疊共用寶石
+// 背包內堆疊裝備先拆一件，避免整疊共用強化石
 if (!isEq && (target.cnt || 1) > 1) {
 target.cnt -= 1;
 var single = Object.assign({}, target, { cnt: 1, gems: target.gems.slice()});
@@ -162,7 +194,7 @@ player.gold -= REMOVE_COST;
 var back = target.gems.slice();
 target.gems = [];
 back.forEach(function (id) { if (typeof gainItem === 'function') gainItem(id, 1, true);});
-logSys('<span class="text-amber-300">已拆下 ' + back.length + ' 顆寶石並返還背包（-' + REMOVE_COST.toLocaleString() + ' 金幣）。</span>');
+logSys('<span class="text-amber-300">已拆下 ' + back.length + ' 顆強化石並返還背包（-' + REMOVE_COST.toLocaleString() + ' 金幣）。</span>');
 if (typeof calcStats === 'function') calcStats();
 if (typeof renderTabs === 'function') renderTabs();
 if (typeof saveGame === 'function') saveGame();
@@ -249,7 +281,7 @@ try {
 if (!silent && enabled() && player &&!player.dead) {
 var item = player.inv.find(function (i) { return i.uid === u;});
 if (item && GEM_BY_ID[item.id]) {
-logSys('<span class="text-amber-300">寶石要到席琳神殿找魯比鑲嵌。</span>');
+logSys('<span class="text-amber-300">強化石要到席琳神殿找魯比鑲嵌。</span>');
 return;
 }
 }
@@ -263,16 +295,16 @@ var origInteract = window.interactNPC;
 window.interactNPC = function (npcId, townId) {
 var r = origInteract.apply(this, arguments);
 try {
-if (npcId === 'npc_gems' && enabled()) {
+if ((npcId === 'npc_gems' || npcId === 'npc_gemfuse') && enabled()) {
 var el = document.getElementById('interaction-content');
-if (el) el.innerHTML = npcHTML();
+if (el) el.innerHTML = npcId === 'npc_gemfuse' ? fuseHTML() : npcHTML();
 }
 } catch (e) {}
 return r;
 };
 window.interactNPC.__afkGems = true;
 }
-console.log('[AFK-gems] hooks OK — 寶石鑲嵌，入口席琳神殿魯比。');
+console.log('[AFK-gems] hooks OK — 強化石鑲嵌，入口席琳神殿魯比。');
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

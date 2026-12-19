@@ -38,6 +38,7 @@
       '[class*="glow"]{animation:none !important}',
       '#game-screen *{will-change:auto !important}'
     ].join('');
+    s.textContent += '#battle-view .pm-body{animation:none !important}';
     document.head.appendChild(s);
     // updateUI / renderMobs 節流：150ms 內合併成一次（尾隨執行，畫面不掉更新）
     ['updateUI', 'renderMobs'].forEach(function (name) {

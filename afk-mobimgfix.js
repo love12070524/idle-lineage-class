@@ -123,6 +123,10 @@
       };
       window.sellItem.__afkDia = true;
     }
+    if (typeof window.rollAffixesNew === 'function' && !window.rollAffixesNew.__afkNoAffix) {
+      window.rollAffixesNew = function () { return { attr: null, anc: false }; };
+      window.rollAffixesNew.__afkNoAffix = true;
+    }
     console.log('[AFK-mobimgfix] hooks OK — 缺圖怪物補圖已啟用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

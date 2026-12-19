@@ -24,7 +24,8 @@
     var bv = document.getElementById('battle-view');
     if (!bv) return;
     var r = bv.getBoundingClientRect();
-    for (var i = 0; i < 14; i++) {
+    var _pn = (window.matchMedia && matchMedia('(pointer:coarse)').matches) ? 5 : 14;
+    for (var i = 0; i < _pn; i++) {
       var p = document.createElement('div');
       var x = r.left + r.width / 2, y = r.top + r.height / 2;
       p.style.cssText = 'position:fixed;left:' + x + 'px;top:' + y + 'px;width:7px;height:7px;border-radius:50%;background:#f5c542;z-index:100003;pointer-events:none;transition:all .7s ease-out';
