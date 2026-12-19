@@ -267,23 +267,45 @@ _morphBattleCache['morph:' + folder] = out;
 _dkSeeded[folder] = true;
 } catch (e) {}
 }
+// 全部變身強制顯示:省電「關閉戰鬥動畫」(afk-powersave 擋 _playerMorphApply)、離線補跑 ff 守衛
+// (afk-offline)、SW 快取/探測失敗任一發生,主角 sprite 從未建立或圖壞掉=全部變身空白。
+// 本保底用自己的 interval,不經那兩層 wrapper:偵測目前變身(套裝優先),核心渲染正常就放行
+// (保留攻擊/技能動作),異常或被擋才強制覆蓋 idle 循環+獨立保底圖。
 function dkFallback() {
 try {
 injectExtraForms();
-var folder = null;
+var name = null, folder = null;
 if (typeof player !== 'undefined' && player) {
-// 套裝變身(_setPoly)與卷軸變身都看:任一是三隻之一就強制顯示(套裝優先蓋住卷軸時舊版偵測不到)
 var cands = [player._setPoly, (player.buffs && player.buffs.poly > 0) ? player.poly : null];
-for (var i = 0; i < cands.length; i++) { if (cands[i] && DK_FALLBACK[cands[i].n]) { folder = DK_FALLBACK[cands[i].n]; break; } }
+for (var i = 0; i < cands.length; i++) {
+if (cands[i] && cands[i].n && !cands[i].keepClassAppearance) { name = cands[i].n; break; }
+}
+}
+if (name) {
+folder = DK_FALLBACK[name] || EXTRA_IMG[name] ||
+(typeof MORPH_BATTLE_ALIAS !== 'undefined' && MORPH_BATTLE_ALIAS[name]) || name;
 }
 var bv = document.getElementById('battle-view');
 var old = document.getElementById('afk-dk-fallback');
 if (!folder || !bv || bv.classList.contains('hidden')) { if (old) old.remove(); return; }
-dkSeedCache(folder);
-_dkFrame = (_dkFrame + 1) % 6;
-var src = 'assets/morphanim/' + folder + '/idle_' + _dkFrame + '.png';
-// 主角sprite容器:不存在就自建(核心探測未完成/失敗時容器可能根本沒建)
 var sp = bv.querySelector('#player-morph-sprite');
+var bd = sp && sp.querySelector('img.pm-body');
+var blocked = false;
+try { blocked = localStorage.getItem('afk_ps_noanim') === '1'; } catch (e) {}
+try { if (typeof state !== 'undefined' && state && state.ff && !state.ffSmall) blocked = true; } catch (e) {}
+var bodyOk = !!(sp && bd && bd.getAttribute('src') && bd.complete && bd.naturalWidth > 0 &&
+sp.style.display !== 'none' && sp.style.visibility !== 'hidden' &&
+bd.style.display !== 'none' && bd.style.visibility !== 'hidden');
+var isDK = !!DK_FALLBACK[name];
+if (!isDK && !blocked && bodyOk) { if (old) old.remove(); return; } // 核心正常渲染,不干擾動作
+if (isDK) dkSeedCache(folder);
+var idleN = 6;
+try {
+var ent = (typeof ANIM_MANIFEST !== 'undefined') && ANIM_MANIFEST['assets/morphanim/' + folder];
+if (ent && ent.idle_) idleN = ent.idle_;
+} catch (e) {}
+_dkFrame = (_dkFrame + 1) % Math.max(1, idleN);
+var src = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_' + _dkFrame + '.png';
 if (!sp) {
 sp = document.createElement('div');
 sp.id = 'player-morph-sprite';
@@ -296,21 +318,18 @@ sp.style.opacity = '1';
 if (!sp.style.left) sp.style.left = 'calc(45.5% - 92px)';
 if (!sp.style.bottom) sp.style.bottom = '2px';
 sp.style.zIndex = '29';
-var bd = sp.querySelector('img.pm-body');
 if (!bd) {
 bd = document.createElement('img');
 bd.className = 'pm-body';
 bd.alt = ''; bd.draggable = false;
 sp.appendChild(bd);
 }
-// 無條件覆蓋:不看naturalWidth/現有src(舊版「src含資料夾就放行」會被隱藏/縮放/位置異常騙過)
 if (bd.getAttribute('src') !== src) bd.src = src;
 bd.style.display = 'block';
 bd.style.visibility = 'visible';
 bd.style.opacity = '1';
-bd.style.width = '184px';
-bd.style.height = '150px';
-// 獨立保底圖同步顯示(與本體同位置同幀;本體被核心/其他外掛動到時這張仍在)
+if (isDK) { bd.style.width = '184px'; bd.style.height = '150px'; }
+else { bd.style.width = ''; bd.style.height = ''; }
 if (!old) {
 old = document.createElement('img');
 old.id = 'afk-dk-fallback';
@@ -318,7 +337,7 @@ old.alt = ''; old.draggable = false;
 bv.appendChild(old);
 }
 if (old.parentElement !== bv) bv.appendChild(old);
-old.style.cssText = 'position:absolute;left:calc(45.5% - 60px);bottom:2px;width:120px;height:98px;display:block;visibility:visible;opacity:1;image-rendering:pixelated;pointer-events:none;z-index:30';
+old.style.cssText = 'position:absolute;left:calc(45.5% - 60px);bottom:2px;height:98px;width:auto;max-width:180px;object-fit:contain;display:block;visibility:visible;opacity:1;image-rendering:pixelated;pointer-events:none;z-index:30';
 if (old.getAttribute('src') !== src) old.src = src;
 } catch (e) {}
 }
