@@ -182,3 +182,13 @@ console.log('[AFK-inferno] hooks OK — 煉獄經驗×18／HUD 效率估計／�
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
 })();
+/* 掉金率:一般40% 頭目60% 煉獄15%(核心70%/100%,以 noGold 預擋換算) */
+(function(){function init(){if(typeof killMob!=='function'||window.__afkGoldRate)return;window.__afkGoldRate=true;
+var _k=window.killMob;
+window.killMob=function(mob){var prev=mob?mob.noGold:undefined,blocked=false;
+try{if(mob&&!mob.noGold){var inferno=(typeof infernoActive==='function'&&infernoActive())||mob._infernoNatural;
+var target=inferno?0.15:(mob.boss?0.60:0.40);var core=mob.boss?1:0.7;
+if(Math.random()>=target/core){mob.noGold=true;blocked=true;}}}catch(e){}
+try{return _k.apply(this,arguments);}finally{if(blocked&&mob)mob.noGold=prev;}};}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+setTimeout(init,1000);})();
