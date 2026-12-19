@@ -120,6 +120,20 @@
       visible: function () { return pwaCapable() && !isStandalone(); },
       onClick: onInstallClick
     });
+    // APP 模式（全螢幕）：免安裝、立即像 App 一樣全螢幕開啟；再點一次退出。
+    AFK_SETTINGS.add({
+      label: '📱 APP模式（全螢幕）',
+      visible: function () { return !isStandalone() && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); },
+      onClick: function () {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
+        } else {
+          var el = document.documentElement;
+          var req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (req) { var r = req.call(el); if (r && r.catch) r.catch(function () {}); }
+        }
+      }
+    });
   }
   function bindInstallEvents() {
     window.addEventListener('beforeinstallprompt', function (e) {

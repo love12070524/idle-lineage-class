@@ -1,0 +1,163 @@
+/* ============================================================================
+* afk-inferno.js — 煉獄助手（上游 v4.0「席琳的煉獄」的外掛層補強）
+*
+* 上游 v4.0 新增煉獄模式（js/33–js/36）：65 級開啟、五個難度、討伐 1,500 殺後
+* 打追獵者拿戰利品（碎片／結晶／寶箱／餘燼），在席琳神殿兌換席琳結晶。
+* 核心 HUD 只顯示「難度・進度・區域」，玩家看不到還要打多久、收益如何，
+* 血量見底也沒人提醒。本外掛補三件事，全部只讀核心狀態、不改煉獄規則：
+*
+* 1. HUD 追加效率資訊：依本次工作階段實際擊殺速率，估「約 X 分鐘完成討伐」
+* 與「席琳結晶約 Y/時」（用該難度戰利品的兌換價值換算）。
+* 2. 低血自動撤退（預設關）：煉獄中 HP 低於 25% 自動回村，討伐進度照核心
+* 規則保留（換圖／回村不重置）。30 秒冷卻，避免受控無法回村時洗版。
+* 3. 神殿兌換提醒：回到席琳神殿且戰利品已可兌換時提醒一次，免得碎片
+* 一直躺在錢包裡忘了換。
+*
+* 掛接：包 infernoWorldKill（計擊殺速率）與 infernoUpdateHUD（追加顯示）。
+* 核心沒有煉獄（舊版）就 warn 後停用，不影響其他外掛。
+* 統計只存在記憶體，不進存檔；讀檔／換角色自然歸零。
+* ========================================================================== */
+(function () {
+'use strict';
+
+function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('inferno');}
+function retreatEnabled() { return enabled() && window.AFK_TOGGLES && AFK_TOGGLES.enabled('inferno-retreat');}
+
+if (window.AFK_TOGGLES) {
+AFK_TOGGLES.register({
+id: 'inferno', name: '煉獄助手', def: true, group: '遊戲玩法',
+desc: '煉獄 HUD 顯示預估完成時間與結晶收益；回神殿時提醒兌換戰利品'
+});
+AFK_TOGGLES.register({
+id: 'inferno-retreat', name: '煉獄低血自動撤退', def: false, group: '自動化',
+desc: '煉獄中 HP 低於 25% 時自動回村（討伐進度保留）'
+});
+}
+
+// INFERNO_TIERS / INFERNO_TARGET 是核心頂層 const → 不掛 window，只能裸名讀。
+function tiers() { return (typeof INFERNO_TIERS!== 'undefined')? INFERNO_TIERS: null;}
+function target() { return (typeof INFERNO_TARGET!== 'undefined')? INFERNO_TARGET: 1500;}
+function active() {
+return typeof infernoActive === 'function' && typeof player!== 'undefined' && player && infernoActive();
+}
+
+// ── 擊殺速率統計（滑動視窗 10 分鐘）────────────────────────────────────
+var killTimes = [];
+var WINDOW_MS = 10 * 60 * 1000;
+
+function prune(now) {
+while (killTimes.length && now - killTimes[0] > WINDOW_MS) killTimes.shift();
+}
+// 回傳每分鐘擊殺數；樣本太少（<20 殺或 <30 秒）回 null，免得估計亂跳。
+function killsPerMin(now) {
+prune(now);
+if (killTimes.length < 20) return null;
+var spanMs = now - killTimes[0];
+if (spanMs < 30000) return null;
+return killTimes.length / (spanMs / 60000);
+}
+
+function fmtEta(min) {
+if (!isFinite(min) || min < 0) return null;
+if (min < 1) return '不到 1 分鐘';
+if (min < 60) return '約 ' + Math.round(min) + ' 分鐘';
+return '約 ' + (min / 60).toFixed(1) + ' 小時';
+}
+
+function hudSuffix(now) {
+var rate = killsPerMin(now);
+if (!rate || typeof player === 'undefined' ||!player) return '';
+var kills = player.infernoKills || 0;
+var remain = Math.max(0, target() - kills);
+var parts = [];
+if (remain > 0) {
+var eta = fmtEta(remain / rate);
+if (eta) parts.push(eta + '完成討伐');
+} else {
+parts.push('等待追獵者');
+}
+// 結晶收益：每完成一輪得 1 件戰利品，兌換價值 = crystals/need 顆結晶。
+var t = tiers();
+if (t && typeof infernoDifficulty === 'function') {
+var tier = t[infernoDifficulty()];
+if (tier && tier.need > 0) {
+var perHour = (rate * 60 / target()) * (tier.crystals / tier.need);
+parts.push('結晶約 ' + perHour.toFixed(1) + '/時');
+}
+}
+return parts.length? '　｜' + parts.join('・'): '';
+}
+
+function init() {
+if (typeof infernoWorldKill!== 'function' || typeof infernoUpdateHUD!== 'function') {
+console.warn('[AFK-inferno] 核心沒有煉獄（infernoWorldKill/infernoUpdateHUD 缺席），停用');
+return;
+}
+
+var origKill = window.infernoWorldKill;
+window.infernoWorldKill = function () {
+var before = (typeof player!== 'undefined' && player)? (player.infernoKills || 0): 0;
+var ret = origKill.apply(this, arguments);
+if (enabled() && typeof player!== 'undefined' && player && (player.infernoKills || 0) > before) {
+killTimes.push(Date.now());
+prune(Date.now());
+}
+return ret;
+};
+
+var origHud = window.infernoUpdateHUD;
+var lastSuffix = '';
+window.infernoUpdateHUD = function () {
+var ret = origHud.apply(this, arguments);
+try {
+var bar = document.getElementById('inferno-hud');
+if (!bar || bar.hidden) { lastSuffix = ''; return ret;}
+// 核心只在標籤變了才重寫 textContent；先把上一輪自己加的尾巴拿掉再加新的，避免疊字。
+if (lastSuffix && bar.textContent.slice(-lastSuffix.length) === lastSuffix) {
+bar.textContent = bar.textContent.slice(0, -lastSuffix.length);
+}
+lastSuffix = enabled() && active()? hudSuffix(Date.now()): '';
+if (lastSuffix) bar.textContent += lastSuffix;
+} catch (e) { /* HUD 追加失敗不影響遊戲 */}
+return ret;
+};
+
+// ── 低血撤退 + 神殿兌換提醒（1 秒輪詢，成本可忽略）──────────────────
+var lastRetreatAt = 0;
+var remindedAtShrine = false;
+setInterval(function () {
+try {
+if (!enabled() || typeof player === 'undefined' ||!player || player.dead) return;
+
+if (retreatEnabled() && active() && player.mhp > 0 && player.hp / player.mhp < 0.25) {
+var now = Date.now();
+if (now - lastRetreatAt > 30000 && typeof returnToTown === 'function') {
+lastRetreatAt = now;
+if (typeof logSys === 'function') {
+logSys('<span class="text-amber-300">HP 低於 25%，自動撤退回村（討伐進度保留）。</span>');
+}
+returnToTown();
+}
+return;
+}
+
+var atShrine = typeof infernoAtShrine === 'function' && infernoAtShrine();
+if (!atShrine) { remindedAtShrine = false; return;}
+if (!remindedAtShrine && typeof infernoExchangeTotal === 'function') {
+var total = infernoExchangeTotal();
+if (total > 0) {
+remindedAtShrine = true;
+if (typeof logSys === 'function') {
+logSys('<span class="c-sherine">戰利品已可兌換席琳結晶 ×' + total + '，記得在神殿兌換。</span>');
+}
+}
+}
+} catch (e) { /* 輪詢失敗不影響遊戲 */}
+}, 1000);
+
+console.log('[AFK-inferno] hooks OK — 煉獄 HUD 效率估計／低血撤退／兌換提醒已啟用。');
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+})();

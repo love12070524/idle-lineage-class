@@ -1,0 +1,150 @@
+/* ============================================================================
+ * afk-ancscroll.js — 賦予武器強化卷軸（遠古／太初／永恆／不朽／祝福／詛咒）
+ *
+ * 背景：遠古系詞綴（anc）與祝福／詛咒（bless）在核心一直完整支援——名稱前綴、
+ * 配色、applyAncStats／applyBlessStats 數值、堆疊簽章都在——但玩家只能靠掉落
+ * 隨機取得（afk-ancdrop／afk-relicaffix），想要特定一種只能一直刷。
+ * 本外掛新增六張「賦予武器強化卷軸」，讓玩家指定把裝備中的武器賦予成
+ * 遠古／太初／永恆／不朽／祝福／詛咒其中一種，效果完全比照遊戲原本內設：
+ *   遠古 傷害+2、魔傷+1｜永恆 傷害+4｜不朽 命中+4｜太初 魔傷+2
+ *   祝福 傷害+1、命中+1、額外魔法點數+2｜詛咒 為祝福的負鏡像
+ * （數值由核心 applyAncStats／applyBlessStats 計算，本檔不複製一份。）
+ *
+ * 規則：
+ *   - 背包直接使用，作用於「裝備中的主手武器」，成功率 7%（比照碧恩屬性卷軸）、
+ *     消耗 1 張；失敗僅消耗卷軸，武器安然無恙。
+ *   - 遠古系四種互斥（新賦予覆蓋舊的）；祝福／詛咒互斥；兩大家族可並存
+ *     （例：「太初 祝福的」與掉落產出一致）。
+ *   - 已是該詞綴時拒絕使用、不消耗卷軸。
+ *   - 取得：所有怪物擊殺時 1% 機率掉落任一張（六種等機率）；不在任何 NPC 販售。
+ *     掉落掛 killMob，離線結算走同一條管線、機率一致；用 Math.random 而非
+ *     committed lootRng，不位移既有掉落序列。
+ *
+ * 掛接：執行期把六件物品註冊進 DB.items（不改核心資料檔，同步上游不受影響）、
+ * 包 useItem 攔截卷軸使用、包 killMob 擲掉落。
+ * 圖示借用既有「對武器施法的卷軸」圖（d.img 覆寫），不新增素材檔。
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  var DROP_RATE = 0.01;   // 所有怪物 1% 掉落
+  var SUCCESS_RATE = 0.07;   // 比照碧恩屬性卷軸 7%（失敗僅消耗卷軸，武器安然無恙）
+
+  // key → 卷軸定義。anc 值比照核心：true=遠古、eternal/immortal/primordial；
+  // bless 值：true=祝福、'cursed'=詛咒。
+  // 六屬性合併一張：成功後六種等機率隨機獲得其中之一
+  // （遠古系覆蓋原遠古系、祝福／詛咒覆蓋原祝福／詛咒，另一家族不動）
+  var POOL = [
+    { family: 'anc',   value: true,         label: '遠古', effect: '傷害+2、魔法傷害+1' },
+    { family: 'anc',   value: 'primordial', label: '太初', effect: '魔法傷害+2' },
+    { family: 'anc',   value: 'eternal',    label: '永恆', effect: '傷害+4' },
+    { family: 'anc',   value: 'immortal',   label: '不朽', effect: '命中+4' },
+    { family: 'bless', value: true,         label: '祝福', effect: '傷害+1、命中+1、額外魔法點數+2' },
+    { family: 'bless', value: 'cursed',     label: '詛咒', effect: '傷害-1、命中-1、額外魔法點數-2' }
+  ];
+  var SCROLLS = {
+    all: { id: 'scroll_anc_weapon', label: '賦予', pool: POOL, cls: 'c-ancient',
+           effect: '遠古／太初／永恆／不朽／祝福／詛咒隨機其一' }
+  };
+  var BY_ID = {};
+  Object.keys(SCROLLS).forEach(function (k) { BY_ID[SCROLLS[k].id] = SCROLLS[k]; });
+
+  function enabled() { return !window.AFK_TOGGLES || AFK_TOGGLES.enabled('ancscroll'); }
+
+  if (window.AFK_TOGGLES) {
+    AFK_TOGGLES.register({
+      id: 'ancscroll', name: '賦予武器強化卷軸', def: true, group: '遊戲玩法',
+      desc: '所有怪物 1% 掉落賦予武器強化卷軸，道具欄使用，7% 成功後隨機賦予遠古／太初／永恆／不朽／祝福／詛咒其一'
+    });
+  }
+
+  function registerItems() {
+    if (typeof DB === 'undefined' || !DB.items) return false;
+    Object.keys(SCROLLS).forEach(function (k) {
+      var s = SCROLLS[k];
+      if (DB.items[s.id]) return;
+      DB.items[s.id] = {
+        // eff 讓核心道具欄顯示「使用」按鈕／雙擊可用（misc 無 eff 不顯示）；
+        // 實際使用由本檔包 useItem 攔截。
+        n: '賦予武器強化卷軸', type: 'misc', eff: 'anc_scroll', p: 0, c: s.cls, noJunk: true,
+        img: 'assets/icons/items/對武器施法的卷軸.png', gachaWeight: 0,
+        d: '使用後嘗試將裝備中的武器賦予詞綴，成功率 7%，成功後隨機獲得其一：' +
+           '遠古（傷害+2、魔傷+1）／太初（魔傷+2）／永恆（傷害+4）／不朽（命中+4）／' +
+           '祝福（傷害+1、命中+1、額外魔法點數+2）／詛咒（傷害-1、命中-1、額外魔法點數-2）。' +
+           '失敗僅消耗卷軸、武器不變；遠古系與祝福／詛咒各自覆蓋同家族詞綴。'
+      };
+    });
+    return true;
+  }
+
+  function refresh() {
+    try { if (typeof calcStats === 'function') calcStats(); } catch (e) {}
+    try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
+    try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e) {}
+    try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
+  }
+
+  function useScroll(item, scroll) {
+    if (typeof player === 'undefined' || !player || player.dead) return;
+    var wpn = player.eq && player.eq.wpn;
+    if (!wpn) { logSys('<span class="text-red-400">沒有裝備中的武器，無法賦予。</span>'); return; }
+    var d = DB.items[wpn.id];
+    if (!d || d.type !== 'wpn') { logSys('<span class="text-red-400">只能對武器賦予。</span>'); return; }
+    item.cnt = (item.cnt || 1) - 1;
+    if (item.cnt <= 0) player.inv = player.inv.filter(function (i) { return i.uid !== item.uid; });
+    if (Math.random() >= SUCCESS_RATE) {
+      logSys('<span class="text-slate-400">賦予失敗……' + scroll.label + '之力潰散了，僅消耗 1 張卷軸，武器安然無恙。</span>');
+      refresh();
+      return;
+    }
+    var got = scroll.pool[Math.floor(Math.random() * scroll.pool.length)];
+    wpn[got.family] = got.value;
+    logSys('<span class="text-yellow-300 font-bold">賦予成功！</span>' +
+      (typeof getItemFullName === 'function' ? getItemFullName(wpn) : d.n) +
+      ' <span class="text-slate-400">（' + got.effect + '）</span>');
+    refresh();
+  }
+
+  function init() {
+    if (!registerItems() || typeof window.useItem !== 'function') {
+      console.warn('[AFK-ancscroll] 缺 DB.items/useItem，賦予卷軸停用');
+      return;
+    }
+    if (!window.useItem.__afkAncScroll) {
+      var origUse = window.useItem;
+      window.useItem = function (u, silent) {
+        try {
+          if (!silent && enabled() && typeof player !== 'undefined' && player && !player.dead) {
+            var item = player.inv.find(function (i) { return i.uid === u; });
+            var scroll = item && BY_ID[item.id];
+            if (scroll) { useScroll(item, scroll); return; }
+          }
+        } catch (e) { /* 攔截失敗就走原版 */ }
+        return origUse.apply(this, arguments);
+      };
+      window.useItem.__afkAncScroll = true;
+    }
+    if (typeof window.killMob === 'function' && !window.killMob.__afkAncScroll) {
+      var origKill = window.killMob;
+      window.killMob = function (idx) {
+        var mob = null, wasDead = true;
+        try { mob = mapState.mobs[idx]; wasDead = !mob || !!mob._dead; } catch (e) {}
+        var r = origKill.apply(this, arguments);
+        try {
+          // 真死亡才擲：變身/復活/木人場攔截後 _dead 會被還原；建築與無獎勵衍生怪不掉
+          if (enabled() && mob && !wasDead && mob._dead && mob.race !== '建築' && !mob._infernoNoReward &&
+              Math.random() < DROP_RATE && typeof gainItem === 'function') {
+            var keys = Object.keys(SCROLLS);
+            gainItem(SCROLLS[keys[Math.floor(Math.random() * keys.length)]].id, 1);
+          }
+        } catch (e) { /* 掉落失敗不影響擊殺結算 */ }
+        return r;
+      };
+      window.killMob.__afkAncScroll = true;
+    }
+    console.log('[AFK-ancscroll] hooks OK — 賦予武器強化卷軸已註冊（全怪物 1% 掉落）。');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

@@ -46,40 +46,21 @@
     if (!menu) { console.warn('[AFK-syncinfo] 找不到 #main-menu,原作者/最後同步資訊不顯示。'); return; }
     if (document.getElementById('afk-syncinfo')) return;
     injectCSS();
-    // 頂部:原作者 + 正版最後同步(各自一列;afk-skin 會把這塊排到外掛框最上方)
+    // 頂部:本次更新內容(原作者署名與最後同步時間已依需求移除)
     var foot = document.createElement('div');
     foot.id = 'afk-syncinfo';
     foot.innerHTML =
-      '<div class="afk-si-row"><span class="afk-si-author">原作者：<span class="afk-si-name">秋玥</span></span>' +
-      '（<a class="afk-si-link" href="https://shines871.github.io/idle-lineage-class/" target="_blank" rel="noopener">原版連結</a>）</div>' +
-      '<div class="afk-si-row afk-si-verrow"><span class="afk-si-ver"></span></div>' +
-      '<div class="afk-si-row afk-si-updrow"><span class="afk-si-upd"></span></div>';
+      '<div class="afk-si-row" style="color:#fcd34d;font-weight:bold;">✨ 本次更新</div>' +
+      '<div class="afk-si-row">同步上游 v4.0：煉獄模式・雙匕首・新套裝</div>' +
+      '<div class="afk-si-row">100 級轉生系統（席琳神殿・艾蕾娜）</div>' +
+      '<div class="afk-si-row">菁英變異怪・每日懸賞・成就稱號・寶石鑲嵌</div>' +
+      '<div class="afk-si-row">無盡試煉塔・今日熱點・週末活動</div>' +
+      '<div class="afk-si-row">變身大改版：屬性加成・稀有金色・圖鑑收藏</div>' +
+      '<div class="afk-si-row">強化上限 +20・遺物強化卷軸・賦予卷軸</div>' +
+      '<div class="afk-si-row">召喚術 68/72 階上限 2 隻</div>';
     menu.appendChild(foot);
-    // 連結:巴哈討論串一列;Line群與Discord群同一列(afk-skin 會排到框內較下方)
-    var links = document.createElement('div');
-    links.id = 'afk-syncinfo-links';
-    links.innerHTML =
-      '<div class="afk-si-row"><a class="afk-si-link" href="https://forum.gamer.com.tw/C.php?bsn=84452&amp;snA=8362" target="_blank" rel="noopener">巴哈討論串</a>（本加掛版發布在 <a class="afk-si-link" href="https://forum.gamer.com.tw/Co.php?bsn=84452&amp;sn=37297" target="_blank" rel="noopener">301</a> 樓）</div>' +
-      '<div class="afk-si-row"><a class="afk-si-link" href="https://line.me/ti/g2/RRXPx6rMc8ZhxiuNSSziKtcjnhc2AXEPuIOpVA?utm_source=invitation&amp;utm_medium=link_copy&amp;utm_campaign=default" target="_blank" rel="noopener">[加入Line群討論]</a> <a class="afk-si-link" href="https://discord.gg/tMcpkK9yUZ" target="_blank" rel="noopener">[加入Discord群]</a></div>';
-    menu.appendChild(links);
     console.log('[AFK-syncinfo] hooks OK — 首頁顯示原作者與加掛版版本號。');
 
-    var verRow = foot.querySelector('.afk-si-verrow'), verEl = foot.querySelector('.afk-si-ver');
-    var updRow = foot.querySelector('.afk-si-updrow'), updEl = foot.querySelector('.afk-si-upd');
-    verRow.style.display = 'none'; updRow.style.display = 'none';   // 讀到才顯示,讀不到整列不佔位
-    // 🔄 2026-07 外掛化架構:核心永遠跟進原版 → 首頁只顯示「最後同步原版時間」,不寫「已跟進原版 vX」那行(使用者要求)。
-    //   時間讀 version.json 的 upstreamAt(=upstream-checkpoint.json 的 syncedAt,只有真的同步上游才變);
-    //   舊版 version.json 沒這欄才退回 buildAt(那是我方建置時間,改外掛也會動)。verRow 保留 DOM 但不再填內容。
-    // file:// 無法 fetch(CORS,origin null)→ 不顯示同步時間;http(s) 才去抓
-    if (!/^https?:$/.test(location.protocol)) return;
-    fetch('version.json', { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j) return;
-        var t = fmtUpdTime(j.upstreamAt || j.buildAt, j.build);
-        if (t) { updEl.innerHTML = '最後同步原版 ' + t; updRow.style.display = ''; }
-      })
-      .catch(function () { /* 讀不到就只顯示版本 */ });
   }
 
   ready(init);
