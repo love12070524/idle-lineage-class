@@ -43,6 +43,7 @@ top.forms.push({ n: e[0], lv: e[1], atk: Math.max(11, 15 - Math.floor(i / 4)), w
 });
 if (typeof MORPH_BATTLE_ANIM !== 'undefined') MORPH_BATTLE_ANIM.add('雷霆死亡騎士'); MORPH_BATTLE_ANIM.add('深淵死亡騎士');
 if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
+if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/雷霆死亡騎士']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士']=_ent; }
 if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安');
 } catch (err) {}
 }
