@@ -119,10 +119,12 @@ if (rec) rareTotal += rec.rare || 0;
 var img = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);' +
 (rec ? '' : 'filter:grayscale(1) brightness(.35);') + '" onerror="this.style.visibility=\'hidden\'">';
 if (!rec) {
-return '<span title="？？？ Lv' + f.lv + '" style="display:inline-flex;width:72px;height:72px;margin:.15em;align-items:center;justify-content:center;border:1px solid #1e293b;border-radius:8px;background:#020617;position:relative;overflow:hidden">' + img +
-'<span style="position:absolute;color:#64748b;font-weight:bold">？</span></span>';
+// 未開啟也列出名稱與圖示,可直接指定變身(變後自動解鎖)
+var img2 = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4)" onerror="this.style.visibility=\'hidden\'">';
+return '<button type="button" title="' + formTip(f, st) + '（未開啟,可直接變身）" onclick="window.__afkPolyPick(\'' + f.n + '\')" style="display:inline-flex;width:72px;height:72px;margin:.15em;padding:2px;align-items:center;justify-content:center;border:1px dashed #475569;border-radius:8px;background:#0f172a;position:relative;overflow:hidden;cursor:pointer">' + img2 +
+'<span style="position:absolute;bottom:0;left:0;right:0;color:#e2e8f0;font-size:10px;background:rgba(2,6,23,.75)">' + f.n + '</span></button>';
 }
-var canUse = player.lv >= f.lv && (typeof polyFormMatchesEquippedWeapon !== 'function' || polyFormMatchesEquippedWeapon(f));
+var canUse = true; // 全部形態可指定,不限等級/武器
 var tile = '<button type="button" title="' + formTip(f, st) + '" ' + (canUse ? '' : 'disabled') +
 ' onclick="window.__afkPolyPick(\'' + f.n + '\')" style="display:inline-flex;width:72px;height:72px;margin:.15em;padding:2px;align-items:center;justify-content:center;border:1px solid #334155;border-radius:8px;background:#0f172a;position:relative;overflow:hidden;cursor:pointer">' + img + '</button>';
 var rareImg = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);filter:sepia(1) saturate(3) hue-rotate(-15deg) brightness(1.15) drop-shadow(0 0 6px #facc15)" onerror="this.style.visibility=\'hidden\'">';
@@ -152,8 +154,7 @@ sections + '</div>';
 
 window.__afkPolyPick = function (name, rare) {
 if (!enabled() ||!player || player.dead) return;
-var d = dex();
-if (!d[name]) return;
+var d = dex(); // 未開啟也可指定,變後 recordDex 自動解鎖
 var item = (player.inv || []).find(function (i) { return i.id === 'scroll_poly' && (i.cnt || 0) > 0;});
 if (!item) { logSys('<span class="text-red-400">沒有變形卷軸。</span>'); return;}
 if (typeof getPolyStateByName!== 'function') return;
@@ -219,9 +220,70 @@ return r;
 };
 window.useItem.__afkPoly = true;
 }
+if (typeof window.openPolySelect === 'function' &&!window.openPolySelect.__afkPolyIcon) {
+var origOpen = window.openPolySelect;
+window.openPolySelect = function () {
+var r = origOpen.apply(this, arguments);
+try {
+// 全部變身都列:含圖鑑未開啟、高於自身等級、武器不符與戒指限定形態
+var uid = arguments[0];
+var all = [];
+if (typeof POLY_TIERS !== 'undefined') POLY_TIERS.forEach(function (t) { t.forms.forEach(function (f) { all.push({ f: f, color: t.color }); }); });
+if (typeof CONTROL_ONLY_POLY_FORMS !== 'undefined') CONTROL_ONLY_POLY_FORMS.forEach(function (f) { all.push({ f: f, color: f.c || 'text-yellow-400' }); });
+all.sort(function (a, b) { return (b.f.lv - a.f.lv) || a.f.n.localeCompare(b.f.n, 'zh-Hant'); });
+var list0 = document.getElementById('poly-modal-list');
+if (list0 && all.length) list0.innerHTML = all.map(function (o) {
+return '<button class="btn text-left !py-2 !px-3" onclick="confirmPolySelect(\'' + uid + '\',\'' + o.f.n + '\')">' +
+'<span class="' + o.color + ' font-bold"><span class="text-slate-400 text-xs mr-1">Lv' + o.f.lv + '</span>' + o.f.n + '</span>' +
+'<span class="text-slate-400 text-xs block mt-0.5">' + (typeof polyFormDesc === 'function' ? polyFormDesc(o.f) : '') + '</span></button>';
+}).join('');
+// 變形控制戒指選單改圖示:每列左邊加形態圖(assets/morphanim/<名>/idle_0.png,同圖鑑),文字保留
+var list = document.getElementById('poly-modal-list');
+if (list) list.querySelectorAll('button').forEach(function (btn) {
+if (btn.querySelector('.afk-poly-icon')) return;
+var m = (btn.getAttribute('onclick') || '').match(/confirmPolySelect\('[^']*','([^']+)'\)/);
+if (!m) return;
+btn.style.display = 'flex'; btn.style.alignItems = 'center'; btn.style.gap = '10px';
+var wrap = document.createElement('span');
+wrap.style.cssText = 'flex:1 1 auto;min-width:0';
+while (btn.firstChild) wrap.appendChild(btn.firstChild);
+var tile = document.createElement('span');
+tile.className = 'afk-poly-icon';
+tile.style.cssText = 'flex:0 0 auto;width:52px;height:52px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden';
+var img = document.createElement('img');
+img.src = formImg(m[1]); img.alt = m[1];
+img.style.cssText = 'width:48px;height:48px;object-fit:contain;image-rendering:pixelated;transform:scale(2.2)';
+img.onerror = function () { tile.style.visibility = 'hidden'; };
+tile.appendChild(img);
+btn.appendChild(tile); btn.appendChild(wrap);
+});
+} catch (e) {}
+return r;
+};
+window.openPolySelect.__afkPolyIcon = true;
+}
 if (typeof window.confirmPolySelect === 'function' &&!window.confirmPolySelect.__afkPoly) {
 var origConfirm = window.confirmPolySelect;
-window.confirmPolySelect = function () {
+window.confirmPolySelect = function (uid, name) {
+// 全部形態可指定:等級不足/武器不符/戒指限定也直接套用,不走核心限制
+try {
+var item = player.inv.find(function (i) { return i.uid === uid; });
+var found = typeof findPolyForm === 'function' ? findPolyForm(name) : null;
+if (item && found && (player.lv < found.form.lv || !polyFormMatchesEquippedWeapon(found.form))) {
+var st = getPolyStateByName(name);
+player.poly = st;
+player.buffs.poly = DB.items[item.id].dur;
+logSys('使用變形卷軸（指定），變身為 <span class="' + st.c + '">' + st.n + '</span>。');
+if (typeof consume === 'function') consume(item);
+if (typeof calcStats === 'function') calcStats();
+if (typeof closePolyModal === 'function') closePolyModal();
+var im = document.getElementById('item-modal');
+if (im && !im.classList.contains('hidden') && typeof closeModal === 'function') closeModal();
+if (typeof updateUI === 'function') updateUI();
+if (enabled()) afterPolyUse(false);
+return;
+}
+} catch (e) {}
 var r = origConfirm.apply(this, arguments);
 if (enabled()) afterPolyUse(false);
 return r;
