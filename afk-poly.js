@@ -41,11 +41,38 @@ EXTRA_FORMS.forEach(function (e, i) {
 if (top.forms.some(function (f) { return f.n === e[0]; })) return;
 top.forms.push({ n: e[0], lv: e[1], atk: Math.max(11, 15 - Math.floor(i / 4)), wlk: 16, cast: Math.max(7, 10 - Math.floor(i / 5)), stun: Math.max(2, 5 - Math.floor(i / 6)) });
 });
-if (typeof MORPH_BATTLE_ANIM !== 'undefined') MORPH_BATTLE_ANIM.add('雷霆死亡騎士'); MORPH_BATTLE_ANIM.add('深淵死亡騎士');
+if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('雷霆死亡騎士'); MORPH_BATTLE_ANIM.add('深淵死亡騎士'); }
 if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
 if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/雷霆死亡騎士']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士']=_ent; }
 if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安');
 } catch (err) {}
+}
+
+// 深淵/雷霆死騎圖檔曾同名換版(靜態圖→白色動畫),但兩資料夾原本不在 assets-manifest.json,
+// SW 圖桶 cache-first 又只靠 manifest sha 對帳失效 → 手機舊幀永遠不清、戰鬥空白/沒換圖。
+// manifest 已補 78 筆;這裡再一次性主動清掉圖桶舊幀+戰鬥幀記憶體快取,確保下次探測抓新圖。
+function purgeStaleMorphCache() {
+try {
+if (localStorage.getItem('afkMorphCacheFixV1')) return;
+var names = ['深淵死亡騎士', '雷霆死亡騎士'];
+var clearMem = function () {
+try { if (typeof _morphBattleCache !== 'undefined') names.forEach(function (n) { delete _morphBattleCache['morph:' + n]; }); } catch (e) {}
+};
+if (!window.caches) { localStorage.setItem('afkMorphCacheFixV1', '1'); return; }
+caches.open('img-v3').then(function (cache) {
+return cache.keys().then(function (reqs) {
+var dels = reqs.filter(function (r) {
+var u; try { u = decodeURIComponent(r.url); } catch (e) { u = r.url; }
+return names.some(function (n) { return u.indexOf('/assets/morphanim/' + n + '/') >= 0; });
+}).map(function (r) { return cache.delete(r); });
+return Promise.all(dels);
+});
+}).then(function () {
+localStorage.setItem('afkMorphCacheFixV1', '1');
+clearMem();
+setTimeout(clearMem, 2000); // 防探測在清快取前已啟動、完成時把舊幀寫回記憶體快取
+}).catch(function () {});
+} catch (e) {}
 }
 
 function isRangedForm(f) {
@@ -213,7 +240,7 @@ if (typeof calcStats === 'function') calcStats();
 }
 
 function init() {
-if (enabled()) { injectExtraForms(); injectStats(); }
+if (enabled()) { injectExtraForms(); injectStats(); purgeStaleMorphCache(); }
 addNpc();
 if (typeof window.getPolyState === 'function' &&!window.getPolyState.__afkPoly) {
 var origGet = window.getPolyState;
