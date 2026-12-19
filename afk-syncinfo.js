@@ -37,7 +37,12 @@
       '.afk-si-dot{color:#475569;margin:0 5px;}' +
       // 原作者名:彩虹漸層流動(會動)
       '.afk-si-name{font-weight:bold;background:linear-gradient(90deg,#f472b6,#fb923c,#fde047,#34d399,#22d3ee,#a78bfa,#f472b6);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:afk-si-flow 6s linear infinite;}' +
-      '@keyframes afk-si-flow{to{background-position:220% 0;}}';
+      '@keyframes afk-si-flow{to{background-position:220% 0;}}' +
+      /* 主頁版面整理：標題縮小、間距拉開、按鈕整齊 */
+      '#main-menu h1{font-size:28px !important;margin-bottom:2px !important;letter-spacing:2px}' +
+      '#login-version{margin-bottom:14px !important;font-size:13px !important}' +
+      '#main-menu .btn{margin:5px 0 !important;padding:.8em 1em !important;border-radius:12px !important}' +
+      '#main-menu{gap:8px !important;padding:18px 16px !important}';
     document.head.appendChild(s);
   }
 
@@ -46,6 +51,11 @@
     if (!menu) { console.warn('[AFK-syncinfo] 找不到 #main-menu,原作者/最後同步資訊不顯示。'); return; }
     if (document.getElementById('afk-syncinfo')) return;
     injectCSS();
+    document.title = '惡搞天堂 - 單機版';
+    var h1 = document.querySelector('h1');
+    if (h1 && h1.textContent.indexOf('放置天堂') >= 0) h1.textContent = '惡搞天堂 - 單機版';
+    var ver = document.getElementById('login-version');
+    if (ver) ver.textContent = 'V5.0';
     console.log('[AFK-syncinfo] hooks OK — 首頁資訊已清空（依需求不顯示更新內容）。');
 
   }
