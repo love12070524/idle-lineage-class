@@ -41,8 +41,8 @@
     var s = document.createElement('style');
     s.id = 'afk-attackanim-style';
     s.textContent =
-      '@keyframes afkSwing{0%{transform:rotate(0)}30%{transform:rotate(-14deg)}60%{transform:rotate(10deg)}100%{transform:rotate(0)}}' +
-      '#battle-view #player-morph-sprite .pm-body{animation:afkSwing 1.1s ease-in-out infinite;transform-origin:50% 90%}';
+      '@keyframes afkLunge{0%{transform:translateX(0)}35%{transform:translateX(26px)}100%{transform:translateX(0)}}' +
+      '#battle-view #player-morph-sprite .pm-body{animation:afkLunge 1.1s ease-in-out infinite}';
     document.head.appendChild(s);
     setInterval(slash, 1100);
     setInterval(mobLunge, 1700);

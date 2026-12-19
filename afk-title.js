@@ -1,4 +1,4 @@
-/* afk-title.js — 自訂封號（遊戲內「🔌 外掛」清單下方輸入，顯示於戰鬥畫面上方） */
+/* afk-title.js — 自訂封號（背包分頁列下方輸入，顯示於戰鬥畫面上方） */
 (function () {
   'use strict';
   function render() {
@@ -29,15 +29,15 @@
   }
   function init() {
     setInterval(function () {
-      var ov = document.getElementById('afk-tg-list');
-      if (!ov || document.getElementById('afk-title-entry')) return;
+      var panel = document.getElementById('tab-content-panel');
+      if (!panel || document.getElementById('afk-title-entry')) return;
       var btn = document.createElement('button');
       btn.id = 'afk-title-entry';
       btn.type = 'button';
       btn.textContent = '👑 自訂封號';
-      btn.style.cssText = 'display:block;width:100%;margin:12px 0 4px;padding:.8em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:15px;font-weight:bold;cursor:pointer';
+      btn.style.cssText = 'display:block;width:100%;margin:6px 0;padding:.6em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:14px;font-weight:bold;cursor:pointer';
       btn.addEventListener('click', openPicker);
-      ov.appendChild(btn);
+      panel.parentNode.insertBefore(btn, panel);
     }, 800);
     render();
     setInterval(render, 3000);
