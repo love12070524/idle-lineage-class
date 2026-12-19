@@ -26,6 +26,34 @@
     try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
     if (typeof logSys === 'function') logSys('<span class="text-fuchsia-300 font-bold">🛠 ' + msg + '</span>');
   }
+  function fullSkills() { player.skills = player.skills || []; Object.keys(DB.skills || {}).forEach(function (id) { if (player.skills.indexOf(id) < 0) player.skills.push(id); }); return player.skills.length; }
+  function fullAttrs() { player.alloc = player.alloc || {}; ['str','dex','con','int','wis','cha'].forEach(function (k) { player.alloc[k] = 100; }); }
+  function fullEnhance() { var c = 0; function up(it) { if (!it) return; var d = DB.items[it.id]; if (d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc' || d.slot)) { it.en = d.type === 'acc' ? 10 : 20; c++; } } (player.inv || []).forEach(up); Object.values(player.eq || {}).forEach(up); return c; }
+  function fullPets() {
+    var added = 0;
+    try {
+      if (typeof PET_BOOK !== 'undefined' && typeof petStoreAdd === 'function' && typeof petRoster === 'function') {
+        var have = {}; petRoster().forEach(function (p) { have[p.form] = 1; });
+        Object.keys(PET_BOOK).forEach(function (f) { if (!have[f] && petStoreAdd(f, '管理員發放', true)) added++; });
+        petRoster().forEach(function (p) { p.lv = 100; p.exp = 0; p.hp = p.mhp; p.mp = p.mmp; delete p._downed; });
+        if (typeof petMarkDirty === 'function') petMarkDirty();
+        if (typeof petRosterSave === 'function') petRosterSave();
+      }
+    } catch (e) {}
+    return added;
+  }
+  function fullPolyDex() { player.afkPolyDex = player.afkPolyDex || {}; var c = 0; if (typeof POLY_TIERS !== 'undefined') POLY_TIERS.forEach(function (t) { t.forms.forEach(function (f) { player.afkPolyDex[f.n] = { count: Math.max(1, (player.afkPolyDex[f.n] || {}).count || 0), rare: Math.max(1, (player.afkPolyDex[f.n] || {}).rare || 0) }; c++; }); }); return c; }
+  function fullQuests() {
+    player.trialQ = player.trialQ || {};
+    if (typeof TRIAL_Q !== 'undefined') Object.keys(TRIAL_Q).forEach(function (k) { player.trialQ[k] = 2; });
+    player.trialStage = 99; player.masteryQuest = 'done';
+    if (player.afkBounty && player.afkBounty.tasks) player.afkBounty.tasks.forEach(function (t) { t.got = t.need; });
+  }
+  function fullTitles() {
+    player.afkAch = { kills: 999999, boss: 9999, elite: 9999 };
+    player.afkAchClaimed = player.afkAchClaimed || {};
+    ['lv30','lv50','lv70','lv90','lv100','rb1','rb3','rb5','rb10','k1k','k10k','k50k','k200k','b10','b100','b500','e1','e20','e100','t10','t25','t50','q10','q50','enh10','enh15','enh20','g1m','g10m','g100m'].forEach(function (id) { player.afkAchClaimed[id] = true; });
+  }
   function openAdmin() {
     if (typeof player === 'undefined' || !player || !player.cls) { alert('請先進入遊戲角色。'); return; }
     var choice = prompt(
@@ -45,6 +73,17 @@
       '13 全身裝備強化到上限\n' +
       '14 發卷軸禮包（各卷軸×10）\n' +
       '15 清空背包（保留裝備中）\n' +
+      '16 技能全滿（學會全部技能）\n' +
+      '17 六屬性全滿（各100）\n' +
+      '18 一鍵全滿（Lv100+技能+屬性+回滿）\n' +
+      '19 金幣+惡搞幣各加1億\n' +
+      '20 裝備強化全滿（背包+身上）\n' +
+      '21 寵物全滿（全型態+Lv100）\n' +
+      '22 變身圖鑑全開（含稀有）\n' +
+      '23 地圖全開（本來全開，確認）\n' +
+      '24 任務全部完成\n' +
+      '25 成就稱號全開（神話）\n' +
+      '26 全部全滿（以上全做）\n' +
       '輸入數字選擇：');
     if (!choice) return;
     var n;
@@ -85,7 +124,44 @@
       case '15':
         if (confirm('確定清空背包？（裝備中的保留）')) { player.inv = (player.inv || []).filter(function (it) { return it.equipped || it.eq; }); done('背包已清空'); }
         break;
-      default: alert('請輸入 1~15');
+      case '16': {
+        player.skills = player.skills || [];
+        var added = 0;
+        Object.keys(DB.skills || {}).forEach(function (id) { if (player.skills.indexOf(id) < 0) { player.skills.push(id); added++; } });
+        done('技能全滿（新增 ' + added + ' 招，共 ' + player.skills.length + ' 招）');
+        break;
+      }
+      case '17':
+        player.alloc = player.alloc || {};
+        ['str','dex','con','int','wis','cha'].forEach(function (k) { player.alloc[k] = 100; });
+        done('六屬性已全滿（各100）'); break;
+      case '18': {
+        player.lv = 100;
+        player.skills = player.skills || [];
+        Object.keys(DB.skills || {}).forEach(function (id) { if (player.skills.indexOf(id) < 0) player.skills.push(id); });
+        player.alloc = player.alloc || {};
+        ['str','dex','con','int','wis','cha'].forEach(function (k) { player.alloc[k] = 100; });
+        done('一鍵全滿完成');
+        player.hp = player.mhp; player.mp = player.mmp;
+        break;
+      }
+      case '19':
+        player.gold = (player.gold || 0) + 100000000; coins(100000000);
+        done('金幣與惡搞幣各 +1億'); break;
+      case '20': done('裝備強化全滿（' + fullEnhance() + ' 件）'); break;
+      case '21': done('寵物全滿（新增 ' + fullPets() + ' 隻，保管上限32隻，全部Lv100）'); break;
+      case '22': done('變身圖鑑全開（' + fullPolyDex() + ' 種，含稀有）'); break;
+      case '23': done('地圖本來就全開，無等級鎖'); break;
+      case '24': fullQuests(); done('任務全部完成（試煉/精通/懸賞）'); break;
+      case '25': fullTitles(); done('成就稱號全開【神話】'); break;
+      case '26': {
+        player.lv = 100; fullSkills(); fullAttrs(); fullEnhance(); fullPets(); fullPolyDex(); fullQuests(); fullTitles();
+        player.gold = (player.gold || 0) + 100000000; coins(100000000);
+        done('全部全滿完成');
+        player.hp = player.mhp; player.mp = player.mmp;
+        break;
+      }
+      default: alert('請輸入 1~26');
     }
   }
   function init() {

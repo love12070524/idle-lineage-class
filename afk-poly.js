@@ -25,12 +25,14 @@ var TIER_STATS = [
 
 
 // 新增 20 隻高等變身(名稱參考天堂經典高等變身;外觀借同源形態動畫)
+// 深淵/雷霆資料夾加「2」後綴:兩者圖檔曾同名換版,手機 SW 圖桶 cache-first 卡舊幀清不掉
+// (purge 用 cache.keys() 在大圖桶會拋 Operation too large),換新 URL 讓舊快取直接 miss 抓新圖。
 var EXTRA_FORMS = [
 ['狂暴將軍',65,'騎士范德'],['殭屍王',66,'人形殭屍'],['不死鳥',68,'炎魔'],['黑暗死亡騎士',70,'死亡騎士'],
 ['德雷克',72,'黑騎士'],['辛克萊',72,'黑暗騎士'],['黑暗刺客',75,'黑暗妖精刺客'],['冥法軍王海露拜',75,'黑暗法師'],
-['深淵死亡騎士',78,'深淵死亡騎士'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
+['深淵死亡騎士',78,'深淵死亡騎士2'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
 ['絲莉安',80,'莉絲安'],['烈焰不死鳥',82,'炎魔'],['深淵惡魔',84,'惡魔'],['真死亡騎士 冥皇丹特斯',85,'真死亡騎士 冥皇丹特斯'],
-['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'雷霆死亡騎士']
+['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'雷霆死亡騎士2']
 ];
 var EXTRA_IMG = {}; EXTRA_FORMS.forEach(function (e) { EXTRA_IMG[e[0]] = e[2]; });
 function injectExtraForms() {
@@ -41,34 +43,39 @@ EXTRA_FORMS.forEach(function (e, i) {
 if (top.forms.some(function (f) { return f.n === e[0]; })) return;
 top.forms.push({ n: e[0], lv: e[1], atk: Math.max(11, 15 - Math.floor(i / 4)), wlk: 16, cast: Math.max(7, 10 - Math.floor(i / 5)), stun: Math.max(2, 5 - Math.floor(i / 6)) });
 });
-if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('雷霆死亡騎士'); MORPH_BATTLE_ANIM.add('深淵死亡騎士'); }
+if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('雷霆死亡騎士2'); MORPH_BATTLE_ANIM.add('深淵死亡騎士2'); }
 if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
-if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/雷霆死亡騎士']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士']=_ent; }
+if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/雷霆死亡騎士2']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士2']=_ent; }
 if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安');
 } catch (err) {}
 }
 
-// 深淵/雷霆死騎圖檔曾同名換版(靜態圖→白色動畫),但兩資料夾原本不在 assets-manifest.json,
-// SW 圖桶 cache-first 又只靠 manifest sha 對帳失效 → 手機舊幀永遠不清、戰鬥空白/沒換圖。
-// manifest 已補 78 筆;這裡再一次性主動清掉圖桶舊幀+戰鬥幀記憶體快取,確保下次探測抓新圖。
+// 深淵/雷霆死騎圖檔曾同名換版(靜態圖→白色動畫),手機 SW 圖桶 cache-first 卡舊幀。
+// V1 用 cache.keys() 列舉圖桶——圖桶塞滿動畫幀時 keys() 會拋 Operation too large
+// (sw.js reconcileAnim 已記錄此實機問題),purge 靜默失敗、舊幀永遠不清。
+// V2:主修法是資料夾改名「2」換新 URL(見 EXTRA_FORMS),舊快取直接 miss;
+// 這裡再以「已知路徑逐一 cache.delete」清舊幀,不列舉圖桶,大桶也刪得動。
 function purgeStaleMorphCache() {
 try {
-if (localStorage.getItem('afkMorphCacheFixV1')) return;
-var names = ['深淵死亡騎士', '雷霆死亡騎士'];
+if (localStorage.getItem('afkMorphCacheFixV2')) return;
+var names = ['深淵死亡騎士', '雷霆死亡騎士', '深淵死亡騎士2', '雷霆死亡騎士2'];
 var clearMem = function () {
 try { if (typeof _morphBattleCache !== 'undefined') names.forEach(function (n) { delete _morphBattleCache['morph:' + n]; }); } catch (e) {}
 };
-if (!window.caches) { localStorage.setItem('afkMorphCacheFixV1', '1'); return; }
+if (!window.caches) { localStorage.setItem('afkMorphCacheFixV2', '1'); return; }
+var acts = { idle: 6, attack: 6, walk: 6, skill: 6, morph: 6, hurt: 2, death: 7 };
 caches.open('img-v3').then(function (cache) {
-return cache.keys().then(function (reqs) {
-var dels = reqs.filter(function (r) {
-var u; try { u = decodeURIComponent(r.url); } catch (e) { u = r.url; }
-return names.some(function (n) { return u.indexOf('/assets/morphanim/' + n + '/') >= 0; });
-}).map(function (r) { return cache.delete(r); });
-return Promise.all(dels);
+var dels = [];
+names.forEach(function (n) {
+Object.keys(acts).forEach(function (a) {
+for (var i = 0; i < acts[a]; i++) {
+dels.push(cache.delete('assets/morphanim/' + encodeURIComponent(n) + '/' + a + '_' + i + '.png').catch(function () {}));
+}
 });
+});
+return Promise.all(dels);
 }).then(function () {
-localStorage.setItem('afkMorphCacheFixV1', '1');
+localStorage.setItem('afkMorphCacheFixV2', '1');
 clearMem();
 setTimeout(clearMem, 2000); // 防探測在清快取前已啟動、完成時把舊幀寫回記憶體快取
 }).catch(function () {});
