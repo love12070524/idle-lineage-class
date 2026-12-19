@@ -1,7 +1,7 @@
 /* afk-remup.js — 遺骸升級（入口：席琳神殿 NPC 伊奧，兌換清單下方）
  * 規格 B：上限 +20；成功率遞減（見 RATE，索引=目標等級）；
  * 每級消耗：席琳結晶 = 目標等級顆（背包優先、不足扣倉庫，同伊奧兌換）
- *           + 同部位席琳遺骸 ×1（背包未裝備、未上鎖、未升級過的，任一詞綴）。
+ *           + 煉獄碎片 ×1（瘋狂席琳模式怪物 0.01% 掉落，背包優先、不足扣倉庫）。
  * 失敗：遺骸不消失、不降級，只扣材料。
  * 等級存於已裝備遺骸物件的 afkRemLv 欄位（隨存檔保存）。
  * 加成：遺骸本身無基礎屬性（DB.items rem_* 只有 seteff 套裝詞綴），
@@ -22,19 +22,13 @@
   function remainsList() { return (typeof SHERINE_REMAINS !== 'undefined') ? SHERINE_REMAINS : []; }
   function isRem(id) { return remainsList().some(function (r) { return r.id === id; }); }
 
-  // 背包中可作材料的同部位遺骸數（未上鎖、未升級過）
-  function matCount(remId) {
-    if (typeof player === 'undefined' || !player.inv) return 0;
-    return player.inv.filter(function (i) { return i.id === remId && !i.lock && lvOf(i) === 0; })
-      .reduce(function (s, i) { return s + (i.cnt || 1); }, 0);
-  }
-  function consumeMat(remId) {
-    var it = player.inv.find(function (i) { return i.id === remId && !i.lock && lvOf(i) === 0; });
-    if (!it) return false;
-    if ((it.cnt || 1) > 1) it.cnt -= 1;
-    else player.inv = player.inv.filter(function (i) { return i.uid !== it.uid; });
+  var SHARD = 'afk_inferno_shard';
+  function registerShard() {
+    if (typeof DB === 'undefined' || !DB.items) return false;
+    if (!DB.items[SHARD]) DB.items[SHARD] = { n: '煉獄碎片', type: 'etc', noUse: true, gachaWeight: 0, p: 0, d: '遺骸升級材料。瘋狂席琳模式怪物掉落。' };
     return true;
   }
+  function shardCount() { return (typeof questCountId === 'function') ? questCountId(SHARD) : 0; }
   function crystalCount() { return (typeof questCountId === 'function') ? questCountId('sherine_crystal') : 0; }
 
   window.afkRemUp = function (remId) {
@@ -48,12 +42,12 @@
       logSys('<span class="text-red-400 font-bold">材料不足，無法升級。</span><span class="text-red-300">（需要席琳結晶 ×' + target + '，目前 ' + crystalCount() + '）</span>');
       return;
     }
-    if (matCount(remId) < 1) {
-      logSys('<span class="text-red-400 font-bold">材料不足，無法升級。</span><span class="text-red-300">（需要背包中同部位遺骸「' + (d ? d.n : remId) + '」×1，未上鎖）</span>');
+    if (shardCount() < 1) {
+      logSys('<span class="text-red-400 font-bold">材料不足，無法升級。</span><span class="text-red-300">（需要煉獄碎片 ×1，目前 ' + shardCount() + '）</span>');
       return;
     }
     questConsumeId('sherine_crystal', target);
-    consumeMat(remId);
+    questConsumeId(SHARD, 1);
     var rate = RATE[target];
     var name = (typeof getItemFullName === 'function') ? getItemFullName(e) : (d ? d.n : remId);
     if (Math.random() * 100 < rate) {
@@ -71,9 +65,9 @@
 
   function upgradeHtml() {
     var html = '<div class="text-slate-200 font-bold text-base mt-4 mb-1 px-1">遺骸升級（上限 +' + MAX + '）</div>' +
-      '<div class="text-slate-400 text-xs mb-3 px-1">升級<span class="c-sherine">已裝備</span>的遺骸：每級消耗<span class="c-sherine font-bold">席琳結晶 = 目標等級顆</span>＋背包中<span class="c-sherine font-bold">同部位遺骸 ×1</span>（任一詞綴、未上鎖）。' +
+      '<div class="text-slate-400 text-xs mb-3 px-1">升級<span class="c-sherine">已裝備</span>的遺骸：每級消耗<span class="c-sherine font-bold">席琳結晶 = 目標等級顆</span>＋<span class="text-orange-300 font-bold">煉獄碎片 ×1</span>（瘋狂席琳模式怪物掉落）。' +
       '成功率隨等級遞減（+1：90% → +20：3%）；失敗遺骸不消失、不降級，只扣材料。每級<span class="text-yellow-300 font-bold">全屬性 +1</span>（力/敏/體/智/精/魅）。' +
-      '目前席琳結晶：<span class="c-sherine font-bold">' + crystalCount() + '</span> 顆。</div>';
+      '目前席琳結晶：<span class="c-sherine font-bold">' + crystalCount() + '</span> 顆、煉獄碎片：<span class="text-orange-300 font-bold">' + shardCount() + '</span> 個。</div>';
     remainsList().forEach(function (r) {
       var d = DB.items[r.id];
       var e = player.eq && player.eq[r.id];
@@ -87,11 +81,11 @@
         info = '<span class="text-yellow-300 text-sm font-bold">已達上限 +' + MAX + '（全屬性 +' + MAX + '）</span>';
         btn = '<button class="btn bg-slate-800 border-slate-600 py-2 px-6 font-bold opacity-50" disabled>MAX</button>';
       } else {
-        var okC = crystalCount() >= target, okM = matCount(r.id) >= 1;
+        var okC = crystalCount() >= target, okM = shardCount() >= 1;
         info = '<span class="text-slate-400 text-sm">+' + cur + ' → <span class="text-yellow-300 font-bold">+' + target + '</span>' +
           '｜成功率 <span class="text-amber-300 font-bold">' + RATE[target] + '%</span>' +
           '｜材料：<span class="' + (okC ? 'c-sherine' : 'text-red-400') + ' font-bold">席琳結晶 ×' + target + '</span>' +
-          '＋<span class="' + (okM ? 'c-sherine' : 'text-red-400') + ' font-bold">同部位遺骸 ×1</span>（背包有 ' + matCount(r.id) + '）</span>';
+          '＋<span class="' + (okM ? 'text-orange-300' : 'text-red-400') + ' font-bold">煉獄碎片 ×1</span>（有 ' + shardCount() + '）</span>';
         btn = '<button class="btn bg-purple-900 hover:bg-purple-800 border-purple-600 py-2 px-6 font-bold shadow" onclick="afkRemUp(\'' + r.id + '\')"><span class="c-sherine">升級</span></button>';
       }
       html += '<div class="list-item bg-slate-800 rounded mb-2 border border-slate-700 p-3" style="display:flex !important; justify-content:space-between !important; align-items:center !important; width:100% !important; box-sizing:border-box !important;">' +
@@ -106,6 +100,7 @@
   }
 
   function init() {
+    registerShard();
     // 伊奧入口：兌換清單下方加升級區
     if (typeof renderIoExchange === 'function' && !renderIoExchange.__afkRemUp) {
       var origRender = renderIoExchange;
@@ -179,13 +174,12 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-/* 瘋狂席琳模式:全怪物 0.01% 掉席琳遺骸(隨機部位/詞綴) */
+/* 瘋狂席琳模式:全怪物 0.01% 掉煉獄碎片(遺骸升級材料) */
 (function(){var _k=window.killMob;if(typeof _k!=='function')return;
 window.killMob=function(mob){var r=_k.apply(this,arguments);
-try{if(mob&&mob._sherineMad&&typeof gainSherineRemains==='function'&&Math.random()<0.0001){
-var rem=SHERINE_REMAINS[Math.floor(Math.random()*SHERINE_REMAINS.length)];
-var eff=SHERINE_EFFECTS[Math.floor(Math.random()*SHERINE_EFFECTS.length)];
-gainSherineRemains(rem.id,eff,true);
-if(typeof logSys==='function')logSys('<span class="c-sherine font-bold">✦✦ '+eff+DB.items[rem.id].n+' 從 '+mob.n+' 的殘骸中浮現！✦✦</span>');
+try{if(mob&&mob._sherineMad&&typeof gainItem==='function'&&Math.random()<0.0001){
+if(typeof DB!=='undefined'&&DB.items&&!DB.items.afk_inferno_shard)DB.items.afk_inferno_shard={n:'煉獄碎片',type:'etc',noUse:true,gachaWeight:0,p:0,d:'遺骸升級材料。瘋狂席琳模式怪物掉落。'};
+gainItem('afk_inferno_shard',1);
+if(typeof logSys==='function')logSys('<span class="text-orange-300 font-bold">✦✦ 煉獄碎片 從 '+mob.n+' 的殘骸中浮現！✦✦</span>');
 }}catch(e){}
 return r;};})();
