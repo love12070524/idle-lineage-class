@@ -253,7 +253,7 @@ try {
 var uid = arguments[0];
 function tile(f) {
 return '<button type="button" title="Lv' + f.lv + ' ' + f.n + '" onclick="confirmPolySelect(\'' + uid + '\',\'' + f.n + '\')" style="display:inline-flex;width:23%;aspect-ratio:1;margin:1%;padding:2px;align-items:center;justify-content:center;border:1px dashed #7c5a3a;border-radius:10px;background:#2a2320;position:relative;overflow:hidden;cursor:pointer;vertical-align:top">' +
- '<img src="' + formImg(f.n) + '" alt="" style="width:88%;height:88%;object-fit:contain;image-rendering:pixelated;transform:scale(1.9)' + (DK_CRIMSON[f.n] ? ';filter:drop-shadow(0 0 6px #ff0050) drop-shadow(0 0 14px #ff0050)' : '') + '" onerror="this.style.visibility=\'hidden\'">' +
+ '<img src="' + formImg(f.n) + '" alt="" style="width:88%;height:88%;object-fit:contain;image-rendering:pixelated;transform:scale(1.9)' + (DK_CRIMSON[f.n] ? ';filter:drop-shadow(0 0 6px #ffe9a8) drop-shadow(0 0 14px #ffe9a8)' : '') + '" onerror="this.style.visibility=\'hidden\'">' +
 '<span style="position:absolute;bottom:0;left:0;right:0;color:#e2e8f0;font-size:11px;line-height:1.5;background:rgba(2,6,23,.8)">Lv' + f.lv + ' ' + f.n + '</span></button>';
 }
 var html = '';
@@ -353,7 +353,7 @@ window.interactNPC.__afkPoly = true;
 try { if (DB.items.scroll_poly) DB.items.scroll_poly.img = 'assets/icons/items/變形卷軸.png'; } catch (e) {}
 try {
 var st = document.createElement('style');
-st.textContent = 'body.afk-dk-crimson #battle-view #player-morph-sprite img{filter:drop-shadow(0 0 8px #ff0050) drop-shadow(0 0 20px rgba(255,0,80,.85))}';
+st.textContent = 'body.afk-dk-crimson #battle-view #player-morph-sprite img{filter:drop-shadow(0 0 8px #ffe9a8) drop-shadow(0 0 20px rgba(255,233,168,.9))}';
 document.head.appendChild(st);
 setInterval(function () { try { document.body.classList.toggle('afk-dk-crimson', !!(player && player.buffs && player.buffs.poly > 0 && player.poly && DK_CRIMSON[player.poly.n])); } catch (e) {} }, 1000);
 } catch (e) {}
