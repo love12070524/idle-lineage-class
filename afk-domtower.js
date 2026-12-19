@@ -22,10 +22,12 @@ return nid;
 });
 DB.maps['dom_pride_' + (i + 1)] = pool;
 });
-if (typeof MAP_CATEGORIES !== 'undefined' && Array.isArray(MAP_CATEGORIES.special)) {
+var SEG_BG = ['傲慢之塔2~10樓','傲慢之塔11~20樓','傲慢之塔21~30樓','傲慢之塔31~40樓','傲慢之塔41~50樓','傲慢之塔51~60樓','傲慢之塔61~70樓','傲慢之塔71~80樓','傲慢之塔81~90樓','傲慢之塔91~100樓'];
+if (typeof SPECIAL_AREA_BG !== 'undefined') SEG_BG.forEach(function (bg, i) { SPECIAL_AREA_BG['dom_pride_' + (i + 1)] = 'assets/area/1920x1080/' + bg + '.jpg'; });
+if (typeof MAP_CATEGORIES !== 'undefined' && Array.isArray(MAP_CATEGORIES.tower)) {
 for (var f = 1; f <= 10; f++) {
-if (!MAP_CATEGORIES.special.some(function (m) { return m.v === 'dom_pride_' + f; }))
-MAP_CATEGORIES.special.push({ v: 'dom_pride_' + f, t: '支配的傲慢之塔' + f + '樓', c: '#f0abfc' });
+if (!MAP_CATEGORIES.tower.some(function (m) { return m.v === 'dom_pride_' + f; }))
+MAP_CATEGORIES.tower.push({ v: 'dom_pride_' + f, t: '支配的傲慢之塔' + f + '樓', c: '#f0abfc' });
 }
 }
 if (typeof MAP_REGIONS !== 'undefined') {
