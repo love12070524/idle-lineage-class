@@ -185,6 +185,12 @@
           d = target && DB.items[target.id];
         } catch (e) {}
         if (d && d.relic) {
+          var scId = '';
+          try { scId = (typeof activeScroll !== 'undefined' && activeScroll && activeScroll.id) || ''; } catch (e) {}
+          if (scId.indexOf('scroll_relic_') !== 0) {
+            if (typeof logSys === 'function') logSys('<span class="text-red-400">遺物只能用遺物專用強化卷軸強化。</span>');
+            return;
+          }
           d.relic = false;   // 結算期間暫時拿掉遺物旗標，繞過核心「遺物無法強化」
           try { return origDo.apply(this, arguments); }
           finally { d.relic = true; }
