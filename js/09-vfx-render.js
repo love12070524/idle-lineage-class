@@ -2147,8 +2147,21 @@ const MORPH_BATTLE_ANIM = new Set(['克特', '卡司特王', '思克巴女皇', 
     '亞力安', '人形殭屍', '侏儒', '哥布林', '地靈', '多羅', '妖魔', '妖魔弓箭手', '小惡魔', '巴列斯', '巴風特', '思克巴', '惡魔', '歐吉', '死亡', '狼人', '萊肯', '食人妖精王', '食屍鬼', '骷髏弓箭手', '骷髏斧手', '骷髏槍兵', '黑暗妖精刺客',   // 🧝 v3.0.50 +23 變身（惡魔＝象牙塔惡魔套裝 SET_POLY_FORMS.demon 直接同名命中）
     '反王肯恩', '吸血鬼', '巨人', '白金巡守', '賽尼斯', '銀光巡守', '阿魯巴', '黃金巡守', '黑暗巡守', '黑暗精靈',   // 🧝 v3.0.52 +10 變身（黑暗精靈＝黑暗妖精套裝 高等黑暗精靈 經別名映射）
     '卡士柏', '史巴托', '妖魔巡守', '妖魔鬥士', '巨大牛人', '巴土瑟', '暴走兔', '果凍怪', '格利芬', '歐姆民兵', '獨眼巨人', '甘地妖魔', '石頭高崙', '紙人', '羅孚妖魔', '西瑪', '那魯加妖魔', '都達瑪拉妖魔', '重裝歐姆', '長老', '阿吐巴妖魔', '雪怪', '食人妖精', '馬庫爾', '骷髏', '黑暗妖精運送員', '黑長者', '黑騎士',   // 🧝 v3.0.57 +28 變身（合計 76＝POLY_TIERS 全形態·變身動畫全數到位）
-    '真死亡騎士 冥皇丹特斯', '烈焰的死亡騎士', '莉絲安']);   // 🌑 v3.4.67 冥皇執行劍變身＋烈焰死騎（scroll/裝備變身·assets/morphanim 同名資料夾）；🏹 v3.5.7 莉絲安（Lv80 遠距離變身·2層body+shadow無特效層）
-const MORPH_BATTLE_ALIAS = { '真‧死亡騎士': '死亡騎士', '真‧克特': '克特', '高等黑暗精靈': '黑暗精靈' };   // 套裝變身→同源動畫（v3.0.52 黑暗妖精套裝→黑暗精靈·與 js/19 立繪別名一致）
+    '真死亡騎士 冥皇丹特斯', '烈焰的死亡騎士', '莉絲安',
+    // 惡搞天堂新增高等變身直接登記進核心（不再只靠 afk-poly 執行期注入；外掛載入時序/快取任一失敗都會整隻空白）：
+    // 深淵=abyssdk（紫）／雷霆=thunderdk（橘）／冥皇丹特斯=dantesdk（白），英文資料夾各 39 幀，
+    // 幀數已登記 js/anim-manifest.js（tools/gen-anim-manifest.js 重生）；其餘 18 隻借同源形態資料夾（見下方別名表）。
+    'abyssdk', 'thunderdk', 'dantesdk',
+    '狂暴將軍', '殭屍王', '不死鳥', '黑暗死亡騎士', '德雷克', '辛克萊', '黑暗刺客', '冥法軍王海露拜',
+    '深淵死亡騎士', '劍聖甘特', '布魯迪卡', '大魔導師宙斯', '絲莉安', '烈焰不死鳥', '深淵惡魔',
+    '飛龍', '變形怪首領', '法利昂', '巴拉卡斯', '雷霆死亡騎士']);
+const MORPH_BATTLE_ALIAS = { '真‧死亡騎士': '死亡騎士', '真‧克特': '克特', '高等黑暗精靈': '黑暗精靈',
+    // 惡搞天堂 21 隻高等變身→實際圖檔資料夾（與 afk-poly EXTRA_FORMS 同步；核心先登記，外掛只作備援）
+    '狂暴將軍': '騎士范德', '殭屍王': '人形殭屍', '不死鳥': '炎魔', '黑暗死亡騎士': '死亡騎士',
+    '德雷克': '黑騎士', '辛克萊': '黑暗騎士', '黑暗刺客': '黑暗妖精刺客', '冥法軍王海露拜': '黑暗法師',
+    '深淵死亡騎士': 'abyssdk', '劍聖甘特': '銀光騎士', '布魯迪卡': '艾莉絲', '大魔導師宙斯': '銀光法師',
+    '絲莉安': '莉絲安', '烈焰不死鳥': '炎魔', '深淵惡魔': '惡魔', '真死亡騎士 冥皇丹特斯': 'dantesdk',
+    '飛龍': '格利芬', '變形怪首領': '果凍怪', '法利昂': '思克巴女皇', '巴拉卡斯': '惡魔', '雷霆死亡騎士': 'thunderdk' };   // 套裝變身→同源動畫（v3.0.52 黑暗妖精套裝→黑暗精靈·與 js/19 立繪別名一致）
 // 🧭 v3.5.10 三方向變身（比照職業動態 CLASS_ANIM_3DIR）：依攻擊目標選 右前=<名>(dir2 NE)／前方=<名>F(dir1 N)／左前=<名>2(dir0 NW)。
 //   ⚠️ 名單內變身的三個資料夾必須共畫布（deploy_morph_all_3dir.js 依 morph_recover.json 逐形態一次 convert 三方向）→ 換向只換幀不重建 DOM。
 //   🧭 v3.5.11 全變身三方向大批次（64 形態＝原 3 ＋ 61 舊批次自動回復動作區塊 exact-match 部署）。v3.5.12 +骷髏·史巴托(影子源＝gfx112·用戶指認·body 於本體 gfx 動作索引取用)。v3.5.13 +5 妖魔變體(死亡動作借用甘地妖魔·body784/sh785 A3·用戶指定)＝71 形態。
@@ -2352,6 +2365,8 @@ function _playerMorphTrigger(k, skId) {   // js/04 attack／castSkill·manualCas
 }
 function _playerMorphRemove() {
     if (_pmState.el) { try { _pmState.el.remove(); } catch (e) {} }
+    // 清掉保底/舊版留下的同 id 孤兒容器與獨立保底圖，否則核心再建一隻＝畫面跑二隻
+    try { document.querySelectorAll('#player-morph-sprite, #afk-dk-fallback').forEach(e => { try { e.remove(); } catch (err) {} }); } catch (e) {}
     _pmState.el = null; _pmState.imgs = null; _pmState.act = null; _pmState.name = null; _pmState.prevHp = null; _pmState.pendAtk = false;
 }
 function _playerCastleCrownOn() {
@@ -2528,15 +2543,15 @@ function _playerMorphApply() {   // 8fps ticker 驅動（🗡️ v3.0.67 形態�
     else if (_pmState.act === 'death') _pmState.act = null;
     // 建立 DOM（懶建·battle-view 直屬子節點·renderMobs 只重建 #mob-list 不動此層）
     if (!_pmState.el) {
-        let el = document.createElement('div');
-        el.id = 'player-morph-sprite';
-        let sh = document.createElement('img'); sh.className = 'pm-shadow';
-        let bd = document.createElement('img'); bd.className = 'pm-body';
-        let wp = document.createElement('img'); wp.className = 'pm-weapon';
-        let cr = document.createElement('img'); cr.className = 'pm-castle-crown'; cr.src = 'assets/ui/castle-crown.gif?v=v3.6.22'; cr.style.visibility = 'hidden';
-        [sh, bd, wp, cr].forEach(i => { i.alt = ''; i.draggable = false; });
-        el.append(sh, bd, wp, cr);
-        bv.appendChild(el);
+        // 接管既有容器（保底先建的同 id 容器）：直接沿用同一隻，不再新建第二隻
+        let el = bv.querySelector('#player-morph-sprite');
+        if (!el) { el = document.createElement('div'); el.id = 'player-morph-sprite'; bv.appendChild(el); }
+        // 同 id 重複容器只留第一隻，其餘移除（保底+核心各建一隻時會跑二隻）
+        bv.querySelectorAll('#player-morph-sprite').forEach(e => { if (e !== el) { try { e.remove(); } catch (err) {} } });
+        let mk = (cls) => { let i = el.querySelector('img.' + cls); if (!i) { i = document.createElement('img'); i.className = cls; el.appendChild(i); } i.alt = ''; i.draggable = false; return i; };
+        let sh = mk('pm-shadow'), bd = mk('pm-body'), wp = mk('pm-weapon'), cr = mk('pm-castle-crown');
+        if (!cr.src) { cr.src = 'assets/ui/castle-crown.gif?v=v3.6.22'; cr.style.visibility = 'hidden'; }
+        el.style.display = ''; el.style.visibility = ''; el.style.opacity = ''; el.style.height = '';
         _pmState.el = el; _pmState.imgs = { sh: sh, bd: bd, wp: wp, cr: cr };
         let w = (a.idle && a.idle[0]) ? a.idle[0].naturalWidth : 100;
         el.style.width = w + 'px';
