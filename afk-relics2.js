@@ -104,12 +104,37 @@ if (equipped('relic2_shape_claw') && player.poly) {
 player.d.extraDmg = (player.d.extraDmg || 0) + 3;
 player.d.extraHit = (player.d.extraHit || 0) + 3;
 }
+Object.keys(POOLS).forEach(function (k) {
+var cnt = POOLS[k].filter(equipped).length;
+if (cnt >= 2) player.d.extraDmg = (player.d.extraDmg || 0) + 2;
+if (cnt >= 4) { player.d.extraDmg = (player.d.extraDmg || 0) + 3; player.d.extraHit = (player.d.extraHit || 0) + 3; }
+});
+var dexCnt = Object.keys(player.afkRelicDex || {}).length;
+player.d.extraDmg = (player.d.extraDmg || 0) + Math.min(4, Math.floor(dexCnt / 5));
 }
 } catch (e) {}
 return r;
 };
 wrappedCalc._afkRelics2 = true;
 window.calcStats = wrappedCalc;
+}
+if (typeof gainItem === 'function' && !gainItem._afkRelics2) {
+var origGain = gainItem;
+var wrappedGain = function (id) {
+var r = origGain.apply(this, arguments);
+try {
+if (enabled() && ITEMS[id] && player) {
+player.afkRelicDex = player.afkRelicDex || {};
+if (!player.afkRelicDex[id]) {
+player.afkRelicDex[id] = 1;
+if (typeof logSys === 'function') logSys('📖 遺物圖鑑解鎖：' + ITEMS[id].n + '（' + Object.keys(player.afkRelicDex).length + '/20）');
+}
+}
+} catch (e) {}
+return r;
+};
+wrappedGain._afkRelics2 = true;
+window.gainItem = wrappedGain;
 }
 console.log(TAG + ' hooks OK — 新增遺物 20 件已註冊。');
 }
