@@ -41,7 +41,8 @@
     var s = document.createElement('style');
     s.id = 'afk-attackanim-style';
     s.textContent =
-      '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:none}';
+      '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:none}' +
+      '#battle-view #player-morph-sprite img,#battle-view .party-sprite img{transform:scale(.8);transform-origin:bottom center}';
     document.head.appendChild(s);
     setInterval(slash, 1100);
     // 走路:一步一步往目標走(不滑行、不小跳)
