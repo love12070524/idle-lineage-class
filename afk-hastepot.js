@@ -1,10 +1,10 @@
 /* afk-hastepot.js — 二段／三段加速藥水（全職業、雜貨商人販售）
  * 二段 +66%（50,000）、三段 +100%（200,000），持續 300 秒（同自我加速藥水）。
- * 與一段加速／加速術／裝備常駐加速不疊加，取最高段：
- *   喝二／三段時同時寫入 buffs.haste（核心加速狀態、圖示與自動邏輯共用），
- *   攻速與移速再依段數修正為總 +66%／+100%（不是在 +33% 上再疊）。
- * 自動使用：沿用「自我加速藥水」勾選框，優先喝背包內最高段；
- *   背包沒有二／三段時維持原邏輯（喝／自動購買一段），不自動購買高價二／三段。
+ * 一／二／三段可共存疊加（百分比相加）：一段 +33%、二段 +66%、三段 +100%，
+ *   三段全開合計 +199%（攻速與移速 ×2.99）。加速術／裝備常駐與一段同屬 +33% 通道、不重複計。
+ *   二／三段各有獨立 buff 與右上圖示（紫／金藥水），不再借 buffs.haste。
+ * 自動使用：沿用「自我加速藥水」勾選框，背包有二／三段就各喝一瓶補齊；
+ *   一段維持原邏輯（喝／自動購買），不自動購買高價二／三段。
  * 圖示：以強化綠色藥水（翡翠藥水.png）瓶身改色，二段紫色、三段金色
  *   （assets/icons/items/二段加速藥水.png／三段加速藥水.png）。
  */
@@ -32,11 +32,9 @@
         d: '【' + (t.tier === 3 ? '三段加速' : '二段加速') + '】飲下後身體變得極為輕盈，' +
            '攻擊速度與移動速度 +' + t.pct + '%，持續 ' + DUR + ' 秒（5 分鐘）。' +
            '全職業皆可使用，雜貨商人販售，售價 ' + t.price.toLocaleString() + ' 金幣。' +
-           '與自我加速藥水（一段 +33%）／加速術／強力加速術／裝備常駐加速不疊加，永遠取最高段生效' +
-           '（本藥水生效時總加速為 +' + t.pct + '%，不是再往上疊加）；' +
-           '高段加速生效期間，較低段加速藥水不會被消耗。' +
-           '自動使用：勾選設定中的「自我加速藥水」後，會優先喝背包內最高段加速藥水' +
-           '（三段優先於二段、二段優先於一段），背包沒有二／三段時維持原一段自動使用邏輯；' +
+           '一／二／三段加速藥水可共存疊加（百分比相加）：一段 +33%、二段 +66%、三段 +100%，' +
+           '三段全開合計 +199%（攻速與移速 ×2.99）；加速術／強力加速術／裝備常駐加速與一段同屬 +33% 通道、不重複計。' +
+           '自動使用：勾選設定中的「自我加速藥水」後，背包內的二／三段會各喝一瓶補齊、與一段一起疊加；' +
            '本藥水價格較高，不會被自動購買，需自行向雜貨商人購買備貨。'
       };
     });
@@ -61,7 +59,11 @@
     if ((b.afk_haste2 || 0) > 0) return 2;
     return 0;
   }
-  function tierMult(tier) { return tier === 3 ? 2.0 : (tier === 2 ? 1.66 : 1); }
+  // 二／三段額外百分比（與一段 +33% 相加疊加）
+  function extraPct(p) {
+    var b = (p && p.buffs) || {};
+    return ((b.afk_haste2 || 0) > 0 ? 0.66 : 0) + ((b.afk_haste3 || 0) > 0 ? 1.0 : 0);
+  }
   // 核心已套用的加速倍率（一段 +33%）：buffs.haste／裝備常駐／傭兵常駐藥水
   function coreFactor(p, forMove) {
     var b = (p && p.buffs) || {};
@@ -71,9 +73,11 @@
   }
   // 把核心結果修正到目標段數：間隔 ×（核心倍率／目標倍率）
   function correction(p, forMove) {
-    var tier = activeTier(p);
-    if (!tier) return 1;
-    return coreFactor(p, forMove) / tierMult(tier);
+    var extra = extraPct(p);
+    if (!extra) return 1;
+    var core = coreFactor(p, forMove);
+    var target = core + extra;   // 一段通道 1.33（含 +33%）再加二段 0.66／三段 1.0；無一段時 core=1
+    return core / target;
   }
 
   function install() {
@@ -87,7 +91,7 @@
     try {
       var chk = document.getElementById('set-haste');
       var label = chk && chk.parentElement && chk.parentElement.querySelector('span');
-      if (label) label.textContent = '自我加速藥水（二段紫／三段金優先）';
+      if (label) label.textContent = '自我加速藥水（一／二／三段疊加）';
     } catch (e) {}
 
     // 攻速：recomputeStats 後修正 d.aspd／d.aspdOff
@@ -122,43 +126,9 @@
       window.playerMoveDelayMultiplier.__afkHastePot = true;
     }
 
-    // 使用：低段不浪費（高段生效中擋下、不消耗）；二／三段成功後同步 buffs.haste
-    if (typeof useItem === 'function' && !useItem.__afkHastePot) {
-      var origUse = useItem;
-      window.useItem = function (u, silent, keepModal) {
-        var item = null, tier = 0, before = 0;
-        try {
-          if (typeof player !== 'undefined' && player && player.inv) {
-            item = player.inv.find(function (i) { return i.uid === u; }) || null;
-            if (item) { tier = TIER_OF_ITEM[item.id] || 0; before = item.cnt || 1; }
-          }
-        } catch (e) {}
-        if (tier && activeTier(player) > tier) {
-          if (!silent && typeof logSys === 'function') {
-            logSys('<span class="text-slate-300">目前已有' +
-              (activeTier(player) === 3 ? '三段' : '二段') +
-              '加速生效中，不消耗較低段加速藥水。</span>');
-          }
-          return;
-        }
-        var r = origUse.apply(this, arguments);
-        try {
-          if (tier >= 2 && item) {
-            var after = player.inv.find(function (i) { return i.uid === u; });
-            var consumed = !after || (after.cnt || 1) < before;
-            if (consumed) {
-              player.buffs = player.buffs || {};
-              player.buffs.haste = Math.max(player.buffs.haste || 0, DUR);
-              if (typeof calcStats === 'function') calcStats();
-            }
-          }
-        } catch (e) {}
-        return r;
-      };
-      window.useItem.__afkHastePot = true;
-    }
+    // 使用：一／二／三段可共存，不擋低段；核心 useItem 以 eff 寫入各自 buff，不借 buffs.haste。
 
-    // 自動使用：勾選時優先喝背包最高段（只喝已有庫存，不自動購買高價藥水）
+    // 自動使用：勾選時二／三段各補一瓶（只喝已有庫存，不自動購買高價藥水）；一段交核心原邏輯
     if (typeof autoActions === 'function' && !autoActions.__afkHastePot) {
       var origAuto = autoActions;
       window.autoActions = function () {
@@ -166,18 +136,83 @@
           var chk = document.getElementById('set-haste');
           if (chk && chk.checked && typeof player !== 'undefined' && player &&
               !player.dead && player.inv) {
-            var cur = activeTier(player);
-            var best = null, bestTier = cur;
-            player.inv.forEach(function (i) {
-              var t = TIER_OF_ITEM[i.id] || 0;
-              if (t >= 2 && t > bestTier && (i.cnt || 1) > 0) { best = i; bestTier = t; }
+            [2, 3].forEach(function (t) {
+              if ((player.buffs && player.buffs['afk_haste' + t] || 0) > 0) return;
+              var it = player.inv.find(function (i) {
+                return TIER_OF_ITEM[i.id] === t && (i.cnt || 1) > 0;
+              });
+              if (it && typeof useItem === 'function') useItem(it.uid, true);
             });
-            if (best && typeof useItem === 'function') useItem(best.uid, true);
           }
         } catch (e) {}
         return origAuto.apply(this, arguments);
       };
       window.autoActions.__afkHastePot = true;
+    }
+
+    // 右上 buff 圖示登記：核心 renderStatusIconBar 只認 buffs.haste 與 STATUS_ICON_SKILLS，
+    // 二／三段 buff 不在白名單 → 包裝後補紫／金藥水圖示（與一段圖示共存），到期自動移除。
+    if (typeof renderStatusIconBar === 'function' && !renderStatusIconBar.__afkHastePot) {
+      var origIconBar = renderStatusIconBar;
+      window.renderStatusIconBar = function () {
+        var r = origIconBar.apply(this, arguments);
+        try {
+          var bar = document.getElementById('status-icon-bar');
+          if (bar && typeof player !== 'undefined' && player && player.buffs) {
+            [2, 3].forEach(function (t) {
+              var key = 'afk_haste' + t;
+              var remain = player.buffs[key] || 0;
+              var el = bar.querySelector('[data-afk-haste-tier="' + t + '"]');
+              if (remain <= 0) { if (el) el.remove(); return; }
+              var name = t === 3 ? '三段加速' : '二段加速';
+              var title = name + '｜剩餘 ' + Math.ceil(remain) + ' 秒';
+              if (!el) {
+                el = document.createElement('div');
+                el.className = 'status-icon';
+                el.setAttribute('data-afk-haste-tier', String(t));
+                var img = document.createElement('img');
+                img.src = TIERS['afk_potion_haste' + t].img;
+                img.alt = name;
+                el.appendChild(img);
+              }
+              // 排在一段加速圖示之後，順序一→二→三；沒有一段就排最前（位置不對才移動）
+              var anchor = bar.querySelector('[data-afk-haste-tier="' + (t - 1) + '"]');
+              if (!anchor) Array.prototype.forEach.call(bar.children, function (c) {
+                if (!anchor && c !== el && /^(加速|強力加速術)/.test(c.title || '')) anchor = c;
+              });
+              if (anchor) { if (el.previousSibling !== anchor) bar.insertBefore(el, anchor.nextSibling); }
+              else if (bar.firstChild !== el) bar.insertBefore(el, bar.firstChild);
+              el.title = title;
+            });
+          }
+        } catch (e) {}
+        return r;
+      };
+      window.renderStatusIconBar.__afkHastePot = true;
+    }
+
+    // 村莊（圖示列隱藏）狀態文字同步顯示二／三段；戰鬥中看右上圖示不重複
+    if (typeof renderStatusEffects === 'function' && !renderStatusEffects.__afkHastePot) {
+      var origStatus = renderStatusEffects;
+      window.renderStatusEffects = function () {
+        var r = origStatus.apply(this, arguments);
+        try {
+          var bv = document.getElementById('battle-view');
+          var inBattle = !!(bv && !bv.classList.contains('hidden'));
+          var el = document.getElementById('dt-buffs');
+          if (!inBattle && el && typeof player !== 'undefined' && player && player.buffs) {
+            [2, 3].forEach(function (t) {
+              var name = t === 3 ? '三段加速' : '二段加速';
+              if ((player.buffs['afk_haste' + t] || 0) > 0 && el.innerHTML.indexOf(name) < 0) {
+                el.innerHTML += ' / <span class="' + (t === 3 ? 'text-yellow-300' : 'text-purple-300') +
+                  ' font-bold">' + name + '</span>';
+              }
+            });
+          }
+        } catch (e) {}
+        return r;
+      };
+      window.renderStatusEffects.__afkHastePot = true;
     }
     return true;
   }
@@ -188,5 +223,5 @@
       if (install() || ++tries > 50) clearInterval(iv);
     }, 200);
   }
-  console.log(TAG + ' hooks OK — 二段紫 +66%／三段金 +100%，雜貨商人販售，取最高不疊加。');
+  console.log(TAG + ' hooks OK — 一+33%／二段紫+66%／三段金+100% 可疊加（全開+199%），右上圖示已登記。');
 })();
