@@ -1,38 +1,35 @@
 /* afk-theme.js — 介面風格主題（暗黑哥德/清新明亮/賽博霓虹/復古像素/原版）
  * 入口：首頁「⚙ 其他功能 → 🎨 介面風格」。選擇存 localStorage，手機電腦各自記住。
+ * 覆蓋範圍：首頁主按鈕、遊戲面板/標題列/按鈕/分頁、戰鬥框底色、日誌、手機導覽列與日誌抽屜。
  */
 (function () {
   'use strict';
   var TAG = '[AFK-theme]';
+  function css(t) {
+    return 'body,#creation-screen{background:' + t.bg + ' !important}' +
+      '#game-screen{background:' + t.bg + ' !important;color:' + t.text + ' !important' + (t.font ? ';font-family:' + t.font + ' !important' : '') + '}' +
+      '#game-screen .panel,.panel{background:linear-gradient(180deg,' + t.panel + ',' + t.panel2 + ') !important;border:2px solid ' + t.border + ' !important;border-radius:' + t.radius + ' !important;color:' + t.text + ' !important;box-shadow:' + t.shadow + ' !important}' +
+      '#game-screen .panel-header,.panel-header{background:' + t.panel2 + ' !important;color:' + t.head + ' !important;border-bottom:1px solid ' + t.border + ' !important;letter-spacing:1px}' +
+      '.btn,#main-menu>button,#game-screen .tab-bar .btn,#game-screen #btn-pandora-shortcut,#game-screen #btn-return-town{background:' + t.btn + ' !important;color:' + t.btnText + ' !important;border:1px solid ' + t.btnBorder + ' !important;border-radius:' + t.radius + ' !important}' +
+      '#game-screen .tab-bar .btn.active,.btn.active{background:' + t.head + ' !important;color:' + t.btnText + ' !important}' +
+      '#game-screen #status-panel{background:linear-gradient(180deg,' + t.panel + ',' + t.panel2 + ') !important;background-image:none !important;color:' + t.text + ' !important}' +
+      '#battle-view{background:' + t.panel2 + ' !important}' +
+      '#combat-log,#sys-log{background:' + t.logBg + ' !important;color:' + t.text + ' !important}' +
+      '#game-screen select,#game-screen input{background:' + t.panel + ' !important;color:' + t.text + ' !important;border:1px solid ' + t.border + ' !important}' +
+      '#mobile-vitals{background:' + t.panel2 + ' !important;color:' + t.text + ' !important;border-bottom:1px solid ' + t.border + ' !important}' +
+      'body.m-mobile #m-nav{background:' + t.panel2 + ' !important;border-top:1px solid ' + t.border + ' !important}' +
+      'body.m-mobile #m-nav .m-nav-btn{color:' + t.text + ' !important}' +
+      'body.m-mobile #m-nav .m-nav-btn.on{color:' + t.head + ' !important;background:' + t.panel + ' !important}' +
+      'body.m-mobile #m-log-sheet{background:' + t.logBg + ' !important;color:' + t.text + ' !important;border-top:2px solid ' + t.border + ' !important}' +
+      'body.m-mobile #m-log-hd button{background:' + t.panel + ' !important;color:' + t.text + ' !important;border:1px solid ' + t.border + ' !important}' +
+      (t.extra || '');
+  }
   var THEMES = {
-    gothic: { name: '🩸 暗黑哥德', css:
-      'body{background:#0d0508 !important;background-image:none !important}' +
-      '.panel{background:linear-gradient(180deg,#1a0f14,#0d0508) !important;border:2px solid #8b1a1a !important;border-radius:12px !important;color:#e8d5c4 !important}' +
-      '.panel-header{color:#c0392b !important;border-bottom:1px solid #8b1a1a !important;letter-spacing:2px}' +
-      '.btn{background:linear-gradient(180deg,#5a0f0f,#2a0505) !important;color:#f5d7a1 !important;border:1px solid #b8860b !important;border-radius:6px !important}' +
-      '.btn:hover:not(:disabled){background:linear-gradient(180deg,#7a1515,#3a0808) !important}' +
-      '#combat-log{background:#14060a !important;color:#e8d5c4 !important}' },
-    light: { name: '☀️ 清新明亮', css:
-      'body{background:#eaf6ff !important;background-image:none !important}' +
-      '.panel{background:linear-gradient(180deg,#ffffff,#eaf6ff) !important;border:2px solid #7cc4ff !important;border-radius:16px !important;color:#223344 !important}' +
-      '.panel-header{color:#1d7fd1 !important;border-bottom:1px solid #bfe3ff !important}' +
-      '.btn{background:#2f9df4 !important;color:#ffffff !important;border:none !important;border-radius:999px !important}' +
-      '.btn:hover:not(:disabled){background:#1d7fd1 !important}' +
-      '#combat-log{background:#ffffff !important;color:#223344 !important}' },
-    neon: { name: '🌃 賽博霓虹', css:
-      'body{background:#050510 !important;background-image:none !important}' +
-      '.panel{background:#0a0a20 !important;border:2px solid #00f0ff !important;border-radius:12px !important;color:#c8fbff !important;box-shadow:0 0 12px rgba(0,240,255,.35) !important}' +
-      '.panel-header{color:#ff2fd6 !important;border-bottom:1px solid #ff2fd6 !important;text-shadow:0 0 8px #ff2fd6;letter-spacing:2px}' +
-      '.btn{background:transparent !important;color:#00f0ff !important;border:1px solid #00f0ff !important;border-radius:6px !important;box-shadow:0 0 8px rgba(0,240,255,.5) !important}' +
-      '.btn:hover:not(:disabled){background:rgba(0,240,255,.15) !important}' +
-      '#combat-log{background:#050510 !important;color:#c8fbff !important}' },
-    pixel: { name: '👾 復古像素', css:
-      'body{background:#2b2118 !important;background-image:none !important;font-family:monospace !important}' +
-      '.panel{background:#3a2c1e !important;border:3px solid #8a6d3b !important;border-radius:4px !important;color:#f0e0c0 !important;font-family:monospace !important}' +
-      '.panel-header{color:#e8b64c !important;border-bottom:2px solid #8a6d3b !important;letter-spacing:2px}' +
-      '.btn{background:#8a6d3b !important;color:#fff8e7 !important;border:2px solid #5c4520 !important;border-radius:2px !important;font-family:monospace !important}' +
-      '.btn:hover:not(:disabled){background:#a8844a !important}' +
-      '#combat-log{background:#2b2118 !important;color:#f0e0c0 !important;font-family:monospace !important}' }
+    gothic: { name: '🩸 暗黑哥德', css: css({ bg:'#0d0508', panel:'#1a0f14', panel2:'#0d0508', border:'#8b1a1a', text:'#e8d5c4', head:'#e05252', btn:'linear-gradient(180deg,#5a0f0f,#2a0505)', btnText:'#f5d7a1', btnBorder:'#b8860b', logBg:'#14060a', radius:'10px', shadow:'0 0 14px rgba(139,26,26,.45)' }) },
+    light: { name: '☀️ 清新明亮', css: css({ bg:'#eaf6ff', panel:'#ffffff', panel2:'#eaf6ff', border:'#7cc4ff', text:'#223344', head:'#1d7fd1', btn:'#2f9df4', btnText:'#ffffff', btnBorder:'#2f9df4', logBg:'#ffffff', radius:'14px', shadow:'0 4px 14px rgba(47,157,244,.25)',
+      extra:'#game-screen .text-slate-100,#game-screen .text-slate-200,#game-screen .text-slate-300,#game-screen .text-slate-400{color:#33475c !important}' }) },
+    neon: { name: '🌃 賽博霓虹', css: css({ bg:'#050510', panel:'#0a0a20', panel2:'#050510', border:'#00f0ff', text:'#c8fbff', head:'#ff2fd6', btn:'rgba(0,240,255,.08)', btnText:'#00f0ff', btnBorder:'#00f0ff', logBg:'#050510', radius:'10px', shadow:'0 0 12px rgba(0,240,255,.35)' }) },
+    pixel: { name: '👾 復古像素', css: css({ bg:'#2b2118', panel:'#3a2c1e', panel2:'#2b2118', border:'#8a6d3b', text:'#f0e0c0', head:'#e8b64c', btn:'#8a6d3b', btnText:'#fff8e7', btnBorder:'#5c4520', logBg:'#2b2118', radius:'3px', shadow:'none', font:'monospace' }) }
   };
   function apply(key) {
     var old = document.getElementById('afk-theme-style');

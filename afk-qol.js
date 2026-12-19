@@ -168,20 +168,21 @@ try {
 var bv = document.getElementById('battle-view');
 if (bv && !document.getElementById('afk-battle-resize')) {
 bv.style.position = 'relative';
-bv.style.overflowY = 'auto';
+var savedW = parseInt(localStorage.getItem('afkBattleW') || '0', 10);
 var savedH = parseInt(localStorage.getItem('afkBattleH') || '0', 10);
+if (savedW >= 240) bv.style.width = savedW + 'px';
 if (savedH >= 160) bv.style.height = savedH + 'px';
 var handle = document.createElement('div');
 handle.id = 'afk-battle-resize';
-handle.title = '拖曳調整戰鬥視窗大小（雙擊還原）';
-handle.style.cssText = 'position:sticky;bottom:0;left:0;right:0;height:14px;cursor:ns-resize;text-align:center;color:#fcd34d;font-size:11px;line-height:14px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.45));user-select:none;touch-action:none;z-index:5';
-handle.textContent = '⇕ 拖曳調整戰鬥視窗';
+handle.title = '拖曳右下角縮放整個戰鬥框（雙擊還原）';
+handle.style.cssText = 'position:absolute;right:2px;bottom:2px;width:34px;height:34px;cursor:nwse-resize;color:#fcd34d;font-size:22px;line-height:34px;text-align:center;background:rgba(0,0,0,.5);border:1px solid #b8860b;border-radius:8px;user-select:none;touch-action:none;z-index:6';
+handle.textContent = '\u2921';
 bv.appendChild(handle);
 var drag = null;
-handle.addEventListener('pointerdown', function (e) { drag = { y: e.clientY, h: bv.getBoundingClientRect().height }; handle.setPointerCapture(e.pointerId); e.preventDefault(); });
-handle.addEventListener('pointermove', function (e) { if (!drag) return; var h = Math.max(160, Math.min(window.innerHeight * 0.85, drag.h + (e.clientY - drag.y))); bv.style.height = h + 'px'; });
-handle.addEventListener('pointerup', function () { if (drag) localStorage.setItem('afkBattleH', String(Math.round(bv.getBoundingClientRect().height))); drag = null; });
-handle.addEventListener('dblclick', function () { bv.style.height = ''; localStorage.removeItem('afkBattleH'); });
+handle.addEventListener('pointerdown', function (e) { var r = bv.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, w: r.width, h: r.height }; handle.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
+handle.addEventListener('pointermove', function (e) { if (!drag) return; var w = Math.max(240, Math.min(window.innerWidth, drag.w + (e.clientX - drag.x))); var h = Math.max(160, Math.min(window.innerHeight * 0.9, drag.h + (e.clientY - drag.y))); bv.style.width = w + 'px'; bv.style.height = h + 'px'; });
+handle.addEventListener('pointerup', function () { if (drag) { var r = bv.getBoundingClientRect(); localStorage.setItem('afkBattleW', String(Math.round(r.width))); localStorage.setItem('afkBattleH', String(Math.round(r.height))); } drag = null; });
+handle.addEventListener('dblclick', function () { bv.style.width = ''; bv.style.height = ''; localStorage.removeItem('afkBattleW'); localStorage.removeItem('afkBattleH'); });
 }
 } catch (e) {}
 document.addEventListener('visibilitychange', function () {
