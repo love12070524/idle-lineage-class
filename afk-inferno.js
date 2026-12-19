@@ -76,11 +76,15 @@ if (eta) parts.push(eta + '完成討伐');
 } else {
 parts.push('等待追獵者');
 }
-// 結晶收益：每完成一輪得 1 件戰利品，兌換價值 = crystals/need 顆結晶。
+// 收益：普通討伐獎勵改惡搞幣 ×100,000（見檔尾攔截）；其他難度每完成一輪
+// 得 1 件戰利品，兌換價值 = crystals/need 顆結晶。
 var t = tiers();
 if (t && typeof infernoDifficulty === 'function') {
 var tier = t[infernoDifficulty()];
-if (tier && tier.need > 0) {
+if (tier && tier.id === 'shard') {
+var coinPerHour = Math.round((rate * 60 / target()) * 100000);
+parts.push('惡搞幣約 ' + coinPerHour.toLocaleString('en-US') + '/時');
+} else if (tier && tier.need > 0) {
 var perHour = (rate * 60 / target()) * (tier.crystals / tier.need);
 parts.push('結晶約 ' + perHour.toFixed(1) + '/時');
 }
@@ -192,3 +196,73 @@ if(Math.random()>=target/core){mob.noGold=true;blocked=true;}}}catch(e){}
 try{return _k.apply(this,arguments);}finally{if(blocked&&mob)mob.noGold=prev;}};}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 setTimeout(init,1000);})();
+/* 討伐獎勵:普通(原煉獄碎片×1)改惡搞幣×100,000 直接發放;顯示同步。
+   其他難度戰利品不變;既有煉獄碎片庫存仍可兌換,不沒收。 */
+(function(){
+var COINS = 100000;
+function isShardTier(){
+try{
+if (typeof INFERNO_TIERS === 'undefined' || typeof infernoDifficulty !== 'function') return false;
+var tier = INFERNO_TIERS[infernoDifficulty()];
+return !!(tier && tier.id === 'shard');
+}catch(e){ return false; }
+}
+function fixRewardText(html){
+if (typeof html !== 'string') return html;
+return html
+.split('<b>煉獄碎片 ×1</b>').join('<b>惡搞幣 ×100,000</b>')
+.split('煉獄碎片 ×3 → 席琳結晶 ×1').join('惡搞幣 ×100,000（討伐完成直接發放）')
+.split('戰利品可換成席琳結晶，向伊奧兌換遺骸。')
+  .join('普通討伐獎勵為惡搞幣 ×100,000，直接發放；其他難度戰利品可換成席琳結晶，向伊奧兌換遺骸。');
+}
+function init(){
+if (window.__afkInfernoCoinReward) return;
+if (typeof window.infernoBonusChest !== 'function') return;
+window.__afkInfernoCoinReward = true;
+
+var origBonus = window.infernoBonusChest;
+window.infernoBonusChest = function(){
+try{
+if (isShardTier() && typeof infernoActive === 'function' && infernoActive() &&
+    typeof window.pandoraAdjustSharedDiamonds === 'function') {
+var res = window.pandoraAdjustSharedDiamonds(COINS) || {};
+if (res.ok) {
+if (typeof logSys === 'function') {
+var total = (typeof res.diamonds === 'number') ? res.diamonds.toLocaleString('en-US') : '?';
+logSys('<span class="c-sherine">【普通】討伐完成，惡搞幣 ×100,000 已發放（目前 ' + total + ' 顆）。</span>');
+}
+if (typeof saveGame === 'function') saveGame();
+if (typeof updateUI === 'function') updateUI();
+return;
+}
+/* 惡搞幣入帳失敗(共用桶忙碌等):退回核心發碎片,獎勵不蒸發 */
+if (typeof logSys === 'function') logSys('<span class="text-amber-300">惡搞幣入帳失敗，本次改發煉獄碎片 ×1。</span>');
+}
+}catch(e){ /* 攔截失敗走核心原路徑 */ }
+return origBonus.apply(this, arguments);
+};
+
+if (typeof window.infernoOverviewHTML === 'function') {
+var origOverview = window.infernoOverviewHTML;
+window.infernoOverviewHTML = function(){ return fixRewardText(origOverview.apply(this, arguments)); };
+}
+if (typeof window.infernoShrineHTML === 'function') {
+var origShrine = window.infernoShrineHTML;
+window.infernoShrineHTML = function(){ return fixRewardText(origShrine.apply(this, arguments)); };
+}
+if (typeof window.infernoUpdateHUD === 'function') {
+var origHud2 = window.infernoUpdateHUD;
+window.infernoUpdateHUD = function(){
+var ret = origHud2.apply(this, arguments);
+try{
+var bar = document.getElementById('inferno-hud');
+if (bar && bar.title) bar.title = bar.title.split('討伐獎勵　煉獄碎片').join('討伐獎勵　惡搞幣 ×100,000');
+}catch(e){}
+return ret;
+};
+}
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+setTimeout(init, 1000);
+})();
