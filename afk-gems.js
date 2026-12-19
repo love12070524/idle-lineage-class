@@ -8,11 +8,7 @@
 * ========================================================================== */
 (function () {
 'use strict';
-function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('gems');}
-if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'gems', name: '強化石鑲嵌', def: true, group: '遊戲玩法',
-desc: '怪物掉強化石鑲進裝備（武器/防具2孔、飾品1孔）。入口：席琳神殿魯比'
-});
+function enabled() { return true; } // 永久生效，不設開關
 
 var DROP_RATE = 0.001, BOSS_DROP_RATE = 0.02, REMOVE_COST = 10000;
 var GEM_TYPES = [

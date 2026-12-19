@@ -8,11 +8,7 @@
 * ========================================================================== */
 (function () {
 'use strict';
-function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('poly');}
-if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'poly', name: '變身卷軸大改版', def: true, group: '遊戲玩法',
-desc: '變身形態有屬性加成、3% 稀有金色變身（加成翻倍+經驗/掉寶+10%）、變身圖鑑收藏。入口：席琳神殿薇拉'
-});
+function enabled() { return true; } // 永久生效，不設開關
 
 var RARE_RATE = 0.03;
 // 每個等級帶的屬性：dmg/hit（近或遠依形態）、ac、mr、mgd、er、hpPct

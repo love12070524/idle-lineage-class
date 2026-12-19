@@ -17,12 +17,7 @@ var TITLES = [[10, '超越者'], [7, '永劫者'], [5, '不滅者'], [3, '輪迴
 
 function rb() { try { return Math.min(MAX_REBIRTH, Math.max(0, (player && player.rebirth) | 0));} catch (e) { return 0;}}
 function title(n) { for (var i = 0; i < TITLES.length; i++) if (n >= TITLES[i][0]) return TITLES[i][1]; return '';}
-function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('rebirth');}
-
-if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'rebirth', name: '轉生系統', def: true, group: '遊戲玩法',
-desc: '100 級可在席琳神殿找輪迴祭司艾蕾娜轉生（上限 10 轉）：等級回 1，每轉永久 +5 配點、經驗+25%、HP/MP+3%、傷害/命中+1、掉寶+2%'
-});
+function enabled() { return true; } // 永久生效，不設開關
 
 function doRebirth() {
 if (!player || player.lv < 100 || rb() >= MAX_REBIRTH) return;

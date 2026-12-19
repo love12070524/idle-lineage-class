@@ -435,19 +435,7 @@
 
   function init() {
     window.AFK_SETTINGS = window.AFK_SETTINGS || { _items: [], add: function (it) { this._items.push(it); } };
-    AFK_SETTINGS.add({ label: '💾 完整資料備份與還原', onClick: openModal });
-    setInterval(function () {
-      var ov = document.getElementById('afk-toggles-overlay');
-      if (!ov || document.getElementById('afk-fullsave-entry')) return;
-      var btn = document.createElement('button');
-      btn.id = 'afk-fullsave-entry';
-      btn.type = 'button';
-      btn.textContent = '💾 完整資料匯入／匯出';
-      btn.style.cssText = 'display:block;width:calc(100% - 32px);margin:12px 16px;padding:.8em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:15px;font-weight:bold;cursor:pointer';
-      btn.addEventListener('click', openModal);
-      var panel = ov.firstElementChild || ov;
-      panel.appendChild(btn);
-    }, 800);
+    AFK_SETTINGS.add({ label: '💾 完整資料匯入／匯出（轉移碼）', onClick: openModal });
     try { console.log('[AFK-fullsave] hooks OK'); } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

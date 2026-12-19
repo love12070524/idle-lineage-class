@@ -14,7 +14,6 @@
  */
 (function () {
     'use strict';
-    if (window.AFK_TOGGLES && !AFK_TOGGLES.enabled('powersave')) return;   // 🎚️ 外掛開關
 
     // on() 掛在 sprite ticker 與怪物卡渲染的熱路徑上（每秒數十次），不能每次同步讀 localStorage。
     // 唯一寫入者是本檔 set()（面板勾選），快取不會過期。

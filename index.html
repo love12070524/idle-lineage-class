@@ -623,7 +623,7 @@
          無開關：這是顯示正確性，不是功能。實測 forceDarkModeEnabled+darkModeImagePolicy=smart 可重現、加這行即解。 -->
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
-    <script src="afk-toggles.js?v=ca7ad4d1d4"></script>
+    <script src="afk-toggles.js?v=ecf730f001"></script>
     <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
     <script src="afk-banner.js?v=29fa2d5746"></script>
     <!-- afk-nobanner：隱藏非官方橫幅（預設關；只藏不刪＝不跟 gameLoop 的重掛打架，確認過才生效） -->
@@ -659,7 +659,7 @@
     <!-- 設定選單 / 存檔 / 診斷 / 離線紀錄 -->
     <script src="afk-storage.js?v=302890a0df"></script>
     <!-- 整包備份／還原（本機檔案）：入口掛在 afk-storage 的設定選單裡，必須排在它之後 -->
-    <script src="afk-fullsave.js?v=f7635ef33a"></script>
+    <script src="afk-fullsave.js?v=c3d68a69dd"></script>
     <!-- 存檔空間警告：localStorage 用量 >80% 時首頁紅色警告(唯讀;與 afk-storage 同一套估算) -->
     <script src="afk-quotawarn.js?v=18a1cae9ee"></script>
     <!-- 首頁公告卡（通用框架：檔頭 NOTICE 設成 null 就不顯示，要發公告時填一組設定即可） -->
@@ -667,7 +667,7 @@
     <script src="afk-history.js?v=06586ebde4"></script>
     <script src="afk-reissueid.js?v=b6195567f1"></script>
     <script src="afk-diag.js?v=5a937fd41b"></script>
-    <script src="afk-powersave.js?v=5d2ab6441e"></script>
+    <script src="afk-powersave.js?v=c7ee1b0265"></script>
     <!-- 遊戲內小工具 -->
     <script src="afk-statpts.js?v=4e96609d8d"></script>
     <!-- 能力分頁條列式：拿掉背景圖改大字卡片(純 CSS,DOM/updateUI 不動) -->
@@ -682,7 +682,6 @@
     <script src="afk-squadsync.js?v=5af6f9f1cc"></script>
     <!-- 遠古系裝備的來源與傳承：上游是「絕版」(rollAffixesNew 恆回 anc:false)，這裡把產生管道接回來（金卡怪掉落／該分類收滿後的非打怪取得），並讓製作/精煉把本體的詞綴帶到成品（上游只替祝福做了這件事） -->
     <!-- 重複的遺物會帶詞綴：遺物收集冊已收錄的那件，之後再打到的每一件各自 50% 擲祝福／遠古系／屬性（屬性只上武器遺物）。需核心補丁 11 的 __afkRelicAffix 鉤子 -->
-    <script src="afk-relicaffix.js?v=a3466a1fa0"></script>
     <!-- 遺物整理：重複的遺物一次清掉（賣金幣走核心 getSellPrice／回收換龍鑽 3 顆一件）；每個遺物 id 自動保留最好的 1 件（布告欄搜尋的抽獎池看的是「你現在手上有沒有」，全清掉會搜回剛丟的那件）。排在 afk-relicaffix 之後＝在最外層包 renderRelicBook，入口不會被它的說明行擠掉 -->
     <script src="afk-relicbatch.js?v=d5a2f5796f"></script>
     <!-- 黑市收購價提示：收購欄下方即時顯示必中價/命中率/平均要等多久（遊戲只能靠掛單試）；也開 AFK_BM 給 afk-dex 的物品詳情標價 -->
@@ -712,7 +711,6 @@
     <!-- 碧恩賦予屬性一鍵衝到指定階段/星數（包 renderBianAttr，批次呼叫 doBianAttr） -->
     <script src="afk-attrbatch.js?v=b7dedeb426"></script>
     <!-- 詛咒卷軸一鍵弱化＋補回滿強化裝備的入口（包 openModal，批次呼叫 executeCurseDeEnhance） -->
-    <script src="afk-cursebatch.js?v=311de50da6"></script>
     <!-- 防手滑賣掉裝備：①物品視窗剛開的 450ms 不吃點擊（雙擊裝備失手時第二下會打在販賣上）②賣好裝備前先問；排在 afk-cursebatch 之後＝在最外層包 openModal -->
     <script src="afk-sellguard.js?v=0cbf5f57ba"></script>
     <!-- 手機戰鬥框下方鏡射整條狀態欄：必須排在 afk-trackinfo 之後（要含它補的追蹤／龍裔／血盟／套裝那幾格） -->
@@ -738,27 +736,27 @@
     <!-- 倉庫批次存取(預設關):勾選/全選一次搬完(核心是一件一件搬、每件都 saveGame,幾千格搬不動);排在 afk-warehouse 之後 → afterRender 在它的注入之後才跑 -->
     <script src="afk-whbatch.js?v=40dee81b7f"></script>
     <!-- afk-enhcap：強化上限 武器/防具+20 飾品+10 遺物+20 -->
-    <script src="afk-enhcap.js?v=65e351378c"></script>
+    <script src="afk-enhcap.js?v=dbc8a23ba9"></script>
     <!-- afk-rebirth：100級轉生系統（上限10轉） -->
-    <script src="afk-rebirth.js?v=44fe0ac9a0"></script>
+    <script src="afk-rebirth.js?v=89c777e7be"></script>
     <!-- afk-ancscroll：賦予武器強化卷軸（遠古/太初/永恆/不朽/祝福/詛咒，全怪物1%掉落） -->
-    <script src="afk-ancscroll.js?v=b3b1441048"></script>
+    <script src="afk-ancscroll.js?v=5609d99fe5"></script>
     <!-- afk-inferno：煉獄助手（v4.0 煉獄 HUD 效率估計/低血撤退/兌換提醒）——包 infernoWorldKill/infernoUpdateHUD -->
     <script src="afk-inferno.js?v=3db7832b23"></script>
     <!-- 活動系統（入口全在席琳神殿）：菁英變異怪/每日懸賞/熱點週末/成就稱號/無盡試煉塔/寶石鑲嵌 -->
-    <script src="afk-elite.js?v=d92f4b1af2"></script>
+    <script src="afk-elite.js?v=94a37136fc"></script>
     <script src="afk-bounty.js?v=472f21473f"></script>
-    <script src="afk-hotspot.js?v=9b33d3a14c"></script>
-    <script src="afk-achieve.js?v=0553b2010d"></script>
-    <script src="afk-tower.js?v=b29e32beb3"></script>
-    <script src="afk-gems.js?v=119d0bd541"></script>
-    <script src="afk-poly.js?v=ecd2519f0a"></script>
-    <script src="afk-summoncap.js?v=c7e7c998fd"></script>
-    <script src="afk-relics2.js?v=d1ac8e4008"></script>
+    <script src="afk-hotspot.js?v=cece4d5553"></script>
+    <script src="afk-achieve.js?v=790866f2ff"></script>
+    <script src="afk-tower.js?v=08291e7f6f"></script>
+    <script src="afk-gems.js?v=cf7e9160ad"></script>
+    <script src="afk-poly.js?v=2bb0e564a4"></script>
+    <script src="afk-summoncap.js?v=1c322ee071"></script>
+    <script src="afk-relics2.js?v=115e300a99"></script>
     <script src="afk-qol.js?v=aef8068a53"></script>
     <script src="afk-mobileperf.js?v=95a9416f5f"></script>
     <script src="afk-mobileux.js?v=f7d39d510f"></script>
-    <script src="afk-extras.js?v=06062e680e"></script>
+    <script src="afk-extras.js?v=1cc3ef63b1"></script>
     <script src="afk-battlefx.js?v=d297198678"></script>
     <script src="afk-attackanim.js?v=4c396691c1"></script>
     <script src="afk-allycap.js?v=b7cd82735b"></script>

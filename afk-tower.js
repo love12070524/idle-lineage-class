@@ -7,11 +7,7 @@
 * ========================================================================== */
 (function () {
 'use strict';
-function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('tower');}
-if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'tower', name: '無盡試煉塔', def: true, group: '遊戲玩法',
-desc: '一層層往上打的無盡挑戰，每10層頭目與獎勵，記錄最高層。入口：地圖區域列（席琳神殿地區）'
-});
+function enabled() { return true; } // 永久生效，不設開關
 
 var TOWER_MAP = 'training';
 var SCROLLS = ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc', 'scroll_anc_weapon'];

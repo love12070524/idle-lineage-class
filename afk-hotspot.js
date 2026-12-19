@@ -7,11 +7,7 @@
 * ========================================================================== */
 (function () {
 'use strict';
-function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('hotspot');}
-if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'hotspot', name: '今日熱點＋週末活動', def: true, group: '遊戲玩法',
-desc: '每日熱點地圖經驗+50%/掉寶+30%，週末全圖經驗+30%/掉寶+20%。入口：選圖區熱點按鈕'
-});
+function enabled() { return true; } // 永久生效，不設開關
 
 function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();}
 function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h);}

@@ -6,9 +6,7 @@
 (function () {
   'use strict';
   var TAG = '[AFK-summoncap]';
-  function enabled() {
-    try { return !window.AFK_TOGGLES || AFK_TOGGLES.isEnabled('summoncap'); } catch (e) { return true; }
-  }
+  function enabled() { return true; } // 永久生效，不設開關
   function apply() {
     if (!enabled()) return;
     if (typeof SUMMON_TIERS === 'undefined') return;
@@ -17,12 +15,6 @@
     });
   }
   function init() {
-    if (window.AFK_TOGGLES) {
-      AFK_TOGGLES.register({
-        id: 'summoncap', name: '召喚上限（68/72階2隻）', group: '遊戲玩法', defaultOn: true,
-        desc: '法師召喚術 68 階變形怪首領、72 階巨大牛人/黑豹由固定 1 隻改為 2 隻（單隻傷害減半、總傷不變）。'
-      });
-    }
     apply();
     console.log(TAG + ' hooks OK — 68/72 階召喚上限 2 隻已套用。');
   }

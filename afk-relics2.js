@@ -5,9 +5,7 @@
 (function () {
 'use strict';
 var TAG = '[AFK-relics2]';
-function enabled() {
-try { return!window.AFK_TOGGLES || AFK_TOGGLES.isEnabled('relics2');} catch (e) { return true;}
-}
+function enabled() { return true; } // 永久生效，不設開關
 var W = 'assets/icons/weapons/', A = 'assets/icons/armors/';
 var ITEMS = {
 // ---- 煉獄系列（煉獄頭目）----
@@ -62,12 +60,6 @@ if (!player ||!player.eq) return false;
 return Object.keys(player.eq).some(function (k) { return player.eq[k] && player.eq[k].id === id;});
 }
 function init() {
-if (window.AFK_TOGGLES) {
-AFK_TOGGLES.register({
-id: 'relics2', name: '新增遺物（12武器+8防具）', group: '遊戲玩法', defaultOn: true,
-desc: '煉獄/試煉塔/菁英/頭目掉落的新遺物系列。'
-});
-}
 registerItems();
 if (typeof killMob === 'function' &&!killMob._afkRelics2) {
 var origKill = killMob;

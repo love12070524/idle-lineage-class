@@ -6,11 +6,7 @@
 * ========================================================================== */
 (function () {
 'use strict';
-function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('achieve');}
-if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'achieve', name: '成就稱號系統', def: true, group: '遊戲玩法',
-desc: '里程碑成就給點數，每20點傷害/命中+1、每10點HP+1%，並有稱號。入口：席琳神殿賽拉'
-});
+function enabled() { return true; } // 永久生效，不設開關
 
 function ctr() {
 if (!player.afkAch) player.afkAch = { kills: 0, boss: 0, elite: 0};

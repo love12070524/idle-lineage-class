@@ -8,11 +8,7 @@
 * ========================================================================== */
 (function () {
 'use strict';
-function enabled() { return!window.AFK_TOGGLES || AFK_TOGGLES.enabled('elite');}
-if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-id: 'elite', name: '菁英變異怪', def: true, group: '遊戲玩法',
-desc: '一般怪 2% 變異為菁英（狂暴/堅硬/迅捷/吸血），經驗×5、必掉卷軸。入口：席琳神殿凱恩'
-});
+function enabled() { return true; } // 永久生效，不設開關
 
 var BASE_RATE = 0.02, BAIT_RATE = 0.06, BAIT_MS = 30 * 60 * 1000, BAIT_PRICE = 50000;
 var AFFIXES = [

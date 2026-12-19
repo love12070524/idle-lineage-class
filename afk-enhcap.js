@@ -27,12 +27,8 @@
  * ========================================================================== */
 (function () {
   'use strict';
-  function enabled() { return !window.AFK_TOGGLES || AFK_TOGGLES.enabled('enhcap'); }
+  function enabled() { return true; } // 永久生效，不設開關
 
-  if (window.AFK_TOGGLES) AFK_TOGGLES.register({
-    id: 'enhcap', name: '強化上限 +20/+10', def: true, group: '遊戲玩法',
-    desc: '武器/防具強化上限 +20、飾品 +10、遺物可強化至 +20；遺物強化卷軸全怪物掉落（武器 1%、盔甲 0.5%、飾品 0.5%）。關閉後超限裝備讀檔會被夾回舊上限'
-  });
 
   // ── 遺物強化卷軸三種：武器/盔甲/飾品各自使用各自的 ──
   var RELIC_SCROLLS = {

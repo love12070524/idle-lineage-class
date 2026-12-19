@@ -49,13 +49,9 @@
   var BY_ID = {};
   Object.keys(SCROLLS).forEach(function (k) { BY_ID[SCROLLS[k].id] = SCROLLS[k]; });
 
-  function enabled() { return !window.AFK_TOGGLES || AFK_TOGGLES.enabled('ancscroll'); }
+  function enabled() { return true; } // 永久生效，不設開關
 
   if (window.AFK_TOGGLES) {
-    AFK_TOGGLES.register({
-      id: 'ancscroll', name: '賦予武器強化卷軸', def: true, group: '遊戲玩法',
-      desc: '所有怪物 1% 掉落賦予武器強化卷軸，道具欄使用，7% 成功後隨機賦予遠古／太初／永恆／不朽／祝福／詛咒其一'
-    });
   }
 
   function registerItems() {
