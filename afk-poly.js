@@ -225,38 +225,21 @@ var origOpen = window.openPolySelect;
 window.openPolySelect = function () {
 var r = origOpen.apply(this, arguments);
 try {
-// 全部變身都列:含圖鑑未開啟、高於自身等級、武器不符與戒指限定形態
+// 做成圖鑑格子:依等級帶分組、4 格一排、圖示+名稱,全部形態含未開啟
 var uid = arguments[0];
-var all = [];
-if (typeof POLY_TIERS !== 'undefined') POLY_TIERS.forEach(function (t) { t.forms.forEach(function (f) { all.push({ f: f, color: t.color }); }); });
-if (typeof CONTROL_ONLY_POLY_FORMS !== 'undefined') CONTROL_ONLY_POLY_FORMS.forEach(function (f) { all.push({ f: f, color: f.c || 'text-yellow-400' }); });
-all.sort(function (a, b) { return (b.f.lv - a.f.lv) || a.f.n.localeCompare(b.f.n, 'zh-Hant'); });
-var list0 = document.getElementById('poly-modal-list');
-if (list0 && all.length) list0.innerHTML = all.map(function (o) {
-return '<button class="btn text-left !py-2 !px-3" onclick="confirmPolySelect(\'' + uid + '\',\'' + o.f.n + '\')">' +
-'<span class="' + o.color + ' font-bold"><span class="text-slate-400 text-xs mr-1">Lv' + o.f.lv + '</span>' + o.f.n + '</span>' +
-'<span class="text-slate-400 text-xs block mt-0.5">' + (typeof polyFormDesc === 'function' ? polyFormDesc(o.f) : '') + '</span></button>';
-}).join('');
-// 變形控制戒指選單改圖示:每列左邊加形態圖(assets/morphanim/<名>/idle_0.png,同圖鑑),文字保留
-var list = document.getElementById('poly-modal-list');
-if (list) list.querySelectorAll('button').forEach(function (btn) {
-if (btn.querySelector('.afk-poly-icon')) return;
-var m = (btn.getAttribute('onclick') || '').match(/confirmPolySelect\('[^']*','([^']+)'\)/);
-if (!m) return;
-btn.style.display = 'flex'; btn.style.alignItems = 'center'; btn.style.gap = '10px';
-var wrap = document.createElement('span');
-wrap.style.cssText = 'flex:1 1 auto;min-width:0';
-while (btn.firstChild) wrap.appendChild(btn.firstChild);
-var tile = document.createElement('span');
-tile.className = 'afk-poly-icon';
-tile.style.cssText = 'flex:0 0 auto;width:52px;height:52px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #334155;border-radius:8px;background:#0f172a;overflow:hidden';
-var img = document.createElement('img');
-img.src = formImg(m[1]); img.alt = m[1];
-img.style.cssText = 'width:48px;height:48px;object-fit:contain;image-rendering:pixelated;transform:scale(2.2)';
-img.onerror = function () { tile.style.visibility = 'hidden'; };
-tile.appendChild(img);
-btn.appendChild(tile); btn.appendChild(wrap);
+function tile(f) {
+return '<button type="button" title="Lv' + f.lv + ' ' + f.n + '" onclick="confirmPolySelect(\'' + uid + '\',\'' + f.n + '\')" style="display:inline-flex;width:23%;aspect-ratio:1;margin:1%;padding:2px;align-items:center;justify-content:center;border:1px dashed #7c5a3a;border-radius:10px;background:#2a2320;position:relative;overflow:hidden;cursor:pointer;vertical-align:top">' +
+'<img src="' + formImg(f.n) + '" alt="" style="width:88%;height:88%;object-fit:contain;image-rendering:pixelated;transform:scale(1.9)" onerror="this.style.visibility=\'hidden\'">' +
+'<span style="position:absolute;bottom:0;left:0;right:0;color:#e2e8f0;font-size:11px;line-height:1.5;background:rgba(2,6,23,.8)">Lv' + f.lv + ' ' + f.n + '</span></button>';
+}
+var html = '';
+if (typeof POLY_TIERS !== 'undefined') POLY_TIERS.slice().reverse().forEach(function (t) {
+html += '<div style="padding:.35em 0;border-bottom:1px solid #1e293b"><b>Lv' + t.min + '–' + (t.max > 900 ? '∞' : t.max) + '</b><br>' +
+t.forms.slice().sort(function(a,b){return b.lv-a.lv;}).map(tile).join('') + '</div>';
 });
+if (typeof CONTROL_ONLY_POLY_FORMS !== 'undefined') html += '<div style="padding:.35em 0"><b>戒指限定</b><br>' + CONTROL_ONLY_POLY_FORMS.map(tile).join('') + '</div>';
+var list0 = document.getElementById('poly-modal-list');
+if (list0 && html) { list0.style.display='block'; list0.innerHTML = html; }
 } catch (e) {}
 return r;
 };
