@@ -19,6 +19,18 @@
         return;
       }
     }
+    var m = src.match(/assets\/anim\/([^/]+)\/(.+)$/);
+    if (m) {
+      try {
+        var folder = decodeURIComponent(m[1]);
+        var stripped = folder.replace(/^【[^】]*】/, '').replace(/^(菁英|狂暴|堅硬|迅捷|吸血)[・·]/, '');
+        if (stripped !== folder) {
+          img.dataset.afkImgFixed = '1';
+          img.src = 'assets/anim/' + encodeURIComponent(stripped) + '/' + m[2];
+          return;
+        }
+      } catch (e) {}
+    }
     if (src.indexOf('白目玩家') >= 0 || src.indexOf('%E7%99%BD%E7%9B%AE%E7%8E%A9%E5%AE%B6') >= 0) {
       img.dataset.afkImgFixed = '1';
       img.src = 'assets/anim/' + encodeURIComponent('玩家男騎士') + '/idle_0.png';
@@ -33,6 +45,84 @@
         if (img.complete && img.naturalWidth === 0) fix(img);
       });
     }, 1200);
+    try {
+      if (typeof DB !== 'undefined' && DB.items) Object.values(DB.items).forEach(function (d) {
+        if (d && d.n === '龍之鑽石') d.n = '惡搞幣';
+      });
+    } catch (e) {}
+    if (typeof window.buyPandoraItem === 'function' && !window.buyPandoraItem.__afkDia) {
+      var origBuy = window.buyPandoraItem;
+      window.buyPandoraItem = function (i) {
+        try {
+          var m = player.pandoraMarket2, slot = m && m.slots && m.slots[i];
+          var d = slot && DB.items[slot.id];
+          if (d && d.relic && !slot.sold) {
+            var cost = Math.max(1, Math.round(slot.price / 200000));
+            var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
+            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw) : null;
+            if (!st || (st.diamonds || 0) < cost) {
+              if (typeof logSys === 'function') logSys('<span class="text-red-400">惡搞幣不足！黑市遺物需 ' + cost + ' 顆惡搞幣。</span>');
+              return;
+            }
+            st.diamonds -= cost;
+            if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
+            var goldBefore = player.gold || 0;
+            player.gold = goldBefore + slot.price;
+            var r = origBuy.apply(this, arguments);
+            player.gold = goldBefore;
+            if (typeof logSys === 'function') logSys('<span class="text-cyan-300">黑市遺物以 ' + cost + ' 顆惡搞幣購買。</span>');
+            if (typeof saveGame === 'function') saveGame();
+            return r;
+          }
+        } catch (e) {}
+        return origBuy.apply(this, arguments);
+      };
+      window.buyPandoraItem.__afkDia = true;
+    }
+    if (typeof window.killMob === 'function' && !window.killMob.__afkDiaDrop) {
+      var origKill = window.killMob;
+      window.killMob = function (idx) {
+        var mob = (typeof state !== 'undefined' && state.mobs) ? state.mobs[idx] : null;
+        var isBoss = !!(mob && (mob.boss || mob.isBoss));
+        var r = origKill.apply(this, arguments);
+        try {
+          if (mob && !mob._infernoNoReward && Math.random() < (isBoss ? 0.01 : 0.001)) {
+            var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
+            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw) : { diamonds: 0 };
+            st.diamonds = (st.diamonds || 0) + 1;
+            if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
+            if (typeof logSys === 'function') logSys('<span class="text-cyan-300 font-bold">✦ 獲得惡搞幣 ×1（目前 ' + st.diamonds + ' 顆）</span>');
+          }
+        } catch (e) {}
+        return r;
+      };
+      window.killMob.__afkDiaDrop = true;
+    }
+    if (typeof window.sellItem === 'function' && !window.sellItem.__afkDia) {
+      var origSell = window.sellItem;
+      window.sellItem = function (uid, count, unitPrice) {
+        var item = (player && player.inv || []).find(function (x) { return x.uid === uid; });
+        var d = item && DB.items[item.id];
+        var goldBefore = player ? (player.gold || 0) : 0;
+        var r = origSell.apply(this, arguments);
+        try {
+          if (d && d.relic && player && player.gold > goldBefore) {
+            var gained = player.gold - goldBefore;
+            player.gold = goldBefore;
+            var coins = Math.max(1, Math.round(gained / 200000));
+            var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
+            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw) : { diamonds: 0 };
+            st.diamonds = (st.diamonds || 0) + coins;
+            if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
+            if (typeof logSys === 'function') logSys('<span class="text-cyan-300 font-bold">✦ 販售遺物獲得惡搞幣 ×' + coins + '（目前 ' + st.diamonds + ' 顆）</span>');
+            if (typeof saveGame === 'function') saveGame();
+            if (typeof updateUI === 'function') updateUI();
+          }
+        } catch (e) {}
+        return r;
+      };
+      window.sellItem.__afkDia = true;
+    }
     console.log('[AFK-mobimgfix] hooks OK — 缺圖怪物補圖已啟用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

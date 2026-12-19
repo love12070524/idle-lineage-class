@@ -61,20 +61,24 @@ return m;
 function refreshButton() {
 try {
 var sel = document.getElementById('map-category');
-if (!sel || !sel.parentNode) return;
-var btn = document.getElementById('afk-hotspot-btn');
-if (!btn) {
-btn = document.createElement('button');
-btn.id = 'afk-hotspot-btn';
-btn.type = 'button';
-btn.className = 'bg-orange-950 hover:bg-orange-900 px-3 py-1 text-orange-200 font-bold border border-orange-700 rounded text-sm shadow-md whitespace-nowrap';
-btn.onclick = function () { window.__afkHotspotGo(); };
-sel.parentNode.insertBefore(btn, sel);
+if (!sel) return;
+var old = document.getElementById('afk-hotspot-btn');
+if (old) old.remove();
+var opt = sel.querySelector('option[value="__afk_hotspot"]');
+if (!opt) {
+opt = document.createElement('option');
+opt.value = '__afk_hotspot';
+sel.appendChild(opt);
+if (!sel.__afkHotspotHook) {
+sel.__afkHotspotHook = true;
+sel.addEventListener('change', function () {
+if (sel.value === '__afk_hotspot') setTimeout(function () { window.__afkHotspotGo(); }, 0);
+});
+}
 }
 var h = todayHotspot();
-btn.textContent = h ? ('🔥 今日熱點：' + h.t + (isWeekend() ? '（週末活動中）' : '')) : '🔥 今日熱點';
-btn.title = '今日熱點地圖經驗+50%、掉寶+30%（每日重置），點了直接傳送過去。週六日全圖經驗+30%、掉寶+20%，與熱點疊加。';
-btn.style.display = enabled() ? '' : 'none';
+opt.textContent = h ? ('🔥 今日熱點：' + h.t) : '🔥 今日熱點';
+opt.disabled = !enabled();
 } catch (e) {}
 }
 
@@ -121,7 +125,7 @@ return r;
 };
 window.changeMap.__afkHotspot = true;
 }
-console.log('[AFK-hotspot] hooks OK — 今日熱點＋週末活動，入口選圖區熱點按鈕。');
+console.log('[AFK-hotspot] hooks OK — 今日熱點＋週末活動，入口地圖分類選項。');
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

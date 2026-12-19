@@ -38,18 +38,7 @@
       })(p);
     }
   }
-  function showCombo() {
-    var el = document.getElementById('afk-combo');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'afk-combo';
-      el.style.cssText = 'position:fixed;right:16px;top:22%;z-index:100003;color:#ff9500;font-weight:900;text-shadow:0 0 14px #ff6a00,0 2px 2px #000;pointer-events:none;text-align:center';
-      document.body.appendChild(el);
-    }
-    el.style.fontSize = Math.min(44, 20 + combo) + 'px';
-    el.innerHTML = combo + '<div style="font-size:14px">COMBO</div>';
-    el.style.display = combo >= 5 ? 'block' : 'none';
-  }
+  function showCombo() {}
   function init() {
     var s = document.createElement('style');
     s.id = 'afk-battlefx-style';
