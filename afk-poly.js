@@ -23,6 +23,29 @@ var TIER_STATS = [
 { dmg: 12, hit: 12, ac: -5, mr: 20, mgd: 8, er: 5, hpPct: 5}
 ];
 
+
+// 新增 20 隻高等變身(名稱參考天堂經典高等變身;外觀借同源形態動畫)
+var EXTRA_FORMS = [
+['狂暴將軍',65,'騎士范德'],['殭屍王',66,'人形殭屍'],['不死鳥',68,'炎魔'],['黑暗死亡騎士',70,'死亡騎士'],
+['德雷克',72,'黑騎士'],['辛克萊',72,'黑暗騎士'],['黑暗刺客',75,'黑暗妖精刺客'],['冥法軍王海露拜',75,'黑暗法師'],
+['深淵死亡騎士',78,'烈焰的死亡騎士'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
+['絲莉安',80,'莉絲安'],['烈焰不死鳥',82,'炎魔'],['深淵惡魔',84,'惡魔'],['真死亡騎士 冥皇丹特斯',85,'真死亡騎士 冥皇丹特斯'],
+['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔']
+];
+var EXTRA_IMG = {}; EXTRA_FORMS.forEach(function (e) { EXTRA_IMG[e[0]] = e[2]; });
+function injectExtraForms() {
+try {
+if (typeof POLY_TIERS === 'undefined') return;
+var top = POLY_TIERS[POLY_TIERS.length - 1];
+EXTRA_FORMS.forEach(function (e, i) {
+if (top.forms.some(function (f) { return f.n === e[0]; })) return;
+top.forms.push({ n: e[0], lv: e[1], atk: Math.max(11, 15 - Math.floor(i / 4)), wlk: 16, cast: Math.max(7, 10 - Math.floor(i / 5)), stun: Math.max(2, 5 - Math.floor(i / 6)) });
+});
+if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
+if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安');
+} catch (err) {}
+}
+
 function isRangedForm(f) {
 try { return typeof RANGED_POLY_FORMS!== 'undefined' && RANGED_POLY_FORMS.has(f.n);} catch (e) { return false;}
 }
@@ -46,7 +69,7 @@ f._afkHpPct = st.hpPct;
 }
 
 function formImg(name) {
-return 'assets/morphanim/' + encodeURIComponent(name) + '/idle_0.png';
+return 'assets/morphanim/' + encodeURIComponent(EXTRA_IMG[name] || name) + '/idle_0.png';
 }
 function formTip(f, st) {
 return f.n + ' Lv' + f.lv + '｜傷害+' + st.dmg + ' 命中+' + st.hit +
@@ -188,7 +211,7 @@ if (typeof calcStats === 'function') calcStats();
 }
 
 function init() {
-if (enabled()) injectStats();
+if (enabled()) { injectExtraForms(); injectStats(); }
 addNpc();
 if (typeof window.getPolyState === 'function' &&!window.getPolyState.__afkPoly) {
 var origGet = window.getPolyState;
