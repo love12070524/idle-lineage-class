@@ -41,7 +41,7 @@
     var s = document.createElement('style');
     s.id = 'afk-attackanim-style';
     s.textContent =
-      '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:transform 1.3s ease-in-out}' +
+      '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:transform 2.4s ease-in-out}' +
       '@keyframes afkWalkBob{0%,100%{margin-bottom:0}50%{margin-bottom:4px}}' +
       '#battle-view #player-morph-sprite .pm-body,#battle-view .party-sprite .pm-body{animation:afkWalkBob .45s ease-in-out infinite}';
     document.head.appendChild(s);

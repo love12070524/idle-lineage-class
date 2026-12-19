@@ -93,6 +93,15 @@ return a;
 
 function init() {
 registerBait();
+// 圖檔以怪物名稱查表:菁英/試煉塔/支配前綴會讓圖檔抓不到,查圖前先剝前綴
+if (typeof window.mobStillImg === 'function' && !window.mobStillImg.__afkElite) {
+var origImg = window.mobStillImg;
+window.mobStillImg = function (name, staticUrl, preferSpawn) {
+var clean = String(name || '').replace(/^【[^】]*】/, '').replace(/^支配的/, '');
+return origImg.call(this, clean, staticUrl, preferSpawn);
+};
+window.mobStillImg.__afkElite = true;
+}
 addNpc();
 if (typeof window.spawnMob === 'function' &&!window.spawnMob.__afkElite) {
 var origSpawn = window.spawnMob;
