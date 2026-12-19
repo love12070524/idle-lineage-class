@@ -127,6 +127,15 @@
       window.rollAffixesNew = function () { return { attr: null, anc: false }; };
       window.rollAffixesNew.__afkNoAffix = true;
     }
+    setInterval(function () {
+      try {
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        var node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.indexOf('龍之鑽石') >= 0) node.nodeValue = node.nodeValue.split('龍之鑽石').join('惡搞幣');
+        }
+      } catch (e) {}
+    }, 1500);
     console.log('[AFK-mobimgfix] hooks OK — 缺圖怪物補圖已啟用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
