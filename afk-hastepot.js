@@ -3,8 +3,9 @@
  * 一／二／三段可共存疊加（百分比相加）：一段 +33%、二段 +66%、三段 +100%，
  *   三段全開合計 +199%（攻速與移速 ×2.99）。加速術／裝備常駐與一段同屬 +33% 通道、不重複計。
  *   二／三段各有獨立 buff 與右上圖示（紫／金藥水），不再借 buffs.haste。
- * 自動使用：沿用「自我加速藥水」勾選框，背包有二／三段就各喝一瓶補齊；
- *   一段維持原邏輯（喝／自動購買），不自動購買高價二／三段。
+ * 自動使用：一／二／三段各有獨立勾選框（一段沿用核心 set-haste；二／三段
+ *   依存檔位存 localStorage），只喝有勾選的那一段；一段維持原邏輯（喝／自動購買），
+ *   不自動購買高價二／三段。舊版共用勾選首次載入時，二／三段沿用舊勾選狀態。
  * 圖示：以強化綠色藥水（翡翠藥水.png）瓶身改色，二段紫色、三段金色
  *   （assets/icons/items/二段加速藥水.png／三段加速藥水.png）。
  */
@@ -34,7 +35,7 @@
            '全職業皆可使用，雜貨商人販售，售價 ' + t.price.toLocaleString() + ' 金幣。' +
            '一／二／三段加速藥水可共存疊加（百分比相加）：一段 +33%、二段 +66%、三段 +100%，' +
            '三段全開合計 +199%（攻速與移速 ×2.99）；加速術／強力加速術／裝備常駐加速與一段同屬 +33% 通道、不重複計。' +
-           '自動使用：勾選設定中的「自我加速藥水」後，背包內的二／三段會各喝一瓶補齊、與一段一起疊加；' +
+           '自動使用：勾選設定中的「' + t.n + '」後，背包內有貨時會自動喝一瓶補齊、與其他段一起疊加；' +
            '本藥水價格較高，不會被自動購買，需自行向雜貨商人購買備貨。'
       };
     });
@@ -80,6 +81,103 @@
     return core / target;
   }
 
+  // 二／三段自動使用偏好：依存檔位分開存 localStorage（核心存檔只記一段 set-haste）。
+  var _prefCache = {};
+  function validSlot() {
+    try { var n = +currentSlot; return Number.isInteger(n) && n >= 1; } catch (e) { return false; }
+  }
+  function prefKey(tier) { return 'afk_hastepot' + tier + '_' + currentSlot; }
+  function prefRaw(tier) {
+    if (!validSlot()) return null;
+    var k = tier + '_' + currentSlot;
+    if (k in _prefCache) return _prefCache[k];
+    var v = null;
+    try {
+      var raw = localStorage.getItem(prefKey(tier));
+      if (raw !== null) v = raw === '1';
+    } catch (e) {}
+    if (v !== null) _prefCache[k] = v;
+    return v;
+  }
+  function prefSet(tier, on) {
+    if (!validSlot()) return;
+    _prefCache[tier + '_' + currentSlot] = !!on;
+    try { localStorage.setItem(prefKey(tier), on ? '1' : '0'); } catch (e) {}
+  }
+  function tierAutoOn(tier) {
+    var v = prefRaw(tier);
+    if (v !== null) return v;
+    var chk = document.getElementById('set-haste' + tier);
+    return !!(chk && chk.checked);
+  }
+  function makeTierLabel(tier) {
+    var t = TIERS['afk_potion_haste' + tier];
+    var label = document.createElement('label');
+    label.className = 'cursor-pointer flex items-center gap-2';
+    label.innerHTML = '<input type="checkbox" id="set-haste' + tier + '" class="w-4 h-4"> ' +
+      '<span class="' + t.c + '">' + t.n + '</span>';
+    return label;
+  }
+  function setupTierCheckboxes() {
+    var first = document.getElementById('set-haste');
+    if (!first || !first.parentElement || !first.parentElement.parentElement) return false;
+    var firstLabel = first.parentElement;
+    var span = firstLabel.querySelector('span');
+    if (span) span.textContent = '一段加速藥水';
+    var anchor = firstLabel;
+    [2, 3].forEach(function (tier) {
+      var chk = document.getElementById('set-haste' + tier);
+      if (!chk) {
+        var label = makeTierLabel(tier);
+        anchor.parentElement.insertBefore(label, anchor.nextSibling);
+        chk = document.getElementById('set-haste' + tier);
+      }
+      if (chk && chk.parentElement) anchor = chk.parentElement;
+      if (chk && !chk.__afkHastePotBound) {
+        chk.__afkHastePotBound = true;
+        chk.addEventListener('change', function () {
+          prefSet(tier, chk.checked);
+          // 與核心藥水勾選一致：取消勾選立即結束該段 buff，不等自然倒數。
+          if (!chk.checked && typeof player !== 'undefined' && player && player.buffs &&
+              (player.buffs['afk_haste' + tier] || 0) > 0) {
+            player.buffs['afk_haste' + tier] = 0;
+            try { if (typeof calcStats === 'function') calcStats(); } catch (e) {}
+            try { if (typeof renderStatusEffects === 'function') renderStatusEffects(); } catch (e) {}
+            try { if (typeof renderStatusIconBar === 'function') renderStatusIconBar(); } catch (e) {}
+            try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
+          }
+        });
+      }
+    });
+    return true;
+  }
+  function restoreTierPrefs(migrateFromShared, forceOff) {
+    if (!setupTierCheckboxes() || !validSlot()) return;
+    var shared = document.getElementById('set-haste');
+    [2, 3].forEach(function (tier) {
+      if (forceOff) prefSet(tier, false);
+      else if (prefRaw(tier) === null && migrateFromShared) {
+        // 舊版一／二／三段共用 set-haste：首次分開時沿用舊狀態，之後各自獨立。
+        prefSet(tier, !!(shared && shared.checked));
+      }
+      var chk = document.getElementById('set-haste' + tier);
+      if (chk) chk.checked = tierAutoOn(tier);
+    });
+  }
+  function wrapLoadRestore() {
+    [['loadGame', true, false], ['startGame', false, true]].forEach(function (cfg) {
+      var fn = cfg[0];
+      if (typeof window[fn] !== 'function' || window[fn].__afkHastePotRestore) return;
+      var orig = window[fn];
+      window[fn] = function () {
+        var r = orig.apply(this, arguments);
+        try { restoreTierPrefs(cfg[1], cfg[2]); } catch (e) {}
+        return r;
+      };
+      window[fn].__afkHastePotRestore = true;
+    });
+  }
+
   function install() {
     if (!registerItems()) return false;
     registerShop();
@@ -87,11 +185,20 @@
       BUFF_NAMES.afk_haste2 = '二段加速';
       BUFF_NAMES.afk_haste3 = '三段加速';
     }
-    // 自動使用勾選框文字同步
+    // 自動使用：一／二／三段分開勾選；設定面板尚未就緒就稍後再注入。
     try {
-      var chk = document.getElementById('set-haste');
-      var label = chk && chk.parentElement && chk.parentElement.querySelector('span');
-      if (label) label.textContent = '自我加速藥水（一／二／三段疊加）';
+      wrapLoadRestore();
+      if (!setupTierCheckboxes()) {
+        var uiTries = 0;
+        var uiIv = setInterval(function () {
+          if (setupTierCheckboxes() || ++uiTries > 50) {
+            clearInterval(uiIv);
+            try { restoreTierPrefs(false, false); } catch (e) {}
+          }
+        }, 200);
+      } else {
+        restoreTierPrefs(false, false);
+      }
     } catch (e) {}
 
     // 攻速：recomputeStats 後修正 d.aspd／d.aspdOff
@@ -128,15 +235,15 @@
 
     // 使用：一／二／三段可共存，不擋低段；核心 useItem 以 eff 寫入各自 buff，不借 buffs.haste。
 
-    // 自動使用：勾選時二／三段各補一瓶（只喝已有庫存，不自動購買高價藥水）；一段交核心原邏輯
+    // 自動使用：二／三段各看自己的勾選補一瓶（只喝已有庫存，不自動購買高價藥水）；
+    // 一段交核心原邏輯（set-haste），三個開關互不影響。
     if (typeof autoActions === 'function' && !autoActions.__afkHastePot) {
       var origAuto = autoActions;
       window.autoActions = function () {
         try {
-          var chk = document.getElementById('set-haste');
-          if (chk && chk.checked && typeof player !== 'undefined' && player &&
-              !player.dead && player.inv) {
+          if (typeof player !== 'undefined' && player && !player.dead && player.inv) {
             [2, 3].forEach(function (t) {
+              if (!tierAutoOn(t)) return;
               if ((player.buffs && player.buffs['afk_haste' + t] || 0) > 0) return;
               var it = player.inv.find(function (i) {
                 return TIER_OF_ITEM[i.id] === t && (i.cnt || 1) > 0;
@@ -223,5 +330,5 @@
       if (install() || ++tries > 50) clearInterval(iv);
     }, 200);
   }
-  console.log(TAG + ' hooks OK — 一+33%／二段紫+66%／三段金+100% 可疊加（全開+199%），右上圖示已登記。');
+  console.log(TAG + ' hooks OK — 一+33%／二段紫+66%／三段金+100% 可疊加（全開+199%），三段自動使用分開勾選，右上圖示已登記。');
 })();
