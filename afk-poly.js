@@ -246,44 +246,85 @@ if (typeof calcStats === 'function') calcStats();
 } catch (e) {}
 }
 
-// 保底顯示:深淵/雷霆/丹特斯三隻在手機戰鬥空白(核心探測/SW快取任一環節失敗都空白),
-// 每500ms檢查主角sprite本體圖,沒圖就直接補上idle幀循環,確保看得到。
+// 強制顯示:深淵/雷霆/丹特斯三隻在手機戰鬥仍空白(核心探測/SW快取/容器狀態任一環節失敗都空白)。
+// 不再「圖壞了才補」:只要偵測到三隻之一,每120ms直接覆蓋主角sprite本體img src為英文資料夾idle循環,
+// 容器不存在就自建,並強制display/visibility/opacity/z-index,核心125ms ticker蓋回去也會立刻被覆蓋回來。
+// 同時把英文資料夾幀預填進核心 _morphBattleCache,讓核心自己的渲染也走同一批圖(attack/skill/hurt/death齊全)。
 var DK_FALLBACK = {'深淵死亡騎士':'abyssdk','雷霆死亡騎士':'thunderdk','真死亡騎士 冥皇丹特斯':'dantesdk'};
 var _dkFrame = 0;
+var _dkSeeded = {};
+function dkSeedCache(folder) {
+try {
+if (_dkSeeded[folder] || typeof _morphBattleCache === 'undefined') return;
+var acts = {idle:6, walk:6, attack:6, skill:6, hurt:2, death:7};
+var out = {shadow:{}, weapon:{}};
+Object.keys(acts).forEach(function (a) {
+out[a] = [];
+for (var i = 0; i < acts[a]; i++) { var im = new Image(); im.src = 'assets/morphanim/' + folder + '/' + a + '_' + i + '.png'; out[a].push(im); }
+out.shadow[a] = null; out.weapon[a] = null;
+});
+_morphBattleCache['morph:' + folder] = out;
+_dkSeeded[folder] = true;
+} catch (e) {}
+}
 function dkFallback() {
 try {
 injectExtraForms();
-var f = (typeof player !== 'undefined' && player) ? (player._setPoly || ((player.buffs && player.buffs.poly > 0 && player.poly) ? player.poly : null)) : null;
-var folder = f && DK_FALLBACK[f.n];
+var folder = null;
+if (typeof player !== 'undefined' && player) {
+// 套裝變身(_setPoly)與卷軸變身都看:任一是三隻之一就強制顯示(套裝優先蓋住卷軸時舊版偵測不到)
+var cands = [player._setPoly, (player.buffs && player.buffs.poly > 0) ? player.poly : null];
+for (var i = 0; i < cands.length; i++) { if (cands[i] && DK_FALLBACK[cands[i].n]) { folder = DK_FALLBACK[cands[i].n]; break; } }
+}
 var bv = document.getElementById('battle-view');
 var old = document.getElementById('afk-dk-fallback');
 if (!folder || !bv || bv.classList.contains('hidden')) { if (old) old.remove(); return; }
-// 核心探測快取若 idle 為空,清掉讓它重探
-try {
-if (typeof _morphBattleCache !== 'undefined') {
-var c = _morphBattleCache['morph:' + folder];
-if (c && c !== 'probing' && !c.idle) delete _morphBattleCache['morph:' + folder];
-}
-} catch (e) {}
-var bd = bv.querySelector('#player-morph-sprite img.pm-body');
-if (bd && bd.naturalWidth > 0 && bd.src.indexOf(folder) >= 0) { if (old) old.remove(); return; }
+dkSeedCache(folder);
 _dkFrame = (_dkFrame + 1) % 6;
 var src = 'assets/morphanim/' + folder + '/idle_' + _dkFrame + '.png';
-if (bd) { bd.src = src; bd.style.visibility = ''; }
+// 主角sprite容器:不存在就自建(核心探測未完成/失敗時容器可能根本沒建)
+var sp = bv.querySelector('#player-morph-sprite');
+if (!sp) {
+sp = document.createElement('div');
+sp.id = 'player-morph-sprite';
+bv.appendChild(sp);
+}
+if (sp.parentElement !== bv) bv.appendChild(sp);
+sp.style.display = 'block';
+sp.style.visibility = 'visible';
+sp.style.opacity = '1';
+if (!sp.style.left) sp.style.left = 'calc(45.5% - 92px)';
+if (!sp.style.bottom) sp.style.bottom = '2px';
+sp.style.zIndex = '29';
+var bd = sp.querySelector('img.pm-body');
+if (!bd) {
+bd = document.createElement('img');
+bd.className = 'pm-body';
+bd.alt = ''; bd.draggable = false;
+sp.appendChild(bd);
+}
+// 無條件覆蓋:不看naturalWidth/現有src(舊版「src含資料夾就放行」會被隱藏/縮放/位置異常騙過)
+if (bd.getAttribute('src') !== src) bd.src = src;
+bd.style.display = 'block';
+bd.style.visibility = 'visible';
+bd.style.opacity = '1';
+bd.style.width = '184px';
+bd.style.height = '150px';
+// 獨立保底圖同步顯示(與本體同位置同幀;本體被核心/其他外掛動到時這張仍在)
 if (!old) {
 old = document.createElement('img');
 old.id = 'afk-dk-fallback';
 old.alt = ''; old.draggable = false;
-old.style.cssText = 'position:absolute;left:calc(45.5% - 60px);bottom:2px;width:120px;image-rendering:pixelated;pointer-events:none;z-index:29';
 bv.appendChild(old);
 }
 if (old.parentElement !== bv) bv.appendChild(old);
-old.src = src;
+old.style.cssText = 'position:absolute;left:calc(45.5% - 60px);bottom:2px;width:120px;height:98px;display:block;visibility:visible;opacity:1;image-rendering:pixelated;pointer-events:none;z-index:30';
+if (old.getAttribute('src') !== src) old.src = src;
 } catch (e) {}
 }
 
 function init() {
-if (enabled()) { injectExtraForms(); injectStats(); purgeStaleMorphCache(); setInterval(dkFallback, 500); }
+if (enabled()) { injectExtraForms(); injectStats(); purgeStaleMorphCache(); setInterval(dkFallback, 120); }
 addNpc();
 if (typeof window.getPolyState === 'function' &&!window.getPolyState.__afkPoly) {
 var origGet = window.getPolyState;
