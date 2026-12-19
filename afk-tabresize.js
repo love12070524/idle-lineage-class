@@ -45,7 +45,7 @@
     if (h >= 96) apply(h);
     var hd = document.createElement('div');
     hd.id = 'afk-tabbar-handle';
-    hd.textContent = '↕ 拖曳調整分頁框';
+    hd.textContent = '';
     hd.style.cssText = 'text-align:center;font-size:11px;color:#c9b896;padding:4px 0;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none';
     b.parentNode.insertBefore(hd, b.nextSibling);
     var sy = 0, sh = 0, drag = false;
