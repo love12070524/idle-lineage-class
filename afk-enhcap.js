@@ -226,6 +226,7 @@
         } else {
           act += '<div class="col-span-2 text-center text-red-400 font-bold py-3">沒有' + (DB.items[scrollId] ? DB.items[scrollId].n : '遺物專用卷軸') + '。</div>';
         }
+        if (scroll) act += '<label class="col-span-2 flex items-center justify-center gap-2 py-2 text-sm text-slate-300 cursor-pointer"><input type="checkbox" id="afk-same-name-enh"> 同名稱裝備一起強化到指定值</label>';
         act += '<button class="col-span-2 w-full btn py-3 bg-slate-700 text-lg font-bold mt-2" onclick="returnToItemModal(\'' + uid + '\', ' + isEq + ')">返回</button>';
         if (actEl) actEl.innerHTML = act;
       };

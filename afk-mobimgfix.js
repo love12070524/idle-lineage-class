@@ -132,25 +132,64 @@
         var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         var node;
         while ((node = walker.nextNode())) {
-          if (node.nodeValue && node.nodeValue.indexOf('龍之鑽石') >= 0) node.nodeValue = node.nodeValue.split('龍之鑽石').join('惡搞幣').split('龍鑽').join('惡搞幣').split('市售價').join('惡搞幣價').split('販售價').join('惡搞幣價').split('無法強化').join('遺物專用卷軸強化').split('不可強化').join('遺物專用卷軸強化');
+          if (!node.nodeValue) continue;
+          var v = node.nodeValue;
+          if (v.indexOf('龍之鑽石') >= 0 || v.indexOf('龍鑽') >= 0 || v.indexOf('市售價') >= 0 || v.indexOf('販售價') >= 0) {
+            node.nodeValue = v.split('龍之鑽石').join('惡搞幣').split('龍鑽').join('惡搞幣').split('市售價').join('惡搞幣價').split('販售價').join('惡搞幣價');
+            v = node.nodeValue;
+          }
+          if (v.indexOf('無法強化') >= 0 || v.indexOf('不可強化') >= 0) {
+            var p = node.parentElement, ctx = '';
+            for (var k = 0; k < 4 && p; k++) { ctx = p.textContent || ''; if (ctx.indexOf('遺物') >= 0) break; p = p.parentElement; }
+            if (ctx.indexOf('遺物') >= 0) node.nodeValue = v.split('無法強化').join('遺物專用卷軸強化').split('不可強化').join('遺物專用卷軸強化');
+          }
         }
       } catch (e) {}
     }, 1500);
+    // 萬能藥上限 100、六屬性自然值上限 100（核心寫死 60：使用期間暫時把已用瓶數與該屬性 base 各減 40，結算後還原）
+    function panaceaShift(d, fn, thisArg, args) {
+      var before = player.panaceaUsed || 0;
+      var shifted = Math.max(0, before - 40);
+      var st = d.pstat;
+      var baseBefore = (player.base && player.base[st]) || 0;
+      player.panaceaUsed = shifted;
+      if (player.base && st) player.base[st] = baseBefore - 40;
+      try { return fn.apply(thisArg, args); }
+      finally {
+        player.panaceaUsed = before + Math.max(0, (player.panaceaUsed || 0) - shifted);
+        if (player.base && st) player.base[st] = baseBefore;
+        if (typeof calcStats === 'function') calcStats();
+        if (typeof updateUI === 'function') updateUI();
+      }
+    }
     if (typeof window.useItem === 'function' && !window.useItem.__afkPanacea) {
       var origUse = window.useItem;
       window.useItem = function (u) {
         var item = (player && player.inv || []).find(function (x) { return x.uid === u; });
         var d = item && DB.items[item.id];
-        if (d && d.eff === 'panacea' && player) {
-          var before = player.panaceaUsed || 0;
-          player.panaceaUsed = Math.max(0, before - 40);
-          var r = origUse.apply(this, arguments);
-          player.panaceaUsed = before + Math.max(0, (player.panaceaUsed || 0) - Math.max(0, before - 40));
-          return r;
-        }
+        if (d && d.eff === 'panacea' && player) return panaceaShift(d, origUse, this, arguments);
         return origUse.apply(this, arguments);
       };
       window.useItem.__afkPanacea = true;
+    }
+    if (typeof window.batchUseItem === 'function' && !window.batchUseItem.__afkPanacea) {
+      var origBatch = window.batchUseItem;
+      window.batchUseItem = function (u) {
+        var item = (player && player.inv || []).find(function (x) { return x.uid === u; });
+        var d = item && DB.items[item.id];
+        if (d && d.eff === 'panacea' && player) return panaceaShift(d, origBatch, this, arguments);
+        return origBatch.apply(this, arguments);
+      };
+      window.batchUseItem.__afkPanacea = true;
+    }
+    if (typeof window.adjBonusStat === 'function' && !window.adjBonusStat.__afkCap100) {
+      window.adjBonusStat = function (s) {
+        if (player && player.bonus > 0 && typeof naturalStat === 'function' && naturalStat(s) < 100) {
+          player.alloc[s]++; player.bonus--;
+          if (typeof calcStats === 'function') calcStats();
+        }
+      };
+      window.adjBonusStat.__afkCap100 = true;
     }
     console.log('[AFK-mobimgfix] hooks OK — 缺圖怪物補圖已啟用。');
   }
