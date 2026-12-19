@@ -41,10 +41,18 @@
     var s = document.createElement('style');
     s.id = 'afk-attackanim-style';
     s.textContent =
-      '@keyframes afkLunge{0%{transform:translateX(0)}35%{transform:translateX(26px)}100%{transform:translateX(0)}}' +
-      '#battle-view #player-morph-sprite .pm-body{animation:afkLunge 1.1s ease-in-out infinite}';
+      '#battle-view #player-morph-sprite{transition:transform 1.1s ease-in-out}';
     document.head.appendChild(s);
     setInterval(slash, 1100);
+    setInterval(function () {
+      var sp = document.querySelector('#battle-view #player-morph-sprite');
+      var view = document.getElementById('battle-view');
+      if (!sp || !view) return;
+      var w = view.clientWidth || 360;
+      var x = Math.round((Math.random() * 0.55 - 0.1) * w);
+      var y = Math.round(Math.random() * 36 - 18);
+      sp.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    }, 1600);
     setInterval(mobLunge, 1700);
     console.log(TAG + ' hooks OK — 攻擊型態動畫已啟用。');
   }
