@@ -41,26 +41,30 @@
     var s = document.createElement('style');
     s.id = 'afk-attackanim-style';
     s.textContent =
-      '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:transform 2.4s ease-in-out}' +
-      '@keyframes afkWalkBob{0%,100%{margin-bottom:0}50%{margin-bottom:4px}}' +
-      '#battle-view #player-morph-sprite .pm-body,#battle-view .party-sprite .pm-body{animation:afkWalkBob .45s ease-in-out infinite}';
+      '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:none}';
     document.head.appendChild(s);
     setInterval(slash, 1100);
+    // 走路:一步一步往目標走(不滑行、不小跳)
     setInterval(function () {
       var view = document.getElementById('battle-view');
       if (!view) return;
       var w = view.clientWidth || 360;
-      document.querySelectorAll('#battle-view #player-morph-sprite, #battle-view .party-sprite').forEach(function (sp, i) {
-        setTimeout(function () {
-          var x = Math.round((Math.random() * 0.4 - 0.08) * w);
-          var y = Math.round(Math.random() * 30 - 15);
-          var prevX = sp.__afkX || 0;
-          var flip = x < prevX ? -1 : 1;
-          sp.__afkX = x;
-          sp.style.transform = 'translate(' + x + 'px,' + y + 'px) scaleX(' + flip + ')';
-        }, i * 220);
+      document.querySelectorAll('#battle-view #player-morph-sprite, #battle-view .party-sprite').forEach(function (sp) {
+        if (sp.__afkTX === undefined || Math.abs((sp.__afkTX || 0) - (sp.__afkX || 0)) < 4) {
+          sp.__afkTX = Math.round((Math.random() * 0.4 - 0.08) * w);
+          sp.__afkTY = Math.round(Math.random() * 70 - 35);
+        }
+        var x = sp.__afkX || 0, y = sp.__afkY || 0;
+        var dx = sp.__afkTX - x, dy = (sp.__afkTY || 0) - y;
+        var step = 5;
+        x += Math.max(-step, Math.min(step, dx));
+        y += Math.max(-2, Math.min(2, dy));
+        sp.__afkX = x; sp.__afkY = y;
+        var flip = dx < 0 ? -1 : 1;
+        var sc = 1 + y / 350;
+        sp.style.transform = 'translate(' + x + 'px,' + y + 'px) scaleX(' + flip + ') scale(' + sc.toFixed(3) + ')';
       });
-    }, 1800);
+    }, 160);
     setInterval(mobLunge, 1700);
     console.log(TAG + ' hooks OK — 攻擊型態動畫已啟用。');
   }
