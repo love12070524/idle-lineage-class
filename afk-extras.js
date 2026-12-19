@@ -60,21 +60,7 @@ snapshot();
 function init() {
 if (window.AFK_TOGGLES) {
 AFK_TOGGLES.register({ id: 'extras', name: '擴充功能包', group: '遊戲玩法', defaultOn: true,
-desc: '裝備評分、離線報告。'});
-}
-if (typeof window.getItemFullName === 'function' &&!window.getItemFullName.__afkExtras) {
-var origName = window.getItemFullName;
-window.getItemFullName = function (item) {
-var r = origName.apply(this, arguments);
-try {
-var d = item && typeof DB!== 'undefined' && DB.items[item.id];
-if (d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc')) {
-r += ' <span style="color:#f5c542">[評分 ' + gearScore(d, item.en) + ']</span>';
-}
-} catch (e) {}
-return r;
-};
-window.getItemFullName.__afkExtras = true;
+desc: '離線報告。'});
 }
 window.AFK_SETTINGS = window.AFK_SETTINGS || { _items: [], add: function (it) { this._items.push(it);}};
 setInterval(snapshot, 60000);

@@ -195,6 +195,42 @@
       };
       window.doEnhance.__afkEnhCap = true;
     }
+    if (typeof window._qeCanSelect === 'function' && !window._qeCanSelect.__afkRelic) {
+      var origQe = window._qeCanSelect;
+      window._qeCanSelect = function (d, i, type) { if (d && d.relic) return false; return origQe.apply(this, arguments); };
+      window._qeCanSelect.__afkRelic = true;
+    }
+    if (typeof window.showEnhanceOptions === 'function' && !window.showEnhanceOptions.__afkRelic) {
+      var origShow = window.showEnhanceOptions;
+      window.showEnhanceOptions = function (uid, isEq) {
+        var item = isEq ? Object.values(player.eq).find(function (e) { return e && e.uid === uid; }) : (player.inv || []).find(function (i) { return i.uid === uid; });
+        var d = item && DB.items[item.id];
+        if (!d || !d.relic) return origShow.apply(this, arguments);
+        var typeMap = { wpn: 'scroll_relic_weapon', arm: 'scroll_relic_armor', acc: 'scroll_relic_acc' };
+        var scrollId = typeMap[d.type];
+        var scroll = (player.inv || []).find(function (i) { return i.id === scrollId; });
+        var nameEl = document.getElementById('modal-item-name');
+        var descEl = document.getElementById('modal-item-desc');
+        var actEl = document.getElementById('modal-actions');
+        if (nameEl) nameEl.innerHTML = '強化 ' + (typeof getItemFullName === 'function' ? getItemFullName(item) : d.n);
+        if (descEl) descEl.innerHTML = '遺物只能用遺物專用強化卷軸強化：';
+        var act = '';
+        if (scroll) {
+          act += '<button class="col-span-2 w-full btn border-slate-600 bg-slate-800 hover:bg-slate-700 py-3 text-base font-bold text-white shadow" onclick="executeEnhance(\'' + scroll.uid + '\', \'' + uid + '\', ' + isEq + ')">使用 ' + DB.items[scrollId].n + ' (擁有: ' + (scroll.cnt || 1) + ')</button>';
+          var safe = d.safe || 6; var cur = Number(item.en) || 0;
+          var max = Math.min(20, Math.max(safe, cur) + 6);
+          var def = Math.min(max, Math.max(safe, cur + 1));
+          var opts = '';
+          for (var t = cur + 1; t <= max; t++) opts += '<option value="' + t + '"' + (t === def ? ' selected' : '') + '>+' + t + (t <= safe ? '（安定）' : '') + '</option>';
+          act += '<div class="col-span-2 flex gap-2 mt-2"><button class="flex-1 btn border-blue-600 bg-blue-900 hover:bg-blue-800 py-3 text-base font-bold text-blue-300 shadow" onclick="executeAutoSafeEnhance(\'' + uid + '\', ' + isEq + ', \'' + scrollId + '\', Number(document.getElementById(\'auto-enh-target\').value))">一鍵強化到指定值</button><select id="auto-enh-target" class="btn border-blue-700 bg-slate-800 text-blue-200 font-bold px-2 py-3 rounded shadow">' + opts + '</select></div>';
+        } else {
+          act += '<div class="col-span-2 text-center text-red-400 font-bold py-3">沒有' + (DB.items[scrollId] ? DB.items[scrollId].n : '遺物專用卷軸') + '。</div>';
+        }
+        act += '<button class="col-span-2 w-full btn py-3 bg-slate-700 text-lg font-bold mt-2" onclick="returnToItemModal(\'' + uid + '\', ' + isEq + ')">返回</button>';
+        if (actEl) actEl.innerHTML = act;
+      };
+      window.showEnhanceOptions.__afkRelic = true;
+    }
     registerRelicScrolls();
     if (typeof window.useItem === 'function' && !window.useItem.__afkEnhCap) {
       var origUse = window.useItem;

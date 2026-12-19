@@ -47,6 +47,77 @@
       } catch (e) {}
       return hdr;
     };
+    try {
+      var origHdr = window.buildQuickEnhanceHeader;
+      window.buildQuickEnhanceHeader = function (type) {
+        var hdr = origHdr.apply(this, arguments);
+        try {
+          var lab = document.createElement('label');
+          lab.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:12px;color:#cbd5e1;cursor:pointer;white-space:nowrap';
+          var cb = document.createElement('input'); cb.type = 'checkbox';
+          cb.checked = localStorage.getItem('afk_qe_samename') === '1';
+          cb.onchange = function () { localStorage.setItem('afk_qe_samename', cb.checked ? '1' : '0'); };
+          lab.appendChild(cb); lab.appendChild(document.createTextNode('同名稱一起強化'));
+          hdr.appendChild(lab);
+        } catch (e) {}
+        return hdr;
+      };
+      if (typeof window.toggleQuickItem === 'function' && !window.toggleQuickItem.__afkSame) {
+        var origTog = window.toggleQuickItem;
+        window.toggleQuickItem = function (type, uid) {
+          var r = origTog.apply(this, arguments);
+          try {
+            if (localStorage.getItem('afk_qe_samename') === '1' && typeof player !== 'undefined' && player) {
+              var it = (player.inv || []).find(function (x) { return x.uid === uid; });
+              if (it) {
+                var st = quickEnh[type]; var on2 = !!st.sel[uid];
+                (player.inv || []).forEach(function (x) {
+                  if (x.id === it.id && x.uid !== uid) { if (on2) st.sel[x.uid] = true; else delete st.sel[x.uid]; }
+                });
+                if (typeof renderTabs === 'function') renderTabs(true);
+              }
+            }
+          } catch (e) {}
+          return r;
+        };
+        window.toggleQuickItem.__afkSame = true;
+      }
+    } catch (e) {}
+    try {
+      var origShow2 = window.showEnhanceOptions;
+      if (typeof origShow2 === 'function' && !origShow2.__afkSameName) {
+        window.showEnhanceOptions = function () {
+          var r = origShow2.apply(this, arguments);
+          try {
+            var actEl = document.getElementById('modal-actions');
+            if (actEl && !document.getElementById('afk-same-name-enh')) {
+              var lab = document.createElement('label');
+              lab.style.cssText = 'display:flex;align-items:center;gap:6px;justify-content:center;padding:.5em;color:#cbd5e1;font-size:14px;cursor:pointer';
+              lab.innerHTML = '<input type="checkbox" id="afk-same-name-enh"> 同名稱裝備一起強化到指定值';
+              actEl.appendChild(lab);
+            }
+          } catch (e) {}
+          return r;
+        };
+        window.showEnhanceOptions.__afkSameName = true;
+      }
+      if (typeof window.executeAutoSafeEnhance === 'function' && !window.executeAutoSafeEnhance.__afkSame) {
+        var origAuto = window.executeAutoSafeEnhance;
+        window.executeAutoSafeEnhance = function (targetUid, isEq, scrollId, goal) {
+          var cb = document.getElementById('afk-same-name-enh');
+          var same = cb && cb.checked;
+          var target = isEq ? Object.values(player.eq).find(function (e) { return e && e.uid === targetUid; }) : (player.inv || []).find(function (i) { return i.uid === targetUid; });
+          var r = origAuto.apply(this, arguments);
+          if (same && target && typeof player !== 'undefined' && player) {
+            (player.inv || []).filter(function (x) { return x.id === target.id && x.uid !== targetUid; }).forEach(function (x) {
+              try { origAuto.call(window, x.uid, false, scrollId, goal); } catch (e) {}
+            });
+          }
+          return r;
+        };
+        window.executeAutoSafeEnhance.__afkSame = true;
+      }
+    } catch (e) {}
     console.log('[AFK-enhtarget] hooks OK — 快速強化目標值可選到 +' + MAX_TARGET + '。');
   }
 

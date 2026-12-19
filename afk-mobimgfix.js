@@ -109,7 +109,7 @@
           if (d && d.relic && player && player.gold > goldBefore) {
             var gained = player.gold - goldBefore;
             player.gold = goldBefore;
-            var coins = Math.max(1, Math.round(gained / 200000));
+            var coins = gained;
             var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
             var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw) : { diamonds: 0 };
             st.diamonds = (st.diamonds || 0) + coins;
@@ -132,7 +132,7 @@
         var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         var node;
         while ((node = walker.nextNode())) {
-          if (node.nodeValue && node.nodeValue.indexOf('龍之鑽石') >= 0) node.nodeValue = node.nodeValue.split('龍之鑽石').join('惡搞幣');
+          if (node.nodeValue && node.nodeValue.indexOf('龍之鑽石') >= 0) node.nodeValue = node.nodeValue.split('龍之鑽石').join('惡搞幣').split('龍鑽').join('惡搞幣').split('市售價').join('惡搞幣價').split('販售價').join('惡搞幣價').split('無法強化').join('遺物專用卷軸強化').split('不可強化').join('遺物專用卷軸強化');
         }
       } catch (e) {}
     }, 1500);
