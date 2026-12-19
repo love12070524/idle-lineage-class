@@ -13,7 +13,6 @@
       '.btn,#main-menu>button,#game-screen .tab-bar .btn,#game-screen #btn-pandora-shortcut,#game-screen #btn-return-town{background:' + t.btn + ' !important;color:' + t.btnText + ' !important;border:1px solid ' + t.btnBorder + ' !important;border-radius:' + t.radius + ' !important}' +
       '#game-screen .tab-bar .btn.active,.btn.active{background:' + t.head + ' !important;color:' + t.btnText + ' !important}' +
       '#game-screen #status-panel{background:linear-gradient(180deg,' + t.panel + ',' + t.panel2 + ') !important;background-image:none !important;color:' + t.text + ' !important}' +
-      '#battle-view{background:' + t.panel2 + ' !important}' +
       '#combat-log,#sys-log{background:' + t.logBg + ' !important;color:' + t.text + ' !important}' +
       '#game-screen select,#game-screen input{background:' + t.panel + ' !important;color:' + t.text + ' !important;border:1px solid ' + t.border + ' !important}' +
       '#mobile-vitals{background:' + t.panel2 + ' !important;color:' + t.text + ' !important;border-bottom:1px solid ' + t.border + ' !important}' +
