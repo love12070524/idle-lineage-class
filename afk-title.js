@@ -1,9 +1,24 @@
-/* afk-title.js — 角色頭上顯示:稱號(自訂封號)/角色名稱/HP·MP 血條,開關在設定「外掛」框內。 */
+/* afk-title.js — 角色頭上顯示:稱號(自訂封號)/成就稱號小字+角色名稱/HP·MP 血條,開關在設定「外掛」框內。 */
 (function () {
   'use strict';
   function pref(k) { try { return localStorage.getItem(k) !== '0'; } catch (e) { return true; } }
   function setPref(k, v) { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} }
   function titleText() { try { return localStorage.getItem('afkCustomTitle') || ''; } catch (e) { return ''; } }
+  // 成就點數與 afk-achieve.js 的 ACHS pts 同步;稱號門檻同該檔 title()
+  var ACH_PTS = { lv30: 10, lv50: 10, lv70: 15, lv90: 20, lv100: 30, rb1: 20, rb3: 25, rb5: 30, rb10: 50, k1k: 10, k10k: 15, k50k: 25, k200k: 40, b10: 10, b100: 20, b500: 35, e1: 10, e20: 15, e100: 30, t10: 15, t25: 25, t50: 40, q10: 10, q50: 20, enh10: 10, enh15: 20, enh20: 40, g1m: 10, g10m: 20, g100m: 35 };
+  function achTitle() {
+    try {
+      var claimed = (typeof player !== 'undefined' && player && player.afkAchClaimed) || {};
+      var pts = 0;
+      Object.keys(ACH_PTS).forEach(function (id) { if (claimed[id]) pts += ACH_PTS[id]; });
+      if (pts >= 400) return '神話';
+      if (pts >= 250) return '傳說';
+      if (pts >= 150) return '千錘百鍊';
+      if (pts >= 80) return '百戰';
+      if (pts >= 30) return '初露鋒芒';
+    } catch (e) {}
+    return ''; // 未達 30 點不顯示,避免頭上多一行「無名冒險者」
+  }
   function nameColor() {
     try {
       var v = (player && player.alignmentValue) || 0, t = Math.min(1, Math.abs(v) / 32767);
@@ -14,18 +29,22 @@
   }
   function ensureEl() {
     var el = document.getElementById('afk-overhead');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'afk-overhead';
-      el.style.cssText = 'position:fixed;z-index:9400;pointer-events:none;transform:translate(-50%,-100%);text-align:center;width:48px';
+    if (!el || !document.getElementById('afk-oh-ach')) {
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'afk-overhead';
+        document.body.appendChild(el);
+      }
+      el.style.cssText = 'position:fixed;z-index:9400;pointer-events:none;transform:translate(-50%,-100%);text-align:center;width:max-content;min-width:48px';
       el.innerHTML =
         '<div id="afk-oh-title" style="color:#ffffff;font-size:13px;font-weight:900;letter-spacing:2px;text-shadow:0 1px 2px #000;white-space:nowrap"></div>' +
-        '<div id="afk-oh-name" style="font-size:13px;font-weight:bold;text-shadow:0 1px 2px #000;white-space:nowrap"></div>' +
-        '<div id="afk-oh-bars">' +
+        '<div id="afk-oh-name" style="position:relative;width:max-content;margin:0 auto;white-space:nowrap;line-height:1.25;text-shadow:0 1px 2px #000">' +
+        '<span id="afk-oh-ach" style="position:absolute;right:calc(100% - 3px);top:1px;line-height:1;color:#ffd700;font-size:8px;font-weight:900;letter-spacing:0;white-space:nowrap"></span>' +
+        '<span id="afk-oh-player" style="font-size:13px;font-weight:bold"></span></div>' +
+        '<div id="afk-oh-bars" style="width:48px;margin:0 auto">' +
         '<div style="height:6px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.5);border-radius:3px;overflow:hidden;margin-top:2px"><div id="afk-oh-hp" style="height:100%;background:linear-gradient(90deg,#e11d48,#fb7185)"></div></div>' +
         '<div style="height:5px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.5);border-radius:3px;overflow:hidden;margin-top:1px"><div id="afk-oh-mp" style="height:100%;background:linear-gradient(90deg,#0284c7,#38bdf8)"></div></div>' +
         '</div>';
-      document.body.appendChild(el);
     }
     return el;
   }
@@ -48,8 +67,11 @@
     t.textContent = titleText();
     var n = document.getElementById('afk-oh-name');
     n.style.display = pref('afkOhName') ? 'block' : 'none';
-    n.textContent = player.n || player.name || '';
-    n.style.color = nameColor();
+    var at = achTitle();
+    document.getElementById('afk-oh-ach').textContent = at ? '【' + at + '】' : '';
+    var pn = document.getElementById('afk-oh-player');
+    pn.textContent = player.n || player.name || '';
+    pn.style.color = nameColor();
     var bars = document.getElementById('afk-oh-bars');
     bars.style.display = pref('afkOhBars') ? 'block' : 'none';
     document.getElementById('afk-oh-hp').style.width = Math.max(0, Math.min(100, (player.hp / (player.mhp || 1)) * 100)) + '%';

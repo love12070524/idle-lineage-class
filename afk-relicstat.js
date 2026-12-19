@@ -13,7 +13,9 @@
  *   - 不動：售價 p、gachaWeight、aggroWeight、maxLv、tick。
  *   - 巢狀物件（procPoison/partnerHit/skillDmgMult 等）遞迴同規則；
  *     procInstakill.p 為 0~1 機率，×2 上限 1。
- * 不含：席琳遺骸套裝效果（seteff，硬編於 recomputeStats）、遺骸升級加成。
+ * 不含：席琳遺骸套裝效果（seteff，硬編於 recomputeStats）、遺骸升級加成；
+ *   套裝效果（硬編於 recomputeStats、實際未 ×2，如司祭苦行套裝）說明文字
+ *   亦不轉換，維持原數值與實際一致。
  * 冪等：物品標記 __afkRelicStat，重載不重複放大。
  */
 (function () {
@@ -55,8 +57,21 @@ function boostObj(obj, nested) {
  * ER÷N（drPerEr 減半，除數同步減半）。
  * 不動：秒數（持續/間隔）、門檻（HP大於N、防禦N以下）、消耗（消耗 MP N／消耗 N 點）、
  * 每 N 點<屬性> 的換算門檻（只放大後面的收益，避免淨效果不變）、層數/次數/等級、
- * 負面懲罰（如 MR-100 不加重）。 */
+ * 負面懲罰（如 MR-100 不加重）。
+ * 排除：套裝效果段（「…套裝（N 件）：…。」）實際未 ×2，整段原樣保留；
+ *   段外單件效果照常轉換。 */
 function boostDesc(text) {
+  if (!text) return text;
+  var s = String(text), out = '', m;
+  var setRe = /套裝(?:（[^）]*）)?：[^。]*(?:。|$)/;
+  while ((m = s.match(setRe)) !== null) {
+    out += boostDescInner(s.slice(0, m.index)) + m[0];
+    s = s.slice(m.index + m[0].length);
+  }
+  return out + boostDescInner(s);
+}
+
+function boostDescInner(text) {
   if (!text) return text;
   return String(text).replace(
     /(每\s*\d+(?:\.\d+)?\s*點(?:體質|敏捷|力量|智力|精神|魅力))|(消耗\s*\d+(?:\.\d+)?\s*點)|×\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*倍|(\d+(?:\.\d+)?)\s*%|(雙擊|穿透|格檔)\s*(\d+(?:\.\d+)?)|(^|[^～\d])AC-(\d+(?:\.\d+)?)(?!～)|(傷害|攻擊力)(\s*永久)?\s*-\s*(\d+(?:\.\d+)?)|ER÷(\d+(?:\.\d+)?)|([+＋])\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)(\s*(?:點|HP|MP))/g,
