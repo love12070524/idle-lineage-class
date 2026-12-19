@@ -27,7 +27,7 @@
 (function () {
   'use strict';
 
-  var DROP_RATE = 0.01;   // 所有怪物 1% 掉落
+  var DROP_RATE = 0.001;   // 所有怪物 0.1% 掉落
   var SUCCESS_RATE = 0.07;   // 比照碧恩屬性卷軸 7%（失敗僅消耗卷軸，武器安然無恙）
 
   // key → 卷軸定義。anc 值比照核心：true=遠古、eternal/immortal/primordial；

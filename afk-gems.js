@@ -14,7 +14,7 @@ id: 'gems', name: '寶石鑲嵌', def: true, group: '遊戲玩法',
 desc: '怪物掉寶石鑲進裝備（武器/防具2孔、飾品1孔）。入口：席琳神殿魯比'
 });
 
-var DROP_RATE = 0.015, BOSS_DROP_RATE = 0.20, REMOVE_COST = 10000;
+var DROP_RATE = 0.001, BOSS_DROP_RATE = 0.02, REMOVE_COST = 10000;
 var GEM_TYPES = [
 { key: 'ruby', label: '紅寶石', desc: '傷害', vals: [1, 2, 4], apply: function (b, v) { b.dmg += v;}},
 { key: 'sapphire', label: '藍寶石', desc: '命中/魔傷', vals: [1, 2, 4], apply: function (b, v, tier) { b.hit += v; b.mdmg += [1, 2, 3][tier];}},
