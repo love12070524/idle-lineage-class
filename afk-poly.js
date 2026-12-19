@@ -30,9 +30,9 @@ var TIER_STATS = [
 var EXTRA_FORMS = [
 ['狂暴將軍',65,'騎士范德'],['殭屍王',66,'人形殭屍'],['不死鳥',68,'炎魔'],['黑暗死亡騎士',70,'死亡騎士'],
 ['德雷克',72,'黑騎士'],['辛克萊',72,'黑暗騎士'],['黑暗刺客',75,'黑暗妖精刺客'],['冥法軍王海露拜',75,'黑暗法師'],
-['深淵死亡騎士',78,'深淵死亡騎士2'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
-['絲莉安',80,'莉絲安'],['烈焰不死鳥',82,'炎魔'],['深淵惡魔',84,'惡魔'],['真死亡騎士 冥皇丹特斯',85,'真死亡騎士 冥皇丹特斯'],
-['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'雷霆死亡騎士2']
+['深淵死亡騎士',78,'深淵死亡騎士3'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
+['絲莉安',80,'莉絲安'],['烈焰不死鳥',82,'炎魔'],['深淵惡魔',84,'惡魔'],['真死亡騎士 冥皇丹特斯',85,'深淵死亡騎士2'],
+['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'雷霆死亡騎士3']
 ];
 var EXTRA_IMG = {}; EXTRA_FORMS.forEach(function (e) { EXTRA_IMG[e[0]] = e[2]; });
 function injectExtraForms() {
@@ -43,9 +43,9 @@ EXTRA_FORMS.forEach(function (e, i) {
 if (top.forms.some(function (f) { return f.n === e[0]; })) return;
 top.forms.push({ n: e[0], lv: e[1], atk: Math.max(11, 15 - Math.floor(i / 4)), wlk: 16, cast: Math.max(7, 10 - Math.floor(i / 5)), stun: Math.max(2, 5 - Math.floor(i / 6)) });
 });
-if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('雷霆死亡騎士2'); MORPH_BATTLE_ANIM.add('深淵死亡騎士2'); }
+if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('雷霆死亡騎士3'); MORPH_BATTLE_ANIM.add('深淵死亡騎士3'); MORPH_BATTLE_ANIM.add('深淵死亡騎士2'); }
 if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
-if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/雷霆死亡騎士2']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士2']=_ent; }
+if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/雷霆死亡騎士3']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士3']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士2']=_ent; }
 if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安');
 } catch (err) {}
 }
@@ -58,7 +58,7 @@ if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安')
 function purgeStaleMorphCache() {
 try {
 if (localStorage.getItem('afkMorphCacheFixV2')) return;
-var names = ['深淵死亡騎士', '雷霆死亡騎士', '深淵死亡騎士2', '雷霆死亡騎士2'];
+var names = ['深淵死亡騎士', '雷霆死亡騎士', '深淵死亡騎士2', '雷霆死亡騎士2', '深淵死亡騎士3', '雷霆死亡騎士3'];
 var clearMem = function () {
 try { if (typeof _morphBattleCache !== 'undefined') names.forEach(function (n) { delete _morphBattleCache['morph:' + n]; }); } catch (e) {}
 };
