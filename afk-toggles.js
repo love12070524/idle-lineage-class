@@ -246,10 +246,16 @@
             ocBtn.style.color = onlyChanged ? '#e0f2fe' : '#cbd5e1';
             applyFilter();
         });
-        if (searchBox) searchBox.addEventListener('input', function () {
-            query = String(searchBox.value || '').trim().toLowerCase();
-            applyFilter();
-        });
+        if (searchBox) {
+            var _tgComp = false;
+            searchBox.addEventListener('compositionstart', function () { _tgComp = true; });
+            searchBox.addEventListener('compositionend', function () { _tgComp = false; query = String(searchBox.value || '').trim().toLowerCase(); applyFilter(); });
+            searchBox.addEventListener('input', function (e) {
+                if (_tgComp || e.isComposing) return; // 組字中不重排,免打斷選字
+                query = String(searchBox.value || '').trim().toLowerCase();
+                applyFilter();
+            });
+        }
     }
 
     // 「改過」＝存過設定而且跟預設不同。用存進去的值判斷、不是用 enabled()：

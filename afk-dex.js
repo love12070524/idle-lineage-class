@@ -718,6 +718,7 @@
     if (_isModalClosable()) { var m = _hModal; _hModal = null; if (m && window.AFK_NAV) AFK_NAV.pop(m); else _hideModal(); }
   }
   document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return; // IME 組字中 Esc 是取消組字,不可關視窗
     if (e.key === 'Escape' && (_isPop() || _isModalClosable())) { e.preventDefault(); userCloseTop(); }
   });
 
@@ -945,7 +946,10 @@
       '</div>' +
       '<div id="m-dex-itempop"><div id="m-dex-itempop-card"><button id="m-dex-itempop-close" type="button" title="關閉" aria-label="關閉">✕</button><div id="m-dex-itempop-body"></div></div></div>';
     document.body.appendChild(m);
-    document.getElementById('m-dex-input').addEventListener('input', debouncedSearch);
+    var _dexInp = document.getElementById('m-dex-input'), _dexComp = false;
+    _dexInp.addEventListener('compositionstart', function () { _dexComp = true; });
+    _dexInp.addEventListener('compositionend', function () { _dexComp = false; debouncedSearch(); });
+    _dexInp.addEventListener('input', function (e) { if (_dexComp || e.isComposing) return; debouncedSearch(); }); // 組字中不重繪結果,免打斷選字
     document.getElementById('m-dex-mode').addEventListener('change', doSearch);
     document.getElementById('m-dex-close').addEventListener('click', userCloseTop);
     document.getElementById('m-dex-clear').addEventListener('click', function () {

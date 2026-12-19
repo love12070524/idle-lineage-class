@@ -70,7 +70,10 @@
     var inp = document.createElement('input');
     inp.id = 'afk-isearch-input'; inp.type = 'search'; inp.autocomplete = 'off';
     inp.placeholder = '🔍 搜尋名稱…(武/防/道具共用)';
-    inp.addEventListener('input', function () { q = inp.value; filterAll(); });
+    var _comp = false;
+    inp.addEventListener('compositionstart', function () { _comp = true; });
+    inp.addEventListener('compositionend', function () { _comp = false; q = inp.value; filterAll(); });
+    inp.addEventListener('input', function (e) { if (_comp || e.isComposing) return; q = inp.value; filterAll(); }); // 組字中不重排清單,免打斷選字
     box.appendChild(inp);
     panel.insertBefore(box, panel.firstElementChild);   // 分頁 div 外面:核心重繪不會碰到
     syncVisible();

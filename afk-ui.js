@@ -95,6 +95,7 @@
   });
 
   document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return; // IME 組字中:Esc/Enter 是選字/取消組字,不可攔
     if (e.key !== 'Escape' || !stack.length) return;
     e.preventDefault();
     N.pop(N.top());
@@ -141,6 +142,7 @@
     okBtn.addEventListener('click', requestClose);
     modal.addEventListener('click', function (e) { if (e.target === modal) requestClose(); });   // 點背景關閉
     document.addEventListener('keydown', function (e) {                                          // Enter 關閉(Esc / 返回鍵交給 AFK_UI 共用管理器)
+      if (e.isComposing || e.keyCode === 229) return; // 組字選字中的 Enter 不可攔
       if (showing && e.key === 'Enter') { e.preventDefault(); requestClose(); }
     });
   }
@@ -256,7 +258,7 @@
     okBtn.addEventListener('click', function () { closeWith(true); });
     cancelBtn.addEventListener('click', function () { closeWith(false); });
     inputEl.addEventListener('input', syncOk);
-    inputEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !okBtn.disabled) closeWith(true); });
+    inputEl.addEventListener('keydown', function (e) { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !okBtn.disabled) closeWith(true); });
     modal.addEventListener('click', function (e) { if (e.target === modal) dismiss(); });   // 點背景=沒做決定
   }
   // 按鈕:記下選擇(decided)→走 AFK_UI 退一格歷史並觸發 doClose
@@ -309,6 +311,6 @@
     okBtn.classList.toggle('danger', !!opts.danger);
     modal.classList.add('open');
     layer = U.openLayer ? U.openLayer(doClose) : null;   // ESC/返回鍵/背景=取消
-    try { okBtn.focus(); } catch (e) {}
+    try { (reqText ? inputEl : okBtn).focus(); } catch (e) {} // 要打字就聚焦輸入框,不可被確定鈕搶走鍵盤
   };
 })();

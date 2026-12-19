@@ -367,7 +367,7 @@
     var e5 = document.getElementById('m-fsv-use');
     if (e5) e5.addEventListener('click', doUseCode);
     var e6 = document.getElementById('m-fsv-in');
-    if (e6) e6.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') doUseCode(); });
+    if (e6) e6.addEventListener('keydown', function (ev) { if (ev.isComposing || ev.keyCode === 229) return; if (ev.key === 'Enter') doUseCode(); });
     m.classList.add('open');
     _layer = window.AFK_UI ? AFK_UI.openLayer(hideModal) : null;
   }

@@ -1156,7 +1156,11 @@
     });
     var input = document.getElementById('m-wiki-input');
     var clearBtn = document.getElementById('m-wiki-clear');
-    input.addEventListener('input', function () {
+    var _wikiComp = false;
+    input.addEventListener('compositionstart', function () { _wikiComp = true; });
+    input.addEventListener('compositionend', function () { _wikiComp = false; state.q = input.value; clearBtn.classList.toggle('show', !!input.value); debouncedRender(); });
+    input.addEventListener('input', function (e) {
+      if (_wikiComp || e.isComposing) return; // 組字中不重繪,免打斷選字
       state.q = input.value;
       clearBtn.classList.toggle('show', !!input.value);   // state.q 與清除鈕即時更新
       debouncedRender();                                   // 重的過濾/渲染延後 → 打字不卡
@@ -1263,6 +1267,7 @@
     if (h && window.AFK_NAV) AFK_NAV.pop(h); else _hideModal();
   }
   document.addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return; // IME 組字中 Esc 是取消組字,不可關視窗
     if (e.defaultPrevented) return;   // AFK_NAV 已吃掉這次 ESC(例:先關裝備頁的篩選面板)→ 不要連小百科一起關掉
     if (e.key === 'Escape' && _isModalClosable()) { e.preventDefault(); userCloseTop(); }
   });

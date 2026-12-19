@@ -248,7 +248,7 @@ if (typeof calcStats === 'function') calcStats();
 
 // 強制顯示:深淵/雷霆/丹特斯三隻在手機戰鬥仍空白(核心探測/SW快取/容器狀態任一環節失敗都空白)。
 // 不再「圖壞了才補」:只要偵測到三隻之一,每120ms直接覆蓋主角sprite本體img src為英文資料夾idle循環,
-// 容器不存在就自建,並強制display/visibility/opacity/z-index,核心125ms ticker蓋回去也會立刻被覆蓋回來。
+// 容器不存在就自建(核心會接管同一容器),並強制display/visibility/opacity/z-index。
 // 同時把英文資料夾幀預填進核心 _morphBattleCache,讓核心自己的渲染也走同一批圖(attack/skill/hurt/death齊全)。
 var DK_FALLBACK = {'深淵死亡騎士':'abyssdk','雷霆死亡騎士':'thunderdk','真死亡騎士 冥皇丹特斯':'dantesdk'};
 var _dkFrame = 0;
@@ -270,7 +270,7 @@ _dkSeeded[folder] = true;
 // 全部變身強制顯示:省電「關閉戰鬥動畫」(afk-powersave 擋 _playerMorphApply)、離線補跑 ff 守衛
 // (afk-offline)、SW 快取/探測失敗任一發生,主角 sprite 從未建立或圖壞掉=全部變身空白。
 // 本保底用自己的 interval,不經那兩層 wrapper:偵測目前變身(套裝優先),核心渲染正常就放行
-// (保留攻擊/技能動作),異常或被擋才強制覆蓋 idle 循環+獨立保底圖。
+// (保留攻擊/技能動作),異常或被擋才強制覆蓋同一隻核心 sprite 的 idle 循環(不另建保底圖,免跑二隻)。
 function forceClearDisplaySwitches() {
 try {
 if (localStorage.getItem('afk_ps_noanim') === '1') localStorage.setItem('afk_ps_noanim', '0');
@@ -318,7 +318,7 @@ br.bottom > vr.top && br.top < vr.bottom &&
 (!scs || (scs.display !== 'none' && scs.visibility !== 'hidden' && Number(scs.opacity) > 0)));
 } catch (e) {}
 var isDK = !!DK_FALLBACK[name];
-if (!isDK && !blocked && bodyOk) { if (old) old.remove(); return; } // 核心正常渲染,不干擾動作
+if (!blocked && bodyOk) { if (old) old.remove(); return; } // 核心已登記三隻英文資料夾:正常渲染就放行,不干擾揮刀/技能動作
 if (isDK) dkSeedCache(folder);
 var idleN = 6;
 try {
@@ -354,16 +354,7 @@ bd.style.visibility = 'visible';
 bd.style.opacity = '1';
 if (isDK) { bd.style.width = '184px'; bd.style.height = '150px'; }
 else { bd.style.width = ''; bd.style.height = ''; }
-if (!old) {
-old = document.createElement('img');
-old.id = 'afk-dk-fallback';
-old.alt = ''; old.draggable = false;
-bv.appendChild(old);
-}
-if (old.parentElement !== bv) bv.appendChild(old);
-old.style.cssText = 'position:absolute;left:calc(45.5% - 60px);bottom:2px;height:98px;width:auto;max-width:180px;object-fit:contain;display:block;visibility:visible;opacity:1;image-rendering:pixelated;pointer-events:none;z-index:30';
-old.onerror = function () { if (old.getAttribute('src') !== 'assets/morphanim/%E6%AD%BB%E4%BA%A1%E9%A8%8E%E5%A3%AB/idle_0.png?afkshow=1220') old.src = 'assets/morphanim/%E6%AD%BB%E4%BA%A1%E9%A8%8E%E5%A3%AB/idle_0.png?afkshow=1220'; };
-if (old.getAttribute('src') !== src) old.src = src;
+if (old) old.remove(); // 不再建獨立保底圖:核心 sprite 已登記三隻英文資料夾,保底圖+核心會跑二隻
 } catch (e) {}
 }
 
