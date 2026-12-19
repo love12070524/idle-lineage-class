@@ -30,7 +30,7 @@
     var s = document.createElement('style');
     s.id = 'afk-mobileperf-style';
     s.textContent = [
-      '#game-screen img{filter:none !important}',
+      '#game-screen img:not(.pm-body):not([data-afk-tint]){filter:none !important}',
       '.hp-bar-fill,.mp-bar-fill,.exp-bar-fill,[class*="bar-fill"]{transition:none !important}',
       '*{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
       '#combat-log [style*="color:"]{filter:none !important}',

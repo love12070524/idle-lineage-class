@@ -58,7 +58,7 @@
       '.vfx-dmg{animation:afkDmgPop .9s ease-out !important;text-shadow:0 0 8px currentColor,0 2px 2px #000 !important;font-weight:900 !important}' +
       '.vfx-crit,.vfx-critical{font-size:38px !important}' +
       '@keyframes afkHitFlash{0%{filter:brightness(2.4)}100%{filter:brightness(1)}}' +
-      '#battle-view .mob-img-wrap img{animation:afkHitFlash .18s ease-out}';
+      '#battle-view .mob-img-wrap img:not(.mob-anim-shadow):not(.mob-anim-weapon):not(.mob-anim-weapon2):not(.npc-clan-castle-crown){animation:afkHitFlash .18s ease-out}';
     document.head.appendChild(s);
     if (typeof window.killMob === 'function' && !window.killMob.__afkBattleFx) {
       var origKill = window.killMob;

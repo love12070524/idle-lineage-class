@@ -5,7 +5,8 @@
     var el = document.getElementById('afk-custom-title');
     var title = '';
     try { title = localStorage.getItem('afkCustomTitle') || ''; } catch (e) {}
-    if (!title) { if (el) el.remove(); return; }
+    var gs = document.getElementById('game-screen');
+    if (!title || !gs || gs.classList.contains('hidden')) { if (el) el.remove(); return; }
     if (!el) {
       el = document.createElement('div');
       el.id = 'afk-custom-title';
@@ -28,13 +29,13 @@
   }
   function init() {
     setInterval(function () {
-      var ov = document.getElementById('afk-toggles-overlay');
+      var ov = document.getElementById('afk-tg-list');
       if (!ov || document.getElementById('afk-title-entry')) return;
       var btn = document.createElement('button');
       btn.id = 'afk-title-entry';
       btn.type = 'button';
       btn.textContent = '👑 自訂封號';
-      btn.style.cssText = 'display:block;width:calc(100% - 32px);margin:12px 16px;padding:.8em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:15px;font-weight:bold;cursor:pointer';
+      btn.style.cssText = 'display:block;width:100%;margin:12px 0 4px;padding:.8em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:15px;font-weight:bold;cursor:pointer';
       btn.addEventListener('click', openPicker);
       ov.appendChild(btn);
     }, 800);

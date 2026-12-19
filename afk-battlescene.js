@@ -34,7 +34,7 @@
     if (AURAS[key]) {
       var s = document.createElement('style');
       s.id = 'afk-scene-aura';
-      s.textContent = '#battle-view .player-img-wrap img,#battle-view .ally-img-wrap img{filter:drop-shadow(0 0 14px ' + AURAS[key].color + ') drop-shadow(0 0 30px ' + AURAS[key].color + ') !important}';
+      s.textContent = '#game-screen #battle-view #player-morph-sprite .pm-body,#game-screen #battle-view .party-sprite .pm-body{filter:drop-shadow(0 0 14px ' + AURAS[key].color + ') drop-shadow(0 0 30px ' + AURAS[key].color + ') !important}';
       document.head.appendChild(s);
     }
     try { localStorage.setItem('afkSceneAura', key); } catch (e) {}
@@ -69,11 +69,11 @@
   /* 怪物型態：新出現的怪物隨機染色與體型 */
   var TINTS = ['', 'hue-rotate(90deg)', 'hue-rotate(180deg)', 'hue-rotate(270deg) saturate(1.6)', 'sepia(1) saturate(3) hue-rotate(-20deg)', 'grayscale(.6) brightness(.8)'];
   function tagMobs() {
-    var imgs = document.querySelectorAll('#battle-view .mob-img-wrap img:not([data-afk-tint])');
+    var imgs = document.querySelectorAll('#battle-view .mob-img-wrap img:not([data-afk-tint]):not(.mob-anim-shadow):not(.mob-anim-weapon):not(.mob-anim-weapon2):not(.npc-clan-castle-crown)');
     imgs.forEach(function (img) {
       img.setAttribute('data-afk-tint', '1');
       var t = TINTS[Math.floor(Math.random() * TINTS.length)];
-      if (t) img.style.filter = t;
+      if (t) img.style.setProperty('filter', t, 'important');
       var scale = 0.9 + Math.random() * 0.35;
       img.style.transform = 'scale(' + scale.toFixed(2) + ')';
     });
