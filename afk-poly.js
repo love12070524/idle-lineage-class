@@ -30,9 +30,9 @@ var TIER_STATS = [
 var EXTRA_FORMS = [
 ['狂暴將軍',65,'騎士范德'],['殭屍王',66,'人形殭屍'],['不死鳥',68,'炎魔'],['黑暗死亡騎士',70,'死亡騎士'],
 ['德雷克',72,'黑騎士'],['辛克萊',72,'黑暗騎士'],['黑暗刺客',75,'黑暗妖精刺客'],['冥法軍王海露拜',75,'黑暗法師'],
-['深淵死亡騎士',78,'深淵死亡騎士3'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
-['絲莉安',80,'莉絲安'],['烈焰不死鳥',82,'炎魔'],['深淵惡魔',84,'惡魔'],['真死亡騎士 冥皇丹特斯',85,'深淵死亡騎士2'],
-['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'雷霆死亡騎士3']
+['深淵死亡騎士',78,'abyssdk'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
+['絲莉安',80,'莉絲安'],['烈焰不死鳥',82,'炎魔'],['深淵惡魔',84,'惡魔'],['真死亡騎士 冥皇丹特斯',85,'dantesdk'],
+['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'thunderdk']
 ];
 var EXTRA_IMG = {}; EXTRA_FORMS.forEach(function (e) { EXTRA_IMG[e[0]] = e[2]; });
 function injectExtraForms() {
@@ -43,9 +43,9 @@ EXTRA_FORMS.forEach(function (e, i) {
 if (top.forms.some(function (f) { return f.n === e[0]; })) return;
 top.forms.push({ n: e[0], lv: e[1], atk: Math.max(11, 15 - Math.floor(i / 4)), wlk: 16, cast: Math.max(7, 10 - Math.floor(i / 5)), stun: Math.max(2, 5 - Math.floor(i / 6)) });
 });
-if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('雷霆死亡騎士3'); MORPH_BATTLE_ANIM.add('深淵死亡騎士3'); MORPH_BATTLE_ANIM.add('深淵死亡騎士2'); }
+if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('thunderdk'); MORPH_BATTLE_ANIM.add('abyssdk'); MORPH_BATTLE_ANIM.add('dantesdk'); }
 if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
-if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/雷霆死亡騎士3']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士3']=_ent; ANIM_MANIFEST['assets/morphanim/深淵死亡騎士2']=_ent; }
+if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/thunderdk']=_ent; ANIM_MANIFEST['assets/morphanim/abyssdk']=_ent; ANIM_MANIFEST['assets/morphanim/dantesdk']=_ent; }
 if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安');
 } catch (err) {}
 }
@@ -57,12 +57,12 @@ if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安')
 // 這裡再以「已知路徑逐一 cache.delete」清舊幀,不列舉圖桶,大桶也刪得動。
 function purgeStaleMorphCache() {
 try {
-if (localStorage.getItem('afkMorphCacheFixV2')) return;
-var names = ['深淵死亡騎士', '雷霆死亡騎士', '深淵死亡騎士2', '雷霆死亡騎士2', '深淵死亡騎士3', '雷霆死亡騎士3'];
+if (localStorage.getItem('afkMorphCacheFixV3')) return;
+var names = ['深淵死亡騎士', '雷霆死亡騎士', '深淵死亡騎士2', '雷霆死亡騎士2', '深淵死亡騎士3', '雷霆死亡騎士3', 'abyssdk', 'thunderdk', 'dantesdk'];
 var clearMem = function () {
 try { if (typeof _morphBattleCache !== 'undefined') names.forEach(function (n) { delete _morphBattleCache['morph:' + n]; }); } catch (e) {}
 };
-if (!window.caches) { localStorage.setItem('afkMorphCacheFixV2', '1'); return; }
+if (!window.caches) { localStorage.setItem('afkMorphCacheFixV3', '1'); return; }
 var acts = { idle: 6, attack: 6, walk: 6, skill: 6, morph: 6, hurt: 2, death: 7 };
 caches.open('img-v3').then(function (cache) {
 var dels = [];
@@ -75,7 +75,7 @@ dels.push(cache.delete('assets/morphanim/' + encodeURIComponent(n) + '/' + a + '
 });
 return Promise.all(dels);
 }).then(function () {
-localStorage.setItem('afkMorphCacheFixV2', '1');
+localStorage.setItem('afkMorphCacheFixV3', '1');
 clearMem();
 setTimeout(clearMem, 2000); // 防探測在清快取前已啟動、完成時把舊幀寫回記憶體快取
 }).catch(function () {});
@@ -246,8 +246,44 @@ if (typeof calcStats === 'function') calcStats();
 } catch (e) {}
 }
 
+// 保底顯示:深淵/雷霆/丹特斯三隻在手機戰鬥空白(核心探測/SW快取任一環節失敗都空白),
+// 每500ms檢查主角sprite本體圖,沒圖就直接補上idle幀循環,確保看得到。
+var DK_FALLBACK = {'深淵死亡騎士':'abyssdk','雷霆死亡騎士':'thunderdk','真死亡騎士 冥皇丹特斯':'dantesdk'};
+var _dkFrame = 0;
+function dkFallback() {
+try {
+injectExtraForms();
+var f = (typeof player !== 'undefined' && player) ? (player._setPoly || ((player.buffs && player.buffs.poly > 0 && player.poly) ? player.poly : null)) : null;
+var folder = f && DK_FALLBACK[f.n];
+var bv = document.getElementById('battle-view');
+var old = document.getElementById('afk-dk-fallback');
+if (!folder || !bv || bv.classList.contains('hidden')) { if (old) old.remove(); return; }
+// 核心探測快取若 idle 為空,清掉讓它重探
+try {
+if (typeof _morphBattleCache !== 'undefined') {
+var c = _morphBattleCache['morph:' + folder];
+if (c && c !== 'probing' && !c.idle) delete _morphBattleCache['morph:' + folder];
+}
+} catch (e) {}
+var bd = bv.querySelector('#player-morph-sprite img.pm-body');
+if (bd && bd.naturalWidth > 0 && bd.src.indexOf(folder) >= 0) { if (old) old.remove(); return; }
+_dkFrame = (_dkFrame + 1) % 6;
+var src = 'assets/morphanim/' + folder + '/idle_' + _dkFrame + '.png';
+if (bd) { bd.src = src; bd.style.visibility = ''; }
+if (!old) {
+old = document.createElement('img');
+old.id = 'afk-dk-fallback';
+old.alt = ''; old.draggable = false;
+old.style.cssText = 'position:absolute;left:calc(45.5% - 60px);bottom:2px;width:120px;image-rendering:pixelated;pointer-events:none;z-index:29';
+bv.appendChild(old);
+}
+if (old.parentElement !== bv) bv.appendChild(old);
+old.src = src;
+} catch (e) {}
+}
+
 function init() {
-if (enabled()) { injectExtraForms(); injectStats(); purgeStaleMorphCache(); }
+if (enabled()) { injectExtraForms(); injectStats(); purgeStaleMorphCache(); setInterval(dkFallback, 500); }
 addNpc();
 if (typeof window.getPolyState === 'function' &&!window.getPolyState.__afkPoly) {
 var origGet = window.getPolyState;

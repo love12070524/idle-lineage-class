@@ -8,8 +8,9 @@
  *        入口塞不進去。故改把整塊入口搬到「左欄版本號正上方」的空白處(#afk-plugin-panel,
  *        絕對定位在 #login-art-stage 上、左緣與寬度對齊 #login-meta-layer),
  *        一層攤開、沒有「先點一顆按鈕再開 Modal」那層(與手機一致)。
- *      - 手機:首頁是可捲動單欄,入口自然往下排、不擠 → 入口直接以
- *        #main-menu 直接子元素依序排列,只套原版按鈕皮(使用者要求與原版同樣式)。
+ *      - 手機:照使用者參考圖排版——三顆主鈕全寬大間距、說明全寬、怪物查詢/小百科
+ *        內縮列緊接說明下方;其他功能與版號(v8.0)/版權留在畫面底部(#afk-home-bottom)。
+ *        只排版,不新增橫幅/更新說明/連結等參考圖上的其他元素。
  *   3. 外掛入口按鈕套用原版首頁按鈕的皮(深藍漸層+金邊,抄 css/style.css 的
  *      #main-menu > button),讓外掛鈕與作者的按鈕風格一致。
  *
@@ -61,19 +62,37 @@
        (css/style.css 的 #main-menu > button),我們的按鈕包在 row/外框裡吃不到 → 在這裡抄同一組
        宣告套上(深藍漸層+金邊)。⚠ 作者若改 css/style.css 該段風格,這裡要跟著換。 */
     '#main-menu .m-dex-entry-row > button,#main-menu .m-wiki-entry-row > button,#main-menu #afk-stg-gear,',
+    '#afk-home-bottom .m-dex-entry-row > button,#afk-home-bottom .m-wiki-entry-row > button,#afk-home-bottom #afk-stg-gear,',
     '#afk-plugin-panel .m-dex-entry-row > button,#afk-plugin-panel .m-wiki-entry-row > button,#afk-plugin-panel #afk-stg-gear{',
       'border-color:#b68a39;background:linear-gradient(180deg,rgba(35,55,83,.94),rgba(10,22,42,.96));',
       'color:#f8e7bb;text-shadow:0 1px 2px #000;box-shadow:inset 0 0 9px rgba(116,165,219,.35),0 2px 5px #000;}',
+    /* B 紫金框(使用者選定):上面三顆(開始遊戲/戰鬥特效/傷害數字)紫→金→紫漸層邊、金字 */
+    '#main-menu > button{',
+      'border:2px solid transparent !important;color:#ffd700 !important;',
+      'background:linear-gradient(180deg,rgba(28,18,48,.96),rgba(12,8,28,.97)) padding-box,',
+      'linear-gradient(90deg,#8b3dff,#ffd700,#8b3dff) border-box !important;',
+      'box-shadow:0 0 10px rgba(139,61,255,.45),inset 0 0 9px rgba(255,215,0,.18),0 2px 5px #000 !important;}',
+    /* C 藍紫框(使用者選定):下面按鈕(怪物查詢/小百科/其他功能)藍→紫→粉漸層邊、白藍字 */
+    '#main-menu .m-dex-entry-row > button,#main-menu .m-wiki-entry-row > button,#main-menu #afk-stg-gear,',
+    '#afk-home-bottom .m-dex-entry-row > button,#afk-home-bottom .m-wiki-entry-row > button,#afk-home-bottom #afk-stg-gear,',
+    '#afk-plugin-panel .m-dex-entry-row > button,#afk-plugin-panel .m-wiki-entry-row > button,#afk-plugin-panel #afk-stg-gear{',
+      'border:2px solid transparent !important;color:#dbeafe !important;',
+      'background:linear-gradient(180deg,rgba(10,18,48,.96),rgba(16,8,36,.97)) padding-box,',
+      'linear-gradient(90deg,#1e90ff,#8b3dff,#ff4fd8) border-box !important;',
+      'box-shadow:0 0 10px rgba(80,100,255,.45),inset 0 0 9px rgba(139,61,255,.22),0 2px 5px #000 !important;}',
     '#main-menu .m-dex-entry-row > button:hover,#main-menu .m-wiki-entry-row > button:hover,#main-menu #afk-stg-gear:hover,',
+    '#afk-home-bottom .m-dex-entry-row > button:hover,#afk-home-bottom .m-wiki-entry-row > button:hover,#afk-home-bottom #afk-stg-gear:hover,',
     '#afk-plugin-panel .m-dex-entry-row > button:hover,#afk-plugin-panel .m-wiki-entry-row > button:hover,#afk-plugin-panel #afk-stg-gear:hover{filter:brightness(1.18);}',
     /* 主入口鈕的字級/內距也對齊原版(↗ 鈕與 ⚙ 鈕維持各自尺寸,只換皮) */
     '#main-menu .m-dex-entry-main,#main-menu .m-wiki-entry-main{',
       'padding:clamp(5px,.72vw,11px) 4px;font-size:clamp(9px,1.03vw,16px);line-height:1.1;}',
-    /* 手機:afk-mobile 把原版按鈕釘在 16px/14px 12px(vw 字級在縮放 viewport 下失準),主入口鈕跟進 */
-    'body.m-mobile #main-menu .m-dex-entry-main,body.m-mobile #main-menu .m-wiki-entry-main{',
-      'font-size:16px;padding:14px 12px;}',
+    /* 手機:主入口鈕跟進下方參考圖排版(內縮列、大鈕大字) */
+    'body.m-mobile #main-menu .m-dex-entry-main,body.m-mobile #main-menu .m-wiki-entry-main,',
+    'body.m-mobile #afk-home-bottom .m-dex-entry-main,body.m-mobile #afk-home-bottom .m-wiki-entry-main{',
+      'font-size:19px;padding:12px 6px;min-height:56px;}',
     /* ↗ 鈕去掉自身上下內距(原 py-4 會把整列撐得比原版按鈕高);列高由主鈕決定,↗ 靠 stretch 等高 */
-    '#main-menu .m-dex-entry-newtab,#main-menu .m-wiki-entry-newtab{padding-top:0;padding-bottom:0;}',
+    '#main-menu .m-dex-entry-newtab,#main-menu .m-wiki-entry-newtab,',
+    '#afk-home-bottom .m-dex-entry-newtab,#afk-home-bottom .m-wiki-entry-newtab{padding-top:0;padding-bottom:0;}',
 
     /* 🔌 桌機:整塊外掛入口放在左欄「版本號正上方」的空白處(標題與 #login-meta-layer 之間)。
        左緣/寬度對齊版本號那層;bottom 貼在版本號上方一點、內容 justify-content:flex-end 由下往上長
@@ -87,9 +106,53 @@
        panel 底緣貼在新版號上方 1.3%,字級同步縮到 1.1vh——三者一起才塞得下(smoke 驗不壓標題/版號)。
        只在 panel 存在時挪(stage 掛 .afk-has-panel,見 ensurePanel)→ 關掉本外掛首頁就是原版版面。 */
     '#login-update-notes{display:none !important;}',
-    /* 首頁圈內整塊(開始遊戲~版權)往下拉 */
-    'body.m-mobile #main-menu{margin-top:7dvh !important;}',
-    'body:not(.m-mobile) #main-menu{top:54% !important;}',
+    /* 首頁照使用者 2026-12-20 參考圖排版(只排版,不新增橫幅/更新說明/連結等元素;
+       標題惡搞天堂與 v8.0 保留):手機三顆主鈕全寬貼左右緣、大鈕大字、間距拉大;
+       說明全寬;怪物查詢/小百科內縮成一列(主鈕+↗);其他功能/v8.0/版權留底部置中。 */
+    'body.m-mobile #login-art-stage #main-menu{margin-top:18px !important;width:100% !important;',
+      'margin-left:0 !important;margin-right:0 !important;padding:0 !important;gap:16px !important;align-items:stretch !important;}',
+    'body.m-mobile #main-menu > button{width:100% !important;min-height:56px !important;',
+      'padding:14px 6px !important;font-size:20px !important;line-height:1.15 !important;border-radius:2px !important;}',
+    'body.m-mobile #main-menu > #btn-start-menu{font-size:20px !important;}',
+    'body.m-mobile #main-menu > #btn-vfx-toggle,body.m-mobile #main-menu > #btn-vfxnum-toggle{',
+      'margin-top:0 !important;}',
+    'body.m-mobile #main-menu > p{width:100% !important;margin:0 !important;padding:0 6px !important;',
+      'font-size:13px !important;line-height:1.5 !important;text-align:center !important;}',
+    /* 手機:怪物查詢/小百科緊接說明下方,整列內縮置中(參考圖約 74% 寬);
+       其他功能/v8.0/版權留畫面底部整塊。 */
+    'body.m-mobile #afk-home-bottom{position:absolute;z-index:5;left:50%;transform:translateX(-50%);',
+      'bottom:max(16px,env(safe-area-inset-bottom));width:min(92%,420px);display:flex;flex-direction:column;',
+      'align-items:center;gap:6px;}',
+    '#main-menu.hidden ~ #afk-home-bottom{display:none;}',
+    'body.m-mobile #main-menu .m-dex-entry-row,body.m-mobile #main-menu .m-wiki-entry-row,',
+    'body.m-mobile #afk-home-bottom .m-dex-entry-row,body.m-mobile #afk-home-bottom .m-wiki-entry-row{',
+      'display:flex;align-items:stretch;justify-content:center;width:min(74%,340px) !important;max-width:none !important;',
+      'gap:8px !important;margin:0 auto !important;}',
+    'body.m-mobile #main-menu .m-dex-entry-row > button,body.m-mobile #main-menu .m-wiki-entry-row > button,',
+    'body.m-mobile #afk-home-bottom .m-dex-entry-row > button,body.m-mobile #afk-home-bottom .m-wiki-entry-row > button{',
+      'width:auto !important;max-width:none !important;}',
+    'body.m-mobile #main-menu .m-dex-entry-main,body.m-mobile #main-menu .m-wiki-entry-main,',
+    'body.m-mobile #afk-home-bottom .m-dex-entry-main,body.m-mobile #afk-home-bottom .m-wiki-entry-main{flex:1 1 auto;}',
+    'body.m-mobile #main-menu .m-dex-entry-newtab,body.m-mobile #main-menu .m-wiki-entry-newtab,',
+    'body.m-mobile #afk-home-bottom .m-dex-entry-newtab,body.m-mobile #afk-home-bottom .m-wiki-entry-newtab{',
+      'flex:0 0 auto;padding:0 16px !important;font-size:20px !important;min-height:56px !important;}',
+    'body.m-mobile #afk-home-bottom #afk-stg-wrap{margin-top:0 !important;gap:4px !important;align-items:center;}',
+    'body.m-mobile #afk-home-bottom #afk-stg-gear{font-size:15px !important;padding:8px 18px !important;}',
+    'body.m-mobile #afk-home-bottom #afk-stg-menu{max-height:46dvh;overflow-y:auto;}',
+    'body.m-mobile #afk-home-bottom #afk-syncinfo,body.m-mobile #afk-home-bottom #afk-syncinfo-links{',
+      'font-size:11px !important;line-height:1.35 !important;text-align:center;}',
+    'body.m-mobile #afk-home-bottom #login-meta-layer{position:static !important;left:auto !important;top:auto !important;',
+      'transform:none !important;margin:0 !important;width:100% !important;text-align:center;}',
+    'body.m-mobile #afk-home-bottom #login-version{font-size:12px !important;margin-bottom:2px !important;}',
+    'body.m-mobile #afk-home-bottom #login-disclaimer{font-size:10px !important;line-height:1.35 !important;}',
+    /* 桌機同方向:選單回到原寬、全寬按鈕、間距拉大(標題/左欄入口不動) */
+    'body:not(.m-mobile) #main-menu{top:48.5% !important;width:25% !important;gap:clamp(12px,1.45vw,22px) !important;}',
+    'body:not(.m-mobile) #main-menu > #btn-vfx-toggle,body:not(.m-mobile) #main-menu > #btn-vfxnum-toggle{',
+      'margin-top:0 !important;}',
+    'body:not(.m-mobile) #main-menu > button{padding:clamp(10px,1.08vw,17px) 4px !important;',
+      'font-size:clamp(13px,1.22vw,20px) !important;}',
+    'body:not(.m-mobile) #main-menu > p{width:150% !important;margin:0 0 0 -25% !important;',
+      'font-size:clamp(9px,.78vw,14px) !important;line-height:1.42 !important;}',
     '#login-art-stage.afk-has-panel #login-meta-layer{top:37.5%;}',
     '#afk-plugin-panel{position:absolute;z-index:5;left:5.8%;width:25.4%;top:19%;bottom:64%;',
       'display:flex;flex-direction:column;align-items:center;justify-content:flex-end;',
@@ -195,6 +258,47 @@
     if (els.length) orderInto(menu, els);
   }
 
+  // ---- 手機:查詢/小百科緊接說明下方;其他功能/版號/版權留畫面底部 ------------
+  function ensureBottom(menu) {
+    var stage = document.getElementById('login-art-stage');
+    if (!stage) { ensureInline(menu); return; }
+    var bottom = document.getElementById('afk-home-bottom');
+    if (!bottom) {
+      bottom = document.createElement('div');
+      bottom.id = 'afk-home-bottom';
+      stage.appendChild(bottom);   // 排在 #main-menu 之後 → 選角時跟著 hidden
+    }
+    // 怪物查詢/小百科:排進 #main-menu、緊接傷害數字說明(<p>)正下方(只隔選單 gap 6px)
+    var dex = document.querySelector('.m-dex-entry-row');
+    var wiki = document.querySelector('.m-wiki-entry-row');
+    var desc = menu.querySelector(':scope > p');
+    [dex, wiki].forEach(function (el) {
+      if (!el) return;
+      var anchor = (el === wiki && dex && dex.parentElement === menu) ? dex : desc;
+      var want = anchor ? anchor.nextElementSibling : null;
+      if (el.parentElement !== menu || el !== want) {
+        if (anchor) anchor.after(el); else menu.appendChild(el);
+      }
+    });
+    // 其餘入口(原作者資訊/連結/其他功能)+ 版號/版權:留底部整塊
+    var els = entries().filter(function (el) { return el !== dex && el !== wiki; });
+    var meta = document.getElementById('login-meta-layer');
+    if (meta) els.push(meta);
+    if (els.length) orderInto(bottom, els);
+  }
+
+  // 切回桌機:入口還原 #main-menu、版號/版權還原舞台、拆掉底部容器
+  function teardownBottom(menu) {
+    var bottom = document.getElementById('afk-home-bottom');
+    if (!bottom) return;
+    var stage = document.getElementById('login-art-stage');
+    Array.prototype.slice.call(bottom.children).forEach(function (el) {
+      if (el.id === 'login-meta-layer' && stage) stage.appendChild(el);
+      else menu.appendChild(el);
+    });
+    bottom.remove();
+  }
+
   // ---- 桌機:入口整塊排在左欄版本號上方(#afk-plugin-panel)-----------------
   function ensurePanel(menu) {
     var stage = document.getElementById('login-art-stage');
@@ -225,10 +329,12 @@
     if (_busy) return; _busy = true;
     try {
       injectCss();   // 🚫 「加掛版」雲朵徽章與公告跑馬燈已移除(使用者要求)——只留外掛入口擺放
+      var ver = document.getElementById('login-version');   // 版本顯示 v4.0→v8.0(使用者要求;只改顯示,不動核心 GAME_VERSION/存檔版本)
+      if (ver && ver.textContent !== 'v8.0') ver.textContent = 'v8.0';
       var menu = document.getElementById('main-menu');
       if (menu) {
-        if (isMobileNow()) { teardownPanel(menu); ensureInline(menu); }
-        else ensurePanel(menu);
+        if (isMobileNow()) { teardownPanel(menu); ensureBottom(menu); }
+        else { teardownBottom(menu); ensurePanel(menu); }
       }
     } catch (e) { /* 視覺外掛,出錯不影響遊戲 */ }
     _busy = false;
@@ -244,6 +350,7 @@
     }
     // 後援:外掛可能延遲 append,前幾秒多試幾次
     var n = 0, iv = setInterval(function () { apply(); if (++n > 20) clearInterval(iv); }, 300);
+    window.addEventListener('load', apply);   // 核心 window.onload 會把版號寫回 GAME_VERSION,load 後再覆蓋成 v8.0
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
