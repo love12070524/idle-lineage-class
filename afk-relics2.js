@@ -31,7 +31,17 @@ relic2_illusion_orb: { n: '幻術寶珠', type: 'wpn', relic: true, dmgS: 6, dmg
 relic2_royal_scepter: { n: '王權權杖', type: 'wpn', relic: true, dmgS: 14, dmgL: 14, hit: 10, dmgBonus: 10, cha: 3, img: W + '亞連.png', req: 'royal', d: '魅力 +3，王者的象徵。'},
 relic2_warrior_greatsword: { n: '戰士大劍', type: 'wpn', w2h: true, relic: true, dmgS: 23, dmgL: 21, hit: 8, dmgBonus: 13, img: W + '不死將軍的珍愛巨劍.png', req: 'warrior', d: '只有戰士揮得動的大劍。'},
 relic2_element_cloak: { n: '元素抗性斗篷', type: 'arm', slot: 'cloak', relic: true, ac: 6, mr: 30, resFire: 15, resWater: 15, resEarth: 15, resWind: 15, img: A + '侏儒斗篷.png', req: 'all', d: '四種元素抗性 +15。'},
-relic2_guardian_tshirt: { n: '守護者T恤', type: 'arm', slot: 'tshirt', relic: true, ac: 6, mhp: 100, hpR: 10, img: A + 'T恤.png', req: 'all', d: '看似普通，穿上卻異常安心。'}
+relic2_guardian_tshirt: { n: '守護者T恤', type: 'arm', slot: 'tshirt', relic: true, ac: 6, mhp: 100, hpR: 10, img: A + 'T恤.png', req: 'all', d: '看似普通，穿上卻異常安心。'},
+// ---- 深海系列（修復舊存檔：定義遺失時已裝備的深海遺物會讓 recomputeStats 讀 undefined.ac 拋錯、載入中斷黑屏；不進掉落池）----
+relic_deepsea_robe: { n: '深海長袍', type: 'arm', slot: 'armor', relic: true, ac: 9, mr: 20, mdmg: 6, mpR: 5, resWater: 30, img: A + '喚獸師長袍.png', req: 'mage,elf,illusion', d: '【遺物】深海水壓織成的長袍，魔力如潮汐般湧動。'},
+relic_deepsea_boots: { n: '深海長靴', type: 'arm', slot: 'boots', relic: true, ac: 5, mhp: 80, resWater: 15, img: A + '克特長靴.png', req: 'all', d: '【遺物】踏過深海溝壑的長靴，步伐沉穩不亂。'},
+relic_deepsea_crown: { n: '深海皇冠', type: 'arm', slot: 'helm', relic: true, ac: 6, mr: 20, int: 2, resWater: 20, img: A + '冰之女王魅力頭飾.png', req: 'all', d: '【遺物】深海王者的皇冠，智力 +2。'},
+relic_deepsea_shield: { n: '深海盾', type: 'arm', slot: 'shield', relic: true, ac: 8, dr: 5, mr: 15, resWater: 20, img: A + '伊娃之盾.png', req: 'all', d: '【遺物】以深海壓力淬鍊的盾，傷害減免 +5。'},
+relic_deepsea_scale: { n: '深海鱗斗篷', type: 'arm', slot: 'cloak', relic: true, ac: 7, dr: 4, resWater: 25, img: A + '冥法軍王斗篷.png', req: 'all', d: '【遺物】深海巨獸鱗片編成的斗篷，傷害減免 +4。'},
+relic_deepsea_heart: { n: '深海之心', type: 'acc', slot: 'amulet', relic: true, ac: 0, mhp: 100, mpR: 5, mdmg: 4, req: 'all', d: '【遺物】仍在跳動的深海之心，HP 上限 +100。'},
+relic_deepsea_earring: { n: '深海耳環', type: 'acc', slot: 'ear', relic: true, ac: 0, mr: 10, mdmg: 3, resWater: 10, req: 'all', d: '【遺物】深海珍珠耳環，魔法傷害 +3。'},
+relic_deepsea_trident: { n: '深海三叉戟', type: 'wpn', w2h: true, relic: true, dmgS: 20, dmgL: 18, hit: 10, dmgBonus: 12, ele: 'water', img: W + '三叉戟.png', req: 'knight,royal,warrior,dragon,elf', d: '【遺物】深海王者的三叉戟，揮動時捲起暗流。'},
+relic_deepsea_key: { n: '深海鑰匙', type: 'etc', relic: true, noUse: true, req: 'all', d: '【遺物】開啟深海寶庫的鑰匙。'}
 };
 var POOLS = {
 inferno: ['relic2_inferno_blade', 'relic2_ember_staff', 'relic2_inferno_armor', 'relic2_inferno_helm'],
@@ -48,13 +58,6 @@ d.p = 10000; d.gachaWeight = 0; d.noJunk = true;
 if (d.safe === undefined) d.safe = 6;
 DB.items[id] = d;
 }
-// 補登錄遺物收集冊索引（核心索引在外掛載入前已建立，後加的遺物要自己補）
-try {
-if (typeof RELIC_CAT_ITEMS !== 'undefined' && typeof RELIC_ITEM_CAT !== 'undefined' && typeof equipCatKey === 'function' && !RELIC_ITEM_CAT[id]) {
-var ck = equipCatKey(id, DB.items[id]);
-if (ck && RELIC_CAT_ITEMS[ck]) { RELIC_CAT_ITEMS[ck].push(id); RELIC_ITEM_CAT[id] = ck; }
-}
-} catch (e) {}
 });
 }
 function drop(pool) {

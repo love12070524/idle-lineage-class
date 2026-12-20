@@ -384,11 +384,12 @@ var h=parseInt(localStorage.getItem('afkBvH')||'0',10);
 function apply(px){bv.style.height=px+'px';bv.style.aspectRatio='auto';}
 if(h>120)apply(h);
 var hd=document.createElement('div');hd.id='afk-bv-handle';hd.textContent='';
-hd.style.cssText='text-align:center;font-size:11px;color:#c9b896;padding:4px 0;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none';
+hd.style.cssText='height:18px;margin:2px 0;background:radial-gradient(circle at center,#e8c877 2.2px,transparent 2.8px) center/14px 18px repeat-x,linear-gradient(180deg,#3a2f1c,#241c10);border-top:1px solid #a8842c;border-bottom:1px solid #a8842c;border-radius:4px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none';hd.setAttribute('aria-label','拖曳調整戰鬥框高度');
 bv.parentNode.insertBefore(hd,bv.nextSibling);
 var sy=0,sh=0,drag=false;
 hd.addEventListener('pointerdown',function(e){drag=true;sy=e.clientY;sh=bv.getBoundingClientRect().height;hd.setPointerCapture(e.pointerId);});
 hd.addEventListener('pointermove',function(e){if(!drag)return;var nh=Math.max(140,Math.min(window.innerHeight*0.85,sh+(e.clientY-sy)));apply(Math.round(nh));});
+hd.addEventListener('pointercancel',function(){drag=false;});
 hd.addEventListener('pointerup',function(){drag=false;localStorage.setItem('afkBvH',String(Math.round(bv.getBoundingClientRect().height)));});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,800)});else setTimeout(init,800);
