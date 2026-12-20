@@ -1,4 +1,7 @@
-/* afk-attackanim.js — 攻擊型態動畫：角色揮砍弧光/怪物撲擊/受擊後退（無開關） */
+/* afk-attackanim.js — 攻擊型態動畫：角色揮砍弧光/怪物撲擊/受擊後退（無開關）
+ * 角色與傭兵定點站位（小帆 2026-12-20 指定）：不再走來走去，站位由核心
+ * _partySpritePos 固定位置決定；本檔只保留弧光與怪物受擊/撲擊效果。
+ * 攻擊與施法動作不受影響：核心 attack/skill 幀動畫照常播放（定點揮砍/施法）。 */
 (function () {
   'use strict';
   var TAG = '[AFK-attackanim]';
@@ -45,27 +48,10 @@
       '#battle-view #player-morph-sprite img,#battle-view .party-sprite img{transform:scale(.65);transform-origin:bottom center}';
     document.head.appendChild(s);
     setInterval(slash, 1100);
-    // 走路:一步一步往目標走(不滑行、不小跳)
-    setInterval(function () {
-      var view = document.getElementById('battle-view');
-      if (!view) return;
-      var w = view.clientWidth || 360;
-      document.querySelectorAll('#battle-view #player-morph-sprite, #battle-view .party-sprite').forEach(function (sp) {
-        if (sp.__afkTX === undefined || Math.abs((sp.__afkTX || 0) - (sp.__afkX || 0)) < 4) {
-          sp.__afkTX = Math.round((Math.random() * 0.4 - 0.08) * w);
-          sp.__afkTY = Math.round(Math.random() * 70 - 35);
-        }
-        var x = sp.__afkX || 0, y = sp.__afkY || 0;
-        var dx = sp.__afkTX - x, dy = (sp.__afkTY || 0) - y;
-        var step = 5;
-        x += Math.max(-step, Math.min(step, dx));
-        y += Math.max(-2, Math.min(2, dy));
-        sp.__afkX = x; sp.__afkY = y;
-        var flip = dx < 0 ? -1 : 1;
-        var sc = 1 + y / 350;
-        sp.style.transform = 'translate(' + x + 'px,' + y + 'px) scaleX(' + flip + ') scale(' + sc.toFixed(3) + ')';
-      });
-    }, 160);
+    // 定點站位：角色與傭兵不走動（原走路 interval 已移除）。清掉可能殘留的位移 transform，站位回核心固定位置。
+    document.querySelectorAll('#battle-view #player-morph-sprite, #battle-view .party-sprite').forEach(function (sp) {
+      sp.style.transform = '';
+    });
     setInterval(mobLunge, 1700);
     console.log(TAG + ' hooks OK — 攻擊型態動畫已啟用。');
   }
