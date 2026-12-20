@@ -28,6 +28,7 @@ if (typeof MORPH_BATTLE_ALIAS !== 'undefined' && MORPH_BATTLE_ALIAS[name]) retur
 return name;
 }
 function formImg(name) {
+if (name === '變形怪首領') return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png';
 var folder = formFolder(name);
 return 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
 }

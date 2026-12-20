@@ -114,7 +114,7 @@
       var lv2 = lvM ? parseInt(lvM[1], 10) : 0;
       btn.setAttribute('data-afk-filter', armorFilter(name, lv2));
       var folder = formFolder(name);
-      var img = 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
+      var img = (name === '變形怪首領') ? 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png' : 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
       btn.innerHTML =
         '<span class="afk-poly-imgwrap"><img src="' + img + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'assets/classanim/royal_m/idle_0.png\';}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
