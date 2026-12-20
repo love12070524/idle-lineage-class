@@ -122,6 +122,7 @@
     el.style.display = 'block';
     el.style.visibility = 'visible';
     el.style.opacity = '1';
+    // 自訂稱號/成就稱號+名稱/血條整組置中在人物正上方,不偏左不偏右。
     el.style.left = (r.left + r.width / 2) + 'px';
     // 頭上顯示底端(血條下緣)距實際頭頂 0.2 公分 ≈ 8px,不貼圖框透明上緣
     el.style.top = (r.top + headTopFrac(r._img) * r.height - 8) + 'px';
