@@ -1775,6 +1775,17 @@ function purgeOrphanItems(warehouse) {
             player.inv = player.inv.filter(i => i && !isOrphan(i.id));
             removed += before - player.inv.length;
         }
+        // 🛡️ 已裝備的孤兒物品也要清：只清背包/倉庫時，身上穿著定義遺失的舊裝備會在
+        //    recomputeStats 讀 undefined.ac 拋錯 → loadGame 中斷、戰鬥黑屏、狀態列停在預設值。
+        let _purgeEq = (owner) => {
+            if (!owner || !owner.eq) return;
+            for (let k in owner.eq) {
+                let e = owner.eq[k];
+                if (e && isOrphan(e.id)) { owner.eq[k] = null; removed++; }
+            }
+        };
+        _purgeEq(player);
+        (player.allies || []).forEach(_purgeEq);
         try {
             if (typeof loadWarehouse === 'function' && typeof saveWarehouse === 'function') {
                 let wh = warehouse && typeof warehouse === 'object' ? warehouse : loadWarehouse();

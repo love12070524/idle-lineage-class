@@ -366,7 +366,7 @@ function recomputeStats() {
 
     // ===== Phase 3：非屬性加成（武器傷害 / 裝備防禦 / 套裝 / 增益 / 變身） =====
     // 武器：依遠近距離分別計入（w.str 已於 Phase 1 計入屬性）
-    if (p.eq.wpn) {
+    if (p.eq.wpn && DB.items[p.eq.wpn.id]) {
         let w = DB.items[p.eq.wpn.id];
         applyWeaponAttackBonuses(d, p, p.eq.wpn, w);
         d.aspd = atkSpdBaseItv(p);   // ⚔️ 攻速改由「職業性別×武器種類」查表（ATK_APM·js/01）·武器 def 的 spd 欄位停用（玩家＋傭兵 buildAlly 共用本函式）
@@ -412,6 +412,7 @@ function recomputeStats() {
         let e = p.eq[k];
         if (!e || k === 'wpn' || k === 'offwpn') continue;   // ⚔️ offwpn=副手武器：不走防具/飾品加成（只作第二攻擊來源，stats 不重複計）
         let ed = DB.items[e.id];
+        if (!ed) continue;   // 🛡️ 已裝備但定義遺失的舊物品（跨版本匯入）：跳過加成，不讓載入中斷黑屏（purgeOrphanItems 會卸下清除）
         d.ac -= (ed.ac||0);   // 基礎 AC（防具/飾品皆套用）
         if (ed.type === 'arm' && !ed.armguard) d.ac -= enhanceArmAc(e.en);   // 🔧 防具強化AC（+11~+15分段；🛡️ 臂甲不吃此AC，強化改為加 HP）
         else if (ed.type === 'acc') {   // 🔧 飾品強化（上限+5）：戒指 每+1 AC-1；項鍊 每+1 MR+3；腰帶 每+1 負重上限+20（於負重系統計算）
