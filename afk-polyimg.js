@@ -11,9 +11,10 @@
 
   var style = document.createElement('style');
   style.textContent =
-    '#poly-modal-list.afk-poly-grid{display:grid !important;grid-template-columns:repeat(3,1fr);gap:8px;}' +
-    '#poly-modal-list.afk-poly-grid>button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px !important;text-align:center;}' +
-    '#poly-modal-list.afk-poly-grid img{height:84px;width:100%;object-fit:cover;object-position:center 58%;image-rendering:pixelated;}' +
+    '#poly-modal-list.afk-poly-grid{display:grid !important;grid-template-columns:repeat(2,1fr);gap:8px;grid-auto-rows:max-content;align-content:start;}' +
+    '#poly-modal-list.afk-poly-grid>button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px !important;text-align:center;height:auto !important;min-height:158px;}' +
+    '#poly-modal-list.afk-poly-grid .afk-poly-imgwrap{height:118px;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none;}' +
+    '#poly-modal-list.afk-poly-grid img{width:184px;height:150px;object-fit:none;object-position:center 58%;transform:scale(1.75);image-rendering:pixelated;flex:none;}' +
     '#poly-modal-list.afk-poly-grid .afk-poly-lv{font-size:11px;color:#94a3b8;}' +
     '#poly-modal-list.afk-poly-grid .afk-poly-name{font-size:13px;font-weight:bold;line-height:1.2;}' +
     // 全形態盔甲改色分等級（小帆指定「全都改上」）：依等級帶偏色，同圖形態再疊組內階差；清單圖與戰鬥 sprite 同步（filter 由 JS 動態設定）
@@ -105,7 +106,7 @@
       var folder = formFolder(name);
       var img = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_0.png';
       btn.innerHTML =
-        '<img src="' + img + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="this.style.display=\'none\'">' +
+        '<span class="afk-poly-imgwrap"><img src="' + img + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'assets/classanim/royal_m/idle_0.png\';}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
         '<span class="afk-poly-name">' + name + '</span>';
     });
