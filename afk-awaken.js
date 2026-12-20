@@ -1,0 +1,184 @@
+/* ============================================================================
+ * afk-awaken.js — 武器覺醒（永久生效）
+ *
+ * +15 以上武器可覺醒：300 惡搞幣隨機獲得一條詞綴（已覺醒可重洗）。
+ * 詞綴只在武器已裝備時生效（calcStats 加成；吸血在 playerAttack 結算）。
+ * 詞綴存物品實例 it.awaken = { id, n }。
+ * ========================================================================== */
+(function () {
+'use strict';
+function enabled() { return true; }
+
+var COST = 300;
+var POOL = [
+{ id: 'dmg', n: '傷害 +4%' },
+{ id: 'crit', n: '暴擊率 +2%' },
+{ id: 'spd', n: '攻擊速度 +3%' },
+{ id: 'lifesteal', n: '吸血 +1%' },
+{ id: 'hit', n: '命中 +5' },
+{ id: 'mdmg', n: '魔法傷害 +4%' }
+];
+
+function coins() {
+try { return (typeof window.pandoraGetSharedDiamonds === 'function') ? (window.pandoraGetSharedDiamonds() || 0) : 0; } catch (e) { return 0; }
+}
+function isWpn(it) {
+try { return !!(it && typeof DB !== 'undefined' && DB.items[it.id] && DB.items[it.id].type === 'wpn'); } catch (e) { return false; }
+}
+function wpnName(it) {
+try { return (DB.items[it.id] && DB.items[it.id].n) || it.id; } catch (e) { return it.id; }
+}
+function listWeapons() {
+var out = [];
+try {
+if (!player) return out;
+if (player.eq && player.eq.wpn && isWpn(player.eq.wpn) && (player.eq.wpn.en || 0) >= 15) out.push(player.eq.wpn);
+(player.inv || []).forEach(function (it) {
+if (isWpn(it) && (it.en || 0) >= 15) out.push(it);
+});
+} catch (e) {}
+return out;
+}
+function findWeapon(uid) {
+try {
+if (!player) return null;
+if (player.eq && player.eq.wpn && String(player.eq.wpn.uid) === String(uid)) return player.eq.wpn;
+var inv = player.inv || [];
+for (var i = 0; i < inv.length; i++) if (String(inv[i].uid) === String(uid)) return inv[i];
+} catch (e) {}
+return null;
+}
+
+window.__afkAwaken = function (uid) {
+try {
+if (!enabled() || !player || !player.cls) return;
+var it = findWeapon(uid);
+if (!it || !isWpn(it) || (it.en || 0) < 15) return;
+if (coins() < COST) {
+if (typeof logSys === 'function') logSys('<span class="text-red-400">惡搞幣不足（需要 300）</span>');
+return;
+}
+if (typeof window.pandoraAdjustSharedDiamonds === 'function') window.pandoraAdjustSharedDiamonds(-COST);
+var pick = POOL[Math.floor(Math.random() * POOL.length)];
+it.awaken = { id: pick.id, n: pick.n };
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">⚔ 覺醒：' + wpnName(it) + ' +' + (it.en || 0) + ' 獲得「' + pick.n + '」</span>');
+if (typeof calcStats === 'function') calcStats();
+refresh();
+} catch (e) {}
+};
+
+// ---------- 效果 ----------
+function applyCalc() {
+try {
+if (!enabled() || !player || !player.d || !player.eq || !player.eq.wpn || !player.eq.wpn.awaken) return;
+var d = player.d, id = player.eq.wpn.awaken.id;
+if (id === 'dmg') {
+if (typeof d.meleeDmg === 'number') d.meleeDmg = Math.floor(d.meleeDmg * 1.04);
+if (typeof d.rangedDmg === 'number') d.rangedDmg = Math.floor(d.rangedDmg * 1.04);
+} else if (id === 'crit') {
+if (typeof d.meleeCrit === 'number') d.meleeCrit += 2;
+if (typeof d.rangedCrit === 'number') d.rangedCrit += 2;
+if (typeof d.magicCrit === 'number') d.magicCrit += 2;
+} else if (id === 'spd') {
+if (typeof d.atkSpdPct === 'number') d.atkSpdPct += 3;
+} else if (id === 'hit') {
+if (typeof d.meleeHit === 'number') d.meleeHit += 5;
+if (typeof d.rangedHit === 'number') d.rangedHit += 5;
+} else if (id === 'mdmg') {
+if (typeof d.magicDmg === 'number') d.magicDmg = Math.floor(d.magicDmg * 1.04);
+}
+// lifesteal 在 playerAttack 結算，不在 calcStats 處理
+} catch (e) {}
+}
+
+function mobHpSnapshot() {
+var m = new Map();
+try { ((typeof mapState !== 'undefined' && mapState.mobs) || []).forEach(function (mob) { if (mob) m.set(mob, mob.curHp); }); } catch (e) {}
+return m;
+}
+function dealtSince(snap) {
+var total = 0;
+try {
+((typeof mapState !== 'undefined' && mapState.mobs) || []).forEach(function (mob) {
+if (!mob || !snap.has(mob)) return;
+var delta = snap.get(mob) - mob.curHp;
+if (delta > 0) total += delta;
+});
+} catch (e) {}
+return total;
+}
+function lifestealActive() {
+try { return !!(player && player.eq && player.eq.wpn && player.eq.wpn.awaken && player.eq.wpn.awaken.id === 'lifesteal'); } catch (e) { return false; }
+}
+
+// ---------- 面板 ----------
+var overlay = null;
+function buildOverlay() {
+if (overlay) return overlay;
+overlay = document.createElement('div');
+overlay.id = 'afk-awaken-overlay';
+overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.72);align-items:center;justify-content:center;padding:18px';
+overlay.innerHTML =
+'<div style="background:#14161f;border:2px solid #8b6a2f;border-radius:12px;max-width:460px;width:100%;max-height:86vh;overflow-y:auto;padding:16px;color:#e2e8f0">' +
+'<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">武器覺醒</h3>' +
+'<button type="button" class="btn" onclick="window.__afkAwakenClose()">關閉</button></div>' +
+'<div id="afk-awaken-body" style="line-height:1.8;margin-top:.5em"></div></div>';
+overlay.addEventListener('click', function (e) { if (e.target === overlay) window.__afkAwakenClose(); });
+document.body.appendChild(overlay);
+return overlay;
+}
+function panelHTML() {
+var head = '<p>+15 以上武器可覺醒，300 惡搞幣隨機一條詞綴（目前惡搞幣 <b>' + coins().toLocaleString() + '</b>）</p>';
+var list = listWeapons();
+if (!list.length) return head + '<p>沒有 +15 以上的武器</p>';
+var rows = list.map(function (it) {
+var cur = it.awaken ? it.awaken.n : '未覺醒';
+var btn = it.awaken ? '重洗' : '覺醒';
+return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.3em 0;border-bottom:1px solid #1e293b">' +
+'<span><b>' + wpnName(it) + '</b> +' + (it.en || 0) + ' <span style="font-size:12px;color:#fcd34d">' + cur + '</span></span>' +
+'<button type="button" class="btn" onclick="window.__afkAwaken(\'' + it.uid + '\')">' + btn + '</button></div>';
+}).join('');
+return head + rows;
+}
+function refresh() { var el = document.getElementById('afk-awaken-body'); if (el) el.innerHTML = panelHTML(); }
+window.__afkAwakenOpen = function () { buildOverlay(); overlay.style.display = 'flex'; refresh(); };
+window.__afkAwakenClose = function () { if (overlay) overlay.style.display = 'none'; };
+
+function tryWrap() {
+var done = true;
+if (typeof window.calcStats === 'function') {
+if (!window.calcStats.__afkAwaken) {
+var origCalc = window.calcStats;
+window.calcStats = function () { var r = origCalc.apply(this, arguments); applyCalc(); return r; };
+window.calcStats.__afkAwaken = true;
+}
+} else done = false;
+if (typeof window.playerAttack === 'function') {
+if (!window.playerAttack.__afkAwakenAtk) {
+var origAtk = window.playerAttack;
+window.playerAttack = function () {
+var snap = lifestealActive() ? mobHpSnapshot() : null;
+var r = origAtk.apply(this, arguments);
+try {
+if (snap && player && player.cls) {
+var heal = Math.floor(dealtSince(snap) * 0.01);
+if (heal > 0) player.hp = Math.min(player.mhp || player.hp, player.hp + heal);
+}
+} catch (e) {}
+return r;
+};
+window.playerAttack.__afkAwakenAtk = true;
+}
+} else done = false;
+return done;
+}
+
+function init() {
+if (!tryWrap()) {
+var iv = setInterval(function () { if (tryWrap()) clearInterval(iv); }, 1000);
+}
+console.log('[AFK-awaken] hooks OK — 武器覺醒已就緒。');
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+})();

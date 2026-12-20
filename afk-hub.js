@@ -27,7 +27,8 @@ var CATS = [
 { n: '📋 每日任務', d: '殺怪/強化/頭目，每日領惡搞幣', go: function () { if (window.__afkDailyOpen) window.__afkDailyOpen(); } },
 { n: '📜 懸賞委託', d: '米拉：每日三件懸賞，領金幣與卷軸', go: function () { npc('npc_bounty'); } },
 { n: '🔥 今日熱點', d: '前往今日熱點地圖', go: function () { if (window.__afkHotspotGo) window.__afkHotspotGo(); } },
-{ n: '👹 每日世界王討伐', d: '每日挑戰一次，獎勵惡搞幣＋遺物卷軸', go: function () { if (window.__afkWorldBossOpen) window.__afkWorldBossOpen(); } }
+{ n: '👹 每日世界王討伐', d: '每日挑戰一次，獎勵惡搞幣＋遺物卷軸', go: function () { if (window.__afkWorldBossOpen) window.__afkWorldBossOpen(); } },
+{ n: '⏰ 經驗加倍時段', d: '每日 20:00–21:00 經驗 ×2', go: function () { if (window.__afkExpBoostOpen) window.__afkExpBoostOpen(); } }
 ] },
 { n: '🛒 黑市', items: [
 { n: '🛍 潘朵拉黑市', d: '惡搞幣商店、遺物販售', go: function () { openMarket(); } },
@@ -42,11 +43,13 @@ var CATS = [
 { n: '凱恩・菁英獵手', d: '販售菁英誘餌，記錄菁英討伐戰績', go: function () { npc('npc_elite'); } },
 { n: '艾蕾娜・轉生', d: '100 級轉生，上限 10 轉', go: function () { npc('npc_rebirth'); } },
 { n: '寵物傭兵強化', d: '強化寵物與傭兵', go: function () { npc('npc_petenh'); } },
-{ n: '冒險紀錄', d: '查看冒險紀錄', go: function () { npc('npc_records'); } }
+{ n: '冒險紀錄', d: '查看冒險紀錄', go: function () { npc('npc_records'); } },
+{ n: '新傭兵招募', d: '深海巫女・汐／熔岩騎士・焰，各 50,000 金幣', go: function () { if (window.__afkMercs2Open) window.__afkMercs2Open(); } }
 ] },
 { n: '🗺 地圖', items: [
 { n: '🏟 競技場', d: '連戰 10 隻頭目，通關領 500 惡搞幣＋稱號', go: function () { goMap('afk_arena'); } },
 { n: '🌊 深海遺跡', d: '65 級新地圖，新怪與新遺物', go: function () { goMap('afk_deepsea'); } },
+{ n: '🔥 熔岩地獄', d: '75 級新地圖，新怪與新遺物', go: function () { goMap('afk_lava'); } },
 { n: '🗼 無盡試煉塔', d: '層層挑戰，紀錄最高層', go: function () { goMap('afk_tower'); } }
 ] },
 { n: '🧩 收集', items: [
@@ -58,7 +61,9 @@ var CATS = [
 ] },
 { n: '其他', items: [
 { n: '自訂封號', d: '設定頭上顯示的封號', go: function () { if (window.__afkTitleOpen) window.__afkTitleOpen(); } },
-{ n: '管理員面板', d: '改金幣/惡搞幣/等級/技能樹點數等', go: function () { if (window.__afkAdminOpen) window.__afkAdminOpen(); } }
+{ n: '管理員面板', d: '改金幣/惡搞幣/等級/技能樹點數等', go: function () { if (window.__afkAdminOpen) window.__afkAdminOpen(); } },
+{ n: '武器覺醒', d: '+15 以上武器隨機一條詞綴，300 惡搞幣', go: function () { if (window.__afkAwakenOpen) window.__afkAwakenOpen(); } },
+{ n: '裝備染色', d: '裝備換顏色，50 惡搞幣', go: function () { if (window.__afkDyeOpen) window.__afkDyeOpen(); } }
 ] }
 ];
 
