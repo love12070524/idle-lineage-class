@@ -464,7 +464,7 @@
       var mats = rec.req.map(function (m) {
         if (m.id === 'gold') return '金幣 ×' + m.cnt;   // 金幣是貨幣(存 player.gold、不在 DB.items)→ 給中文、不做 dexlink(否則 fallback 會露出英文 "gold")
         var mn = (DB.items[m.id] && DB.items[m.id].n) || m.id;
-        return '<span class="m-dexlink" data-dexq="' + esc(mn) + '">' + esc(mn) + '</span>' + (m.plus11 ? '（須 +11 以上）' : m.plus7 ? '（須 +7 以上）' : '') + ' ×' + m.cnt;   // 🔗 材料名可點→查它哪來
+        return '<span class="m-dexlink" data-dexq="' + esc(mn) + '">' + esc((m.en != null ? '+' + m.en + ' ' : '') + mn) + '</span>' + (m.plus11 ? '（須 +11 以上）' : m.plus7 ? '（須 +7 以上）' : '') + ' ×' + m.cnt;   // 🔗 材料名可點→查它哪來;en=指定強化值(如深藍海賊需恰好 +4 原件)
       }).join('、');
       var y = (rec.yield && rec.yield > 1) ? '（一次產出 ' + rec.yield + ' 個）' : '';
       return '<div class="m-dex-craft-where">在 <b>' + where + '</b> 製作' + y + '</div>' +
@@ -745,6 +745,7 @@
     var dropsHTML = h.drops.length
       ? '<table class="m-dex-drops"><tbody>' + h.drops.map(function (d) {
           var pct = d[2] * mult; if (pct > 100) pct = 100;
+          if (typeof LIZARD_ARMOR_DROP_IDS !== 'undefined' && LIZARD_ARMOR_DROP_IDS.has(d[0]) && pct > 0.1) pct = 0.1;   // 蜥蜴人防具實際機率在倍率後仍以 0.1% 為上限(js/05)
           var tag = d[3] ? ' <span class="m-dex-droptag">' + esc(d[3]) + '</span>' : '';
           // 管制試煉道具(trialForced100)不走掉落表機率:接取後 100% 必掉、沒接取不掉,表內殘留的 % 是死數字
           var forced = (typeof trialForced100 === 'function') && trialForced100(d[0]);
