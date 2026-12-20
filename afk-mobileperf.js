@@ -76,6 +76,40 @@
         });
       } catch (e) {}
     }, 3000);
+    // 大列表分批渲染：畫面外的格子先不畫，開背包/圖鑑/選單不頓（3.4.21）
+    s.textContent += '#tab-content-panel [data-tip-uid],#poly-modal-list button,#interaction-content button{content-visibility:auto;contain-intrinsic-size:auto 64px}';
+    // sprite 圖非同步解碼：換幀不卡主執行緒（3.4.21）
+    setInterval(function () {
+      if (document.hidden) return;
+      document.querySelectorAll('#battle-view img:not([data-afk-dec])').forEach(function (im) { im.dataset.afkDec = '1'; try { im.decoding = 'async'; } catch (e) {} });
+    }, 3000);
+    // 動畫幀快取瘦身（3.4.21）：只保留每位角色當前朝向±1 的解碼幀，其餘釋放省記憶體；
+    // 轉向需要時會重探測，afk-attackanim 備援渲染保證不凍結。
+    setInterval(function () {
+      try {
+        if (document.hidden || typeof _morphBattleCache === 'undefined' || typeof player === 'undefined' || !player) return;
+        var keep = {};
+        var actors = [{ a: player, g: false }];
+        (player.allies || []).forEach(function (al, i) { actors.push({ a: al, g: i > 0 }); });
+        actors.forEach(function (x) {
+          var f = (typeof _actorBattleForm === 'function') ? _actorBattleForm(x.a, x.g) : null;
+          if (!f) return;
+          if (f.key.indexOf('morph:') === 0) { keep[f.key] = 1; return; }
+          var cur = (x.a._faceD != null) ? x.a._faceD : 2;
+          var save = x.a._faceD;
+          [-1, 0, 1].forEach(function (off) {
+            x.a._faceD = (cur + off + 8) % 8;
+            var f2 = _actorBattleForm(x.a, x.g);
+            if (f2) keep[f2.key] = 1;
+          });
+          x.a._faceD = save;
+        });
+        Object.keys(_morphBattleCache).forEach(function (k) {
+          if (k.indexOf('class:') !== 0) return;
+          if (!keep[k] && _morphBattleCache[k] !== 'probing') delete _morphBattleCache[k];
+        });
+      } catch (e) {}
+    }, 8000);
     console.log(TAG + ' hooks OK — 手機效能優化已套用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -110,36 +110,9 @@
     } catch (e) {}
     return 1;
   }
-  function runMotion(el, kind, actor) {
-    if (!el) return;
-    var imgs = [];
-    var bd = el.querySelector('img.pm-body');
-    var wp = el.querySelector('img.pm-weapon');
-    if (bd) imgs.push(bd);
-    if (wp) imgs.push(wp);
-    if (!imgs.length) return;
-    var dir = dirToTarget(el, actor);
-    var frames = kind === 'skill' ? [
-      { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(0px,-10px) rotate(' + (-9 * dir) + 'deg) scale(.74)', offset: 0.38 },
-      { transform: 'translate(' + (8 * dir) + 'px,-2px) rotate(' + (8 * dir) + 'deg) scale(.75)', offset: 0.68 },
-      { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
-    ] : [
-      { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(' + (-8 * dir) + 'px,-8px) rotate(' + (-21 * dir) + 'deg) scale(.72)', offset: 0.32 },
-      { transform: 'translate(' + (21 * dir) + 'px,4px) rotate(' + (18 * dir) + 'deg) scale(.72)', offset: 0.60 },
-      { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
-    ];
-    var dur = kind === 'skill' ? 460 : 420;
-    imgs.forEach(function (im) {
-      try { if (im.getAnimations) im.getAnimations().forEach(function (a) { try { a.cancel(); } catch (e) {} }); } catch (e) {}
-      if (im.animate) {
-        try { im.animate(frames, { duration: dur, easing: 'ease-out', fill: 'none' }); return; } catch (e) {}
-      }
-      im.style.transform = frames[1].transform;
-      setTimeout(function () { im.style.transform = ''; }, dur);
-    });
-  }
+  /* 出手動作（3.4.21 依小帆指定移除）：定點揮刀只播攻擊幀＋弧光，
+   * 不再加上下點跳與前後搖晃的補間動作。保留空函式讓既有呼叫點不變。 */
+  function runMotion(el, kind, actor) { return; }
   var lastPlayerAct = null, lastPlayerT = 0;
   var allySeen = {};
   function pollActions() {
@@ -199,6 +172,8 @@
           }
           var cand = origF.apply(this, arguments);
           if (cand === cur) return cand;
+          // 定點不前後轉（3.4.21 小帆指定）：同一個目標期間鎖定朝向，換目標才准轉向
+          if (who._faceTgtUid != null && who._afkFaceTgt === who._faceTgtUid) { who._faceD = cur; return cur; }
           var now = Date.now();
           if (who._afkFaceT && now - who._afkFaceT < 300) { who._faceD = cur; return cur; }
           if (typeof _actorBattleForm === 'function' && typeof _morphBattleCache !== 'undefined') {
@@ -214,6 +189,7 @@
             }
           }
           who._afkFaceT = now;
+          who._afkFaceTgt = (who._faceTgtUid != null) ? who._faceTgtUid : null;
           return cand;
         } catch (e) {
           try { return origF.apply(this, arguments); } catch (e2) { return (who && who._faceD != null) ? who._faceD : 2; }
@@ -408,15 +384,34 @@
       if (Date.now() - job.since > 2000) { job.idx++; job.since = 0; }
     } catch (e) {}
   }
-  var warmTick = 0;
+  var warmTick = 0, lastApplyAt = 0;
+  /* 流暢優化（3.4.21）：30ms 逐幀取樣只在有人攻擊/施法/受擊或探測備援中才需要；
+   * 全員待機時降回 120ms（核心 ticker 本就 125ms 播 idle），手機少跑 3/4 的 apply。 */
+  function animBusy() {
+    try {
+      if (typeof _pmState !== 'undefined' && _pmState && (_pmState.act || _pmState.pendAtk)) return true;
+      if (typeof _allySpriteStates !== 'undefined' && _allySpriteStates) {
+        for (var k in _allySpriteStates) { var st = _allySpriteStates[k]; if (st && (st.act || st.pendAtk)) return true; }
+      }
+      if (typeof _morphBattleCache !== 'undefined' && typeof _playerBattleForm === 'function') {
+        var f = _playerBattleForm();
+        if (f && _morphBattleCache[f.key] === 'probing') return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   function fastFrames() {
     if (document.hidden) return;
     try { if (typeof catchupActive === 'function' && catchupActive()) return; } catch (e) {}
     if (!battleReady()) return;
-    try { if (typeof window._playerMorphApply === 'function') window._playerMorphApply(); } catch (e) {}
-    try { if (typeof window._allySpritesApply === 'function') window._allySpritesApply(); } catch (e) {}
-    renderFallbackPlayer();
-    renderFallbackAllies();
+    var now = Date.now();
+    if (animBusy() || now - lastApplyAt >= 120) {
+      lastApplyAt = now;
+      try { if (typeof window._playerMorphApply === 'function') window._playerMorphApply(); } catch (e) {}
+      try { if (typeof window._allySpritesApply === 'function') window._allySpritesApply(); } catch (e) {}
+      renderFallbackPlayer();
+      renderFallbackAllies();
+    }
     pollActions();
     processWarm();
     if (++warmTick % 16 === 0) probeWatchdog();
