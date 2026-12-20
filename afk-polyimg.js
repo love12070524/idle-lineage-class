@@ -16,15 +16,8 @@
     '#poly-modal-list.afk-poly-grid img{height:84px;width:100%;object-fit:cover;object-position:center 58%;image-rendering:pixelated;}' +
     '#poly-modal-list.afk-poly-grid .afk-poly-lv{font-size:11px;color:#94a3b8;}' +
     '#poly-modal-list.afk-poly-grid .afk-poly-name{font-size:13px;font-weight:bold;line-height:1.2;}' +
-    // 同圖形態盔甲改色分等級（小帆指定）：同組最低等原色，往上依序偏色；清單圖與戰鬥 sprite 同步
-    '#poly-modal-list.afk-poly-grid button.afk-armor-1 img{filter:hue-rotate(35deg) saturate(1.6) brightness(1.08);}' +
-    '#poly-modal-list.afk-poly-grid button.afk-armor-2 img{filter:hue-rotate(120deg) saturate(1.6) brightness(1.08);}' +
-    '#poly-modal-list.afk-poly-grid button.afk-armor-3 img{filter:hue-rotate(210deg) saturate(1.7) brightness(1.1);}' +
-    '#poly-modal-list.afk-poly-grid button.afk-armor-4 img{filter:hue-rotate(290deg) saturate(1.8) brightness(1.12);}' +
-    '#battle-view .party-sprite img.pm-body.afk-armor-1,#battle-view #player-morph-sprite img.pm-body.afk-armor-1{filter:hue-rotate(35deg) saturate(1.6) brightness(1.08) !important;}' +
-    '#battle-view .party-sprite img.pm-body.afk-armor-2,#battle-view #player-morph-sprite img.pm-body.afk-armor-2{filter:hue-rotate(120deg) saturate(1.6) brightness(1.08) !important;}' +
-    '#battle-view .party-sprite img.pm-body.afk-armor-3,#battle-view #player-morph-sprite img.pm-body.afk-armor-3{filter:hue-rotate(210deg) saturate(1.7) brightness(1.1) !important;}' +
-    '#battle-view .party-sprite img.pm-body.afk-armor-4,#battle-view #player-morph-sprite img.pm-body.afk-armor-4{filter:hue-rotate(290deg) saturate(1.8) brightness(1.12) !important;}';
+    // 全形態盔甲改色分等級（小帆指定「全都改上」）：依等級帶偏色，同圖形態再疊組內階差；清單圖與戰鬥 sprite 同步（filter 由 JS 動態設定）
+    '';
   (document.head || document.documentElement).appendChild(style);
 
   function formFolder(name) {
@@ -64,14 +57,31 @@
     return _rankCache[name] || 0;
   }
 
+  // 等級帶改色：等級越高偏色越多；同圖組內再加階差，確保同圖也分得開
+  function armorFilter(name, lv) {
+    var hue = 0, sat = 1.1, bri = 1.0;
+    if (lv >= 80) { hue = 280; sat = 1.8; bri = 1.12; }
+    else if (lv >= 70) { hue = 230; sat = 1.7; bri = 1.1; }
+    else if (lv >= 60) { hue = 170; sat = 1.6; bri = 1.08; }
+    else if (lv >= 50) { hue = 110; sat = 1.55; bri = 1.06; }
+    else if (lv >= 40) { hue = 55; sat = 1.5; bri = 1.04; }
+    else if (lv >= 30) { hue = 20; sat = 1.35; bri = 1.02; }
+    hue += armorRank(name) * 45;
+    return 'hue-rotate(' + hue + 'deg) saturate(' + sat + ') brightness(' + bri + ')';
+  }
+  function formLv(name) {
+    var f = (typeof findPolyForm === 'function') ? findPolyForm(name) : null;
+    return (f && f.form && f.form.lv) || 0;
+  }
+
   // 戰鬥 sprite 同步改色（玩家＋傭兵）：依目前變身形態名判定
   function applyBattleArmor() {
     try {
       var apply = function (img, actor) {
         if (!img || !actor) return;
         var name = (typeof _actorMorphName === 'function') ? _actorMorphName(actor) : null;
-        var rank = name ? armorRank(name) : 0;
-        for (var i = 1; i <= 4; i++) img.classList.toggle('afk-armor-' + i, rank === i);
+        if (name) img.style.setProperty('filter', armorFilter(name, formLv(name)), 'important');
+        else img.style.removeProperty('filter');
       };
       var pimg = document.querySelector('#player-morph-sprite img.pm-body');
       if (typeof player !== 'undefined') apply(pimg, player);
@@ -90,12 +100,12 @@
       if (!m) return;
       var name = m[1];
       var lvM = btn.textContent.match(/Lv(\d+)/);
-      var rank = armorRank(name);
-      if (rank > 0) btn.classList.add('afk-armor-' + Math.min(rank, 4));
+      var lv2 = lvM ? parseInt(lvM[1], 10) : 0;
+      btn.setAttribute('data-afk-filter', armorFilter(name, lv2));
       var folder = formFolder(name);
       var img = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_0.png';
       btn.innerHTML =
-        '<img src="' + img + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' +
+        '<img src="' + img + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="this.style.display=\'none\'">' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
         '<span class="afk-poly-name">' + name + '</span>';
     });
