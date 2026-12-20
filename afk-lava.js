@@ -134,7 +134,7 @@ var r = origKill.apply(this, arguments);
 try {
 if (enabled() && mob &&!wasDead && mob._dead &&!mob._infernoNoReward &&
 typeof mapState!== 'undefined' && mapState.current === MAP_ID) {
-var rate = mob.boss? 0.10: 0.01;
+var rate = mob.boss? 0.20: 0.03;
 if (Math.random() < rate) {
 var id = RELICS[Math.floor(Math.random() * RELICS.length)];
 gainItem(id, 1);

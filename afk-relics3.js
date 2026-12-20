@@ -72,8 +72,8 @@ var wasDead = mob && mob._dead;
 var r = origKill.apply(this, arguments);
 try {
 if (enabled() && mob && !wasDead && mob._dead && !mob._infernoNoReward && mob.race !== '建築') {
-if (mob._afkElite) { if (Math.random() < 0.01) drop(); }
-else if (mob.boss) { if (Math.random() < 0.03) drop(); }
+if (mob._afkElite) { if (Math.random() < 0.03) drop(); }
+else if (mob.boss) { if (Math.random() < 0.10) drop(); }
 }
 } catch (e) {}
 return r;
