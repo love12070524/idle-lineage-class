@@ -40,10 +40,10 @@
         // 稱號/名稱/血條共用同一條置中軸:letter-spacing 會在最後一字後多留 2px,
         // padding-left:2px 補回,視覺中心才落在血條正上方。
         '<div id="afk-oh-title" style="color:#ffffff;font-size:13px;font-weight:900;letter-spacing:2px;padding-left:2px;text-align:center;text-shadow:0 1px 2px #000;white-space:nowrap"></div>' +
-        // 成就稱號改 in-flow 參與置中計算(原本 absolute 掛在名稱左邊、不計寬度,
-        // 整組視覺中心偏左);改後【稱號】+名稱整組置中在血條正上方,名稱相對右移對稱。
+        // 成就稱號獨立一行橫向置中(不再掛在名稱左邊),與自訂稱號/名稱/血條
+        // 共用同一條置中軸;無成就稱號時整行隱藏,不留空行。
+        '<div id="afk-oh-ach" style="display:none;text-align:center;line-height:1.15;color:#ffd700;font-size:8px;font-weight:900;letter-spacing:0;white-space:nowrap;text-shadow:0 1px 2px #000"></div>' +
         '<div id="afk-oh-name" style="display:flex;justify-content:center;align-items:flex-start;width:max-content;margin:0 auto;white-space:nowrap;line-height:1.25;text-shadow:0 1px 2px #000">' +
-        '<span id="afk-oh-ach" style="margin-top:1px;margin-right:-3px;line-height:1;color:#ffd700;font-size:8px;font-weight:900;letter-spacing:0;white-space:nowrap"></span>' +
         '<span id="afk-oh-player" style="font-size:13px;font-weight:bold"></span></div>' +
         '<div id="afk-oh-bars" style="width:48px;margin:0 auto">' +
         '<div style="height:6px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.5);border-radius:3px;overflow:hidden;margin-top:2px"><div id="afk-oh-hp" style="height:100%;background:linear-gradient(90deg,#e11d48,#fb7185)"></div></div>' +
@@ -134,7 +134,7 @@
     var at = achTitle();
     var achEl = document.getElementById('afk-oh-ach');
     achEl.textContent = at ? '【' + at + '】' : '';
-    achEl.style.marginRight = at ? '-3px' : '0'; // 無成就稱號時不留負邊距,名稱單獨置中不偏左
+    achEl.style.display = at && pref('afkOhName') ? 'block' : 'none'; // 獨立一行置中;無稱號不留空行
     var pn = document.getElementById('afk-oh-player');
     pn.textContent = player.n || player.name || '';
     pn.style.color = nameColor();
