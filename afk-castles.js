@@ -50,8 +50,13 @@
       if (typeof SIEGE_OUTER_INNER !== 'undefined' && SIEGE_OUTER_INNER.indexOf(outer) < 0) SIEGE_OUTER_INNER.push(outer, inner);
       if (typeof SIEGE_CASTLES !== 'undefined' && SIEGE_CASTLES.indexOf(castle) < 0) SIEGE_CASTLES.push(castle);
       var gateId = 'siege_gate_' + c.id, towerId = 'siege_tower_' + c.id;
-      DB.mobs[gateId] = { hard:true, n:c.name + '城門', img:'assets/icons/monsters/肯特城門.png', lv:1, s:'L', beh:'被動', race:'建築', siegeEnemy:true, noAttack:true, e:'none', boss:true, hp:Math.round(10000 * c.mult), ac:10, mr:0, dr:20 + c.drAdd, exp:0, goldMin:0, goldMax:0, atkSpd:2, dmg:[0,0], db:0, hit:0, siege:{ fixed:true, hpPerLv:Math.round(300 * c.mult), ac:10, mr:0, dr:20 + c.drAdd } };
-      DB.mobs[towerId] = { hard:true, n:c.name + '守護塔', img:'assets/icons/monsters/肯特守護塔.png', lv:1, s:'L', beh:'被動', race:'建築', siegeEnemy:true, noAttack:true, e:'none', boss:true, hp:Math.round(15000 * c.mult), ac:10, mr:0, dr:10 + c.drAdd, exp:0, goldMin:0, goldMax:0, atkSpd:2, dmg:[0,0], db:0, hit:0, siege:{ fixed:true, hpPerLv:Math.round(500 * c.mult), ac:10, mr:0, dr:10 + c.drAdd } };
+      DB.mobs[gateId] = { hard:true, n:c.name + '城門', img:'assets/anim/肯特城門/idle_0.png', lv:1, s:'L', beh:'被動', race:'建築', siegeEnemy:true, noAttack:true, e:'none', boss:true, hp:Math.round(10000 * c.mult), ac:10, mr:0, dr:20 + c.drAdd, exp:0, goldMin:0, goldMax:0, atkSpd:2, dmg:[0,0], db:0, hit:0, siege:{ fixed:true, hpPerLv:Math.round(300 * c.mult), ac:10, mr:0, dr:20 + c.drAdd } };
+      DB.mobs[towerId] = { hard:true, n:c.name + '守護塔', img:'assets/anim/肯特守護塔/idle_0.png', lv:1, s:'L', beh:'被動', race:'建築', siegeEnemy:true, noAttack:true, e:'none', boss:true, hp:Math.round(15000 * c.mult), ac:10, mr:0, dr:10 + c.drAdd, exp:0, goldMin:0, goldMax:0, atkSpd:2, dmg:[0,0], db:0, hit:0, siege:{ fixed:true, hpPerLv:Math.round(500 * c.mult), ac:10, mr:0, dr:10 + c.drAdd } };
+      // 圖檔對照：四城城門/守護塔借肯特圖（登記動畫名單+alias，否則名稱查不到圖只剩破圖）
+      if (typeof MOB_ANIM_NAMES !== 'undefined') { MOB_ANIM_NAMES.add(c.name + '城門'); MOB_ANIM_NAMES.add(c.name + '守護塔'); }
+      if (typeof MOB_ANIM_ALIAS !== 'undefined') { MOB_ANIM_ALIAS[c.name + '城門'] = '肯特城門'; MOB_ANIM_ALIAS[c.name + '守護塔'] = '肯特守護塔'; }
+      if (typeof MOB_ANIM_BAKED_SHADOW !== 'undefined') MOB_ANIM_BAKED_SHADOW.add(c.name + '城門');
+      if (typeof SIEGE_BUILD_POS !== 'undefined') { SIEGE_BUILD_POS[c.name + '城門'] = { left:40, top:33 }; SIEGE_BUILD_POS[c.name + '守護塔'] = { left:50, top:48 }; }
       DB.maps[outer] = [gateId];
       DB.maps[inner] = [towerId];
       if (!DB.towns[castle]) {
