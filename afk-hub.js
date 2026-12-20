@@ -49,11 +49,13 @@ var CATS = [
 { n: '🗺 地圖', items: [
 { n: '🏟 競技場', d: '連戰 10 隻頭目，通關領 500 惡搞幣＋稱號', go: function () { goMap('afk_arena'); } },
 { n: '🌊 深海遺跡', d: '65 級新地圖，新怪與新遺物', go: function () { goMap('afk_deepsea'); } },
+{ n: '冰封王座', d: '80 級新地圖，新怪與新遺物', go: goMap('afk_ice') },
 { n: '🔥 熔岩地獄', d: '75 級新地圖，新怪與新遺物', go: function () { goMap('afk_lava'); } },
 { n: '🗼 無盡試煉塔', d: '層層挑戰，紀錄最高層', go: function () { goMap('afk_tower'); } }
 ] },
 { n: '🧩 收集', items: [
-{ n: '🧩 套裝收集', d: '集齊套裝給永久加成', go: function () { if (window.__afkSetBonusOpen) window.__afkSetBonusOpen(); } }
+{ n: '🧩 套裝收集', d: '集齊套裝給永久加成', go: function () { if (window.__afkSetBonusOpen) window.__afkSetBonusOpen(); } },
+{ n: '怪物圖鑑', d: '擊殺收集，每 50 種傷害 +1', go: function () { if (window.__afkMobDexOpen) window.__afkMobDexOpen(); } }
 ] },
 { n: '轉生', items: [
 { n: '技能樹', d: '1 轉後每升 1 級 1 點，10 系自由配', go: function () { if (window.__afkSkillOpen) window.__afkSkillOpen(); } },
