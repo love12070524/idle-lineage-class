@@ -37,9 +37,13 @@
       }
       el.style.cssText = 'position:fixed;z-index:9400;pointer-events:none;transform:translate(-50%,-100%);text-align:center;width:max-content;min-width:48px';
       el.innerHTML =
-        '<div id="afk-oh-title" style="color:#ffffff;font-size:13px;font-weight:900;letter-spacing:2px;text-shadow:0 1px 2px #000;white-space:nowrap"></div>' +
-        '<div id="afk-oh-name" style="position:relative;width:max-content;margin:0 auto;white-space:nowrap;line-height:1.25;text-shadow:0 1px 2px #000">' +
-        '<span id="afk-oh-ach" style="position:absolute;right:calc(100% - 3px);top:1px;line-height:1;color:#ffd700;font-size:8px;font-weight:900;letter-spacing:0;white-space:nowrap"></span>' +
+        // 稱號/名稱/血條共用同一條置中軸:letter-spacing 會在最後一字後多留 2px,
+        // padding-left:2px 補回,視覺中心才落在血條正上方。
+        '<div id="afk-oh-title" style="color:#ffffff;font-size:13px;font-weight:900;letter-spacing:2px;padding-left:2px;text-align:center;text-shadow:0 1px 2px #000;white-space:nowrap"></div>' +
+        // 成就稱號改 in-flow 參與置中計算(原本 absolute 掛在名稱左邊、不計寬度,
+        // 整組視覺中心偏左);改後【稱號】+名稱整組置中在血條正上方,名稱相對右移對稱。
+        '<div id="afk-oh-name" style="display:flex;justify-content:center;align-items:flex-start;width:max-content;margin:0 auto;white-space:nowrap;line-height:1.25;text-shadow:0 1px 2px #000">' +
+        '<span id="afk-oh-ach" style="margin-top:1px;margin-right:-3px;line-height:1;color:#ffd700;font-size:8px;font-weight:900;letter-spacing:0;white-space:nowrap"></span>' +
         '<span id="afk-oh-player" style="font-size:13px;font-weight:bold"></span></div>' +
         '<div id="afk-oh-bars" style="width:48px;margin:0 auto">' +
         '<div style="height:6px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.5);border-radius:3px;overflow:hidden;margin-top:2px"><div id="afk-oh-hp" style="height:100%;background:linear-gradient(90deg,#e11d48,#fb7185)"></div></div>' +
@@ -47,6 +51,40 @@
         '</div>';
     }
     return el;
+  }
+  // 圖框上緣多半是透明留白(揮刀空間),名稱貼圖框上緣會離頭很遠。
+  // 掃 idle_0 的實際不透明上緣(頭頂)比例並快取,同形態只掃一次;
+  // 用 idle 而非目前幀,攻擊舉刀時名稱才不會上下跳。
+  var _headCache = {};
+  function headTopFrac(img) {
+    if (!img || !img.src) return 0.22;
+    var key = img.src.split('?')[0].replace(/(idle|walk|attack|skill|hurt|death|morph)_\d+(\.png)/, 'idle_0$2');
+    var hit = _headCache[key];
+    if (typeof hit === 'number') return hit;
+    if (hit) return 0.22; // 掃描中,先用中位數留白比例
+    _headCache[key] = true;
+    var probe = new Image();
+    probe.onload = function () {
+      try {
+        var w = probe.naturalWidth, h = probe.naturalHeight;
+        if (!w || !h) throw 0;
+        var sc = Math.min(1, 256 / Math.max(w, h));
+        var cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(h * sc));
+        var cx = cv.getContext('2d');
+        cx.drawImage(probe, 0, 0, cv.width, cv.height);
+        var data = cx.getImageData(0, 0, cv.width, cv.height).data;
+        var top = -1;
+        for (var y = 0; y < cv.height && top < 0; y++) {
+          var cnt = 0;
+          for (var x = 0; x < cv.width; x++) if (data[(y * cv.width + x) * 4 + 3] > 16 && ++cnt >= 2) { top = y; break; }
+        }
+        _headCache[key] = top < 0 ? 0.22 : Math.max(0, Math.min(0.6, top / cv.height));
+      } catch (e) { _headCache[key] = 0.22; }
+    };
+    probe.onerror = function () { _headCache[key] = 0.22; };
+    probe.src = key;
+    return 0.22;
   }
   function anchorRect() {
     // 容器 #player-morph-sprite 原生 height:1px、保底自建時也可能 width:0,
@@ -61,7 +99,10 @@
     for (var i = 0; i < cands.length; i++) {
       var r = cands[i].getBoundingClientRect();
       if (r.width > 10 && r.height > 10 && r.right > vr.left && r.left < vr.right && r.bottom > vr.top && r.top < vr.bottom) {
-        if (!best || r.width * r.height > best.width * best.height) best = r;
+        if (!best || r.width * r.height > best.width * best.height) {
+          best = { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height,
+                   _img: cands[i].tagName === 'IMG' ? cands[i] : null };
+        }
       }
     }
     if (best) return best;
@@ -82,14 +123,17 @@
     el.style.visibility = 'visible';
     el.style.opacity = '1';
     el.style.left = (r.left + r.width / 2) + 'px';
-    el.style.top = (r.top - 4) + 'px';
+    // 頭上顯示底端(血條下緣)距實際頭頂 0.2 公分 ≈ 8px,不貼圖框透明上緣
+    el.style.top = (r.top + headTopFrac(r._img) * r.height - 8) + 'px';
     var t = document.getElementById('afk-oh-title');
     t.style.display = pref('afkOhTitle') && titleText() ? 'block' : 'none';
     t.textContent = titleText();
     var n = document.getElementById('afk-oh-name');
-    n.style.display = pref('afkOhName') ? 'block' : 'none';
+    n.style.display = pref('afkOhName') ? 'flex' : 'none';
     var at = achTitle();
-    document.getElementById('afk-oh-ach').textContent = at ? '【' + at + '】' : '';
+    var achEl = document.getElementById('afk-oh-ach');
+    achEl.textContent = at ? '【' + at + '】' : '';
+    achEl.style.marginRight = at ? '-3px' : '0'; // 無成就稱號時不留負邊距,名稱單獨置中不偏左
     var pn = document.getElementById('afk-oh-player');
     pn.textContent = player.n || player.name || '';
     pn.style.color = nameColor();
