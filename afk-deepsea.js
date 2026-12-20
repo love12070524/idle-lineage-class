@@ -10,7 +10,7 @@ function enabled() { return true;} // 永久生效，不設開關
 
 var MAP_ID = 'afk_deepsea';
 var REQ_LV = 65;
-var RELICS = ['relic_deepsea_heart', 'relic_deepsea_crown', 'relic_deepsea_key'];
+var RELICS = ['relic_deepsea_heart', 'relic_deepsea_crown', 'relic_deepsea_key', 'relic_deepsea_trident', 'relic_deepsea_scale', 'relic_deepsea_earring', 'relic_deepsea_shield', 'relic_deepsea_boots', 'relic_deepsea_robe'];
 
 // name, lv, hp, ac, mr, exp, gold[min,max], dmg[min,max], db, hit, imgBase(借圖), boss
 var MOBS = [
@@ -50,7 +50,13 @@ var W = 'assets/icons/weapons/', A = 'assets/icons/armors/', C = 'assets/icons/a
 var items = {
 relic_deepsea_heart: { n: '深海之心', type: 'acc', slot: 'ring', relic: true, noEnhance: true, ac: 0, mhp: 300, img: C + '人魚的淚滴.png', req: 'all', d: '深海遺跡的心臟寶石，最大 HP +300。'},
 relic_deepsea_crown: { n: '珊瑚王冠', type: 'arm', slot: 'helm', relic: true, ac: 6, mr: 25, mmp: 150, img: A + '克特頭盔.png', req: 'all', d: '珊瑚編成的王冠，最大 MP +150、魔法傷害 +5%。'},
-relic_deepsea_key: { n: '沉船寶鑰', type: 'acc', slot: 'amulet', relic: true, noEnhance: true, ac: 0, img: C + '食屍鬼的手環.png', req: 'all', d: '沉船寶藏的鑰匙，掉寶率 +10%。'}
+relic_deepsea_key: { n: '沉船寶鑰', type: 'acc', slot: 'amulet', relic: true, noEnhance: true, ac: 0, img: C + '食屍鬼的手環.png', req: 'all', d: '沉船寶藏的鑰匙，掉寶率 +10%。'},
+relic_deepsea_trident: { n: '深淵三叉戟', type: 'wpn', relic: true, noEnhance: true, dmgS: 12, dmgL: 10, hit: 5, ele: 'water', procStatusSkill: { skId: 'sk_relic_freeze', rate: 8 }, img: W + '三叉戟.png', req: 'all', d: '【遺物】深海守衛的長戟，攻擊時 8% 冰凍敵人。'},
+relic_deepsea_scale: { n: '深海龍鱗甲', type: 'arm', slot: 'armor', relic: true, noEnhance: true, ac: 12, mhp: 200, resWater: 15, img: A + '古代水龍鱗盔甲.png', req: 'all', d: '【遺物】深海巨龍的鱗片編成的鎧甲，最大 HP +200、水屬性抗性 +15。'},
+relic_deepsea_earring: { n: '潮汐耳環', type: 'acc', slot: 'ear', relic: true, noEnhance: true, ac: 0, mpR: 3, img: C + '不死耳環.png', req: 'all', d: '【遺物】潮汐凝成的耳環，MP 回復 +3、魔法傷害 +3%。'},
+relic_deepsea_shield: { n: '珊瑚巨盾', type: 'arm', slot: 'shield', relic: true, noEnhance: true, ac: 8, block: 20, img: A + '伊娃之盾.png', req: 'all', d: '【遺物】千年珊瑚打磨的巨盾，格擋 +20%。'},
+relic_deepsea_boots: { n: '海溝之靴', type: 'arm', slot: 'boots', relic: true, noEnhance: true, ac: 5, atkSpdPct: 3, img: A + '克特長靴.png', req: 'all', d: '【遺物】踏浪而行的長靴，攻擊速度 +3%。'},
+relic_deepsea_robe: { n: '深海祭司袍', type: 'arm', slot: 'armor', relic: true, noEnhance: true, ac: 8, mmp: 200, img: A + '司祭的腐爛長袍.png', req: 'all', d: '【遺物】深海祭司的法袍，最大 MP +200、魔法傷害 +5%。'}
 };
 Object.keys(items).forEach(function (id) {
 if (!DB.items[id]) {
@@ -59,6 +65,13 @@ d.p = 10000; d.gachaWeight = 0; d.noJunk = true;
 if (d.safe === undefined) d.safe = 6;
 DB.items[id] = d;
 }
+// 補登錄遺物收集冊索引（核心索引在外掛載入前已建立，後加的遺物要自己補）
+try {
+if (typeof RELIC_CAT_ITEMS !== 'undefined' && typeof RELIC_ITEM_CAT !== 'undefined' && typeof equipCatKey === 'function' && !RELIC_ITEM_CAT[id]) {
+var ck = equipCatKey(id, DB.items[id]);
+if (ck && RELIC_CAT_ITEMS[ck]) { RELIC_CAT_ITEMS[ck].push(id); RELIC_ITEM_CAT[id] = ck; }
+}
+} catch (e) {}
 });
 } catch (e) {}
 }
@@ -125,8 +138,12 @@ var origCalc = window.calcStats;
 window.calcStats = function () {
 var r = origCalc.apply(this, arguments);
 try {
-if (enabled() && player && player.cls && player.d && equipped('relic_deepsea_crown')) {
-player.d.magicDmg = Math.floor((player.d.magicDmg || 0) * 1.05);
+if (enabled() && player && player.cls && player.d) {
+var mul = 1;
+if (equipped('relic_deepsea_crown')) mul *= 1.05;
+if (equipped('relic_deepsea_robe')) mul *= 1.05;
+if (equipped('relic_deepsea_earring')) mul *= 1.03;
+if (mul !== 1) player.d.magicDmg = Math.floor((player.d.magicDmg || 0) * mul);
 }
 } catch (e) {}
 return r;

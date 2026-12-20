@@ -48,6 +48,13 @@ d.p = 10000; d.gachaWeight = 0; d.noJunk = true;
 if (d.safe === undefined) d.safe = 6;
 DB.items[id] = d;
 }
+// 補登錄遺物收集冊索引（核心索引在外掛載入前已建立，後加的遺物要自己補）
+try {
+if (typeof RELIC_CAT_ITEMS !== 'undefined' && typeof RELIC_ITEM_CAT !== 'undefined' && typeof equipCatKey === 'function' && !RELIC_ITEM_CAT[id]) {
+var ck = equipCatKey(id, DB.items[id]);
+if (ck && RELIC_CAT_ITEMS[ck]) { RELIC_CAT_ITEMS[ck].push(id); RELIC_ITEM_CAT[id] = ck; }
+}
+} catch (e) {}
 });
 }
 function drop(pool) {
