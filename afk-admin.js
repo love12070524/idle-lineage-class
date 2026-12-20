@@ -260,7 +260,8 @@
       }
       var btn = document.createElement('button');
       btn.id = 'afk-admin-entry';
-      btn.className = 'tab-btn';
+      btn.type = 'button';
+      btn.className = 'btn text-base py-2 font-bold px-0';
       btn.textContent = '管理';
       btn.addEventListener('click', function () { openAdmin(); });
       var hubBtn = document.getElementById('afk-hub-entry');
