@@ -180,16 +180,9 @@
     try { localStorage.setItem('afkOhTitle', '1'); localStorage.setItem('afkOhName', '1'); localStorage.setItem('afkOhBars', '1'); } catch (e) {}
     render();
     setInterval(function () {
-      var panel = document.getElementById('tab-content-panel');
-      if (panel && panel.parentNode) {
-        // 與管理員面板共用同一排容器(afk-admin.js 亦同):稱號左、管理右,各佔一半
-        var row = document.getElementById('afk-title-admin-row');
-        if (!row) {
-          row = document.createElement('div');
-          row.id = 'afk-title-admin-row';
-          row.style.cssText = 'display:flex;gap:6px;margin:6px 0';
-        }
-        if (row.parentNode !== panel.parentNode) panel.parentNode.insertBefore(row, panel);
+      // 自訂封號入口歸類到血盟分頁（小帆 2026-12-20）
+      var clan = document.getElementById('tab-clan');
+      if (clan) {
         var btn = document.getElementById('afk-title-entry');
         if (!btn) {
           btn = document.createElement('button');
@@ -197,8 +190,8 @@
           btn.textContent = '自訂封號';
           btn.addEventListener('click', openPicker);
         }
-        btn.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
-        if (btn.parentNode !== row || row.firstChild !== btn) row.insertBefore(btn, row.firstChild);
+        btn.style.cssText = 'width:100%;margin:0 0 6px;padding:.6em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
+        if (btn.parentNode !== clan || clan.firstChild !== btn) clan.insertBefore(btn, clan.firstChild);
       }
       injectToggles();
     }, 800);

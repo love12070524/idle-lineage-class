@@ -64,6 +64,7 @@ return '<h4 style="margin:.7em 0 .2em;color:#fcd34d">' + cat.n + '</h4>' + items
 }).join('');
 }
 window.__afkHubGo = function (ci, ii) {
+window.__afkHubClose(); // 先關總覽頁，否則同層級面板會被總覽頁蓋住看起來沒反應
 try { CATS[ci].items[ii].go(); } catch (e) {}
 };
 window.__afkHubOpen = function () {

@@ -8,6 +8,7 @@
 function enabled() { return true; } // 永久生效，不設開關
 
 var BONUS = { hp: 150, mp: 50, dmg: 2 };
+var SET_CN = { orin: '歐林西瑪套裝', icequeen_charm: '冰之女王魅力套裝', frost: '寒冰套裝', bluepirate: '藍海賊套裝', deepbluepirate: '深藍海賊套裝', lizard: '蜥蜴人套裝', emperor: '真．冥皇套裝', priest: '司祭苦行套裝' };
 var groups = null; // setId -> { name, items:[ids] }
 var lastWhScan = 0;
 
@@ -28,7 +29,7 @@ if (groups[sid]) groups[sid].name = s.n || groups[sid].name;
 Object.keys(groups).forEach(function (sid) {
 if (groups[sid].name === sid) {
 var s2 = DB.sets && DB.sets[sid];
-groups[sid].name = (s2 && s2.n) || sid;
+groups[sid].name = (s2 && s2.n) || SET_CN[sid] || sid;
 }
 });
 } catch (e) {}
@@ -97,9 +98,15 @@ return overlay;
 function panelHTML() {
 if (!player || !player.cls) return '<p>請先進入遊戲再查看套裝收集。</p>';
 var info = window.__afkSetBonusInfo();
+var g = buildGroups(), o = owned();
 var rows = info.sets.map(function (s) {
-return '<div style="display:flex;justify-content:space-between;padding:.3em 0;border-bottom:1px solid #1e293b">' +
-'<span>' + (s.done ? '✅ ' : '') + s.name + '</span><b>' + s.got + '/' + s.total + '</b></div>';
+var items = (g[s.id] ? g[s.id].items : []).map(function (id) {
+var nm = (DB.items[id] && DB.items[id].n) || id;
+return o[id] ? '<span style="color:#86efac">✓' + nm + '</span>' : '<span style="color:#64748b">' + nm + '</span>';
+}).join('、');
+return '<div style="padding:.3em 0;border-bottom:1px solid #1e293b">' +
+'<div style="display:flex;justify-content:space-between"><span>' + (s.done ? '✅ ' : '') + s.name + '</span><b>' + s.got + '/' + s.total + '</b></div>' +
+'<div style="font-size:12px;line-height:1.6">' + items + '</div></div>';
 }).join('');
 return '<p>已集齊 <b>' + info.doneCount + '</b> 套・永久加成：HP +' + info.bonus.hp + '、MP +' + info.bonus.mp + '、傷害 +' + info.bonus.dmg + '</p>' +
 '<p class="text-slate-400">每集齊一套：HP+150、MP+50、傷害+2（曾取得即算，不必穿著）。</p>' + rows;
@@ -113,7 +120,24 @@ if (el) el.innerHTML = panelHTML();
 window.__afkSetBonusClose = function () { if (overlay) overlay.style.display = 'none'; };
 
 function addEntry() {
-// 入口改由「新功能」總覽頁（收集區）進入，不再占分頁列按鈕列（小帆 2026-12-20：按鈕太多很亂）
+try {
+// 入口歸類在「收藏」面板內（小帆 2026-12-20）；總覽頁收集區也可進入
+var panel = document.getElementById('collection-panel');
+if (!panel || document.getElementById('afk-setbonus-entry')) return;
+var col = panel.querySelector('.flex.flex-col.gap-3');
+if (!col) return;
+var b = document.createElement('button');
+b.id = 'afk-setbonus-entry';
+b.type = 'button';
+b.className = 'btn py-5 text-xl font-bold';
+b.style.cssText = 'background:linear-gradient(135deg,#3b0764,#7c3aed);color:#ddd6fe;border-color:#8b5cf6';
+b.textContent = '🧩 套裝收集';
+b.addEventListener('click', function () {
+try { if (typeof closeCollectionPanel === 'function') closeCollectionPanel(); } catch (e) {}
+window.__afkSetBonusOpen();
+});
+col.appendChild(b);
+} catch (e) {}
 }
 
 function init() {
