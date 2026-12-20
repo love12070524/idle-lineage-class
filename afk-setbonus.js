@@ -25,6 +25,11 @@ groups[d.set].items.push(id);
 if (DB.sets) Object.keys(DB.sets).forEach(function (sid) {
 var s = DB.sets[sid];
 if (groups[sid]) groups[sid].name = s.n || groups[sid].name;
+// DB.sets 的 key 是 set_0…，物品的 set 標籤是 oasis/gnome…：用部件反查中文名
+if (s && s.items) s.items.forEach(function (iid) {
+var d = DB.items[iid];
+if (d && d.set && groups[d.set] && groups[d.set].name === d.set) groups[d.set].name = s.n;
+});
 });
 Object.keys(groups).forEach(function (sid) {
 if (groups[sid].name === sid) {

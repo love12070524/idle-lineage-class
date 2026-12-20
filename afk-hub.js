@@ -35,7 +35,10 @@ try { if (typeof interactNPC === 'function') interactNPC('npc_pandora'); } catch
 function goMap(id) {
 try {
 window.__afkHubClose();
-if (typeof changeMap === 'function') changeMap(id);
+// changeMap 讀地圖選單的值：先用 setMapSelectors 同步地區/地圖選單再切換
+if (typeof setMapSelectors === 'function') setMapSelectors(id);
+else { var sel = document.getElementById('map-select'); if (sel) sel.value = id; }
+if (typeof changeMap === 'function') changeMap();
 } catch (e) {}
 }
 
