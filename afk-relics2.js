@@ -6,7 +6,7 @@
 'use strict';
 var TAG = '[AFK-relics2]';
 function enabled() { return true; } // 永久生效，不設開關
-var W = 'assets/icons/weapons/', A = 'assets/icons/armors/';
+var W = 'assets/icons/weapons/', A = 'assets/icons/armors/', C = 'assets/icons/accessories/', I = 'assets/icons/items/';
 var ITEMS = {
 // ---- 煉獄系列（煉獄頭目）----
 relic2_inferno_blade: { n: '煉獄炎刃', type: 'wpn', relic: true, dmgS: 20, dmgL: 18, hit: 10, dmgBonus: 12, ele: 'fire', img: W + '克特之劍.png', req: 'knight,royal,warrior', d: '煉獄深處鍛造的炎刃，揮動時帶著餘燼。'},
@@ -38,10 +38,10 @@ relic_deepsea_boots: { n: '深海長靴', type: 'arm', slot: 'boots', relic: tru
 relic_deepsea_crown: { n: '深海皇冠', type: 'arm', slot: 'helm', relic: true, ac: 6, mr: 20, int: 2, resWater: 20, img: A + '冰之女王魅力頭飾.png', req: 'all', d: '【遺物】深海王者的皇冠，智力 +2。'},
 relic_deepsea_shield: { n: '深海盾', type: 'arm', slot: 'shield', relic: true, ac: 8, dr: 5, mr: 15, resWater: 20, img: A + '伊娃之盾.png', req: 'all', d: '【遺物】以深海壓力淬鍊的盾，傷害減免 +5。'},
 relic_deepsea_scale: { n: '深海鱗斗篷', type: 'arm', slot: 'cloak', relic: true, ac: 7, dr: 4, resWater: 25, img: A + '冥法軍王斗篷.png', req: 'all', d: '【遺物】深海巨獸鱗片編成的斗篷，傷害減免 +4。'},
-relic_deepsea_heart: { n: '深海之心', type: 'acc', slot: 'amulet', relic: true, ac: 0, mhp: 100, mpR: 5, mdmg: 4, req: 'all', d: '【遺物】仍在跳動的深海之心，HP 上限 +100。'},
-relic_deepsea_earring: { n: '深海耳環', type: 'acc', slot: 'ear', relic: true, ac: 0, mr: 10, mdmg: 3, resWater: 10, req: 'all', d: '【遺物】深海珍珠耳環，魔法傷害 +3。'},
+relic_deepsea_heart: { n: '深海之心', type: 'acc', slot: 'amulet', relic: true, ac: 0, mhp: 100, mpR: 5, mdmg: 4, img: C + '人魚的淚滴.png', req: 'all', d: '【遺物】仍在跳動的深海之心，HP 上限 +100。'},
+relic_deepsea_earring: { n: '深海耳環', type: 'acc', slot: 'ear', relic: true, ac: 0, mr: 10, mdmg: 3, resWater: 10, img: C + '冰之女王的耳環 Lv0.png', req: 'all', d: '【遺物】深海珍珠耳環，魔法傷害 +3。'},
 relic_deepsea_trident: { n: '深海三叉戟', type: 'wpn', w2h: true, relic: true, dmgS: 20, dmgL: 18, hit: 10, dmgBonus: 12, ele: 'water', img: W + '三叉戟.png', req: 'knight,royal,warrior,dragon,elf', d: '【遺物】深海王者的三叉戟，揮動時捲起暗流。'},
-relic_deepsea_key: { n: '深海鑰匙', type: 'etc', relic: true, noUse: true, req: 'all', d: '【遺物】開啟深海寶庫的鑰匙。'}
+relic_deepsea_key: { n: '深海鑰匙', type: 'etc', relic: true, noUse: true, img: I + '軍王的鑰匙.png', req: 'all', d: '【遺物】開啟深海寶庫的鑰匙。'}
 };
 var POOLS = {
 inferno: ['relic2_inferno_blade', 'relic2_ember_staff', 'relic2_inferno_armor', 'relic2_inferno_helm'],
@@ -57,6 +57,8 @@ var d = Object.assign({}, ITEMS[id]);
 d.p = 10000; d.gachaWeight = 0; d.noJunk = true;
 if (d.safe === undefined) d.safe = 6;
 DB.items[id] = d;
+} else if (!DB.items[id].img && ITEMS[id].img) {
+DB.items[id].img = ITEMS[id].img; // 補舊定義缺圖（深海之心/耳環/鑰匙）
 }
 });
 }

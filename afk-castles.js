@@ -1,4 +1,4 @@
-/* afk-castles.js — 開放亞丁/奇岩/妖魔堡/侏儒城攻城 + 統一城堡加成
+/* afk-castles.js — 開放亞丁/奇岩/妖魔堡/侏儒城攻城 + 統一城堡加成 + 四城村莊背景/城堡護衛
  * 四城照肯特舊制流程（攻破城門→守護塔，30分、無冷卻），數值遞增：
  * 妖魔堡×1.5、侏儒城×2、奇岩城×2.5、亞丁城×3.5（城門/守護塔 HP 與減傷）。
  * 統一城堡：曾佔領全部七城（肯特/風木/海音/妖魔堡/侏儒/奇岩/亞丁）永久加成：
@@ -8,11 +8,25 @@
 (function () {
   'use strict';
   var CITIES = [
-    { id:'orc_fortress', name:'妖魔堡', mult:1.5, drAdd:5 },
-    { id:'dwarf_castle', name:'侏儒城', mult:2, drAdd:10 },
-    { id:'giran', name:'奇岩城', mult:2.5, drAdd:15 },
-    { id:'aden', name:'亞丁城', mult:3.5, drAdd:25 }
+    { id:'orc_fortress', name:'妖魔堡', mult:1.5, drAdd:5, bg:'妖魔森林',
+      guardNpc:{ id:'npc_orc_guard', n:'妖魔堡守衛隊長' },
+      guard:{ form:'妖魔巡守', city:'orc_fortress', label:'妖魔', hpPerLv:15, dpsRatio:0.65, aspdSec:0.9, hitBonus:34, acBase:-12, acLvDiv:4, mrBase:15, mrLvDiv:3, aggroWeight:5, threat:4,
+        d:'妖魔堡守衛隊長麾下的妖魔巡守：血厚耐打的前排護衛（受擊機率高、承受敵方火力）。' } },
+    { id:'dwarf_castle', name:'侏儒城', mult:2, drAdd:10, bg:'國境要塞',
+      guardNpc:{ id:'npc_dwarf_guard', n:'侏儒城守衛隊長' },
+      guard:{ form:'重裝蜥蜴人', city:'dwarf_castle', label:'侏儒', hpPerLv:19, dpsRatio:0.75, aspdSec:1.1, hitBonus:34, acBase:-18, acLvDiv:4, mrBase:20, mrLvDiv:3, aggroWeight:6, threat:5,
+        d:'侏儒城守衛隊長麾下的重裝蜥蜴人：血量與防禦最高的重裝前排護衛（攻擊較慢）。' } },
+    { id:'giran', name:'奇岩城', mult:2.5, drAdd:15, bg:'奇岩城鎮',
+      guardNpc:{ id:'npc_giran_guard', n:'奇岩守衛隊長' },
+      guard:{ form:'黃金龍', city:'giran', label:'奇岩', hpPerLv:16, dpsRatio:0.85, aspdSec:0.8, hitBonus:36, acBase:-15, acLvDiv:4, mrBase:30, mrLvDiv:2, aggroWeight:4, threat:3,
+        d:'奇岩守衛隊長麾下的黃金龍：攻速與輸出兼具、魔防高的護衛。' } },
+    { id:'aden', name:'亞丁城', mult:3.5, drAdd:25, bg:'亞丁城鎮',
+      guardNpc:{ id:'npc_aden_guard', n:'亞丁守衛隊長' },
+      guard:{ form:'食人妖精王', city:'aden', label:'亞丁', hpPerLv:21, dpsRatio:1.0, aspdSec:0.7, hitBonus:38, acBase:-20, acLvDiv:4, mrBase:35, mrLvDiv:2, aggroWeight:6, threat:5,
+        d:'亞丁守衛隊長麾下的食人妖精王：七城最強護衛，血量、輸出與魔防都最高。' } }
   ];
+  var GUARD_NPC_CITY = {};
+  CITIES.forEach(function (c) { GUARD_NPC_CITY[c.guardNpc.id] = c.id; });
   var ALL = ['kent','windwood','heine','orc_fortress','dwarf_castle','giran','aden'];
   var NAMES = { kent:'肯特城', windwood:'風木城', heine:'海音城', orc_fortress:'妖魔堡', dwarf_castle:'侏儒城', giran:'奇岩城', aden:'亞丁城' };
   var BONUS_TEXT = '全屬性+10、HP上限+1000、MP上限+500、AC-20、MR+50、ER+30、減傷+20、近/遠/魔法傷害+30、命中+30、爆擊率+10%、爆擊傷害+50%、攻速+20%、全屬性抗性+30、HP恢復+30、MP恢復+20';
@@ -63,6 +77,17 @@
         var src = DB.towns.town_kent_castle;
         DB.towns[castle] = { n:c.name, npcs:(src ? src.npcs.filter(function (n) { return n.type !== 'castleguard'; }) : []) };
       }
+      // 城堡村莊背景（未登記會 fallback 到不存在的 castle.png 而無背景）
+      if (typeof TOWN_BG_1920 !== 'undefined') TOWN_BG_1920[castle] = c.bg;
+      // 城堡護衛：登記招募規格（js/31 CASTLE_GUARD_BOOK 原只有肯特/風木/海音）
+      if (typeof CASTLE_GUARD_BOOK !== 'undefined' && !CASTLE_GUARD_BOOK[c.id]) CASTLE_GUARD_BOOK[c.id] = c.guard;
+      // 城堡護衛 NPC（原複製肯特清單時被濾掉）：補回本城隊長，位置比照肯特護衛
+      if (!DB.towns[castle].npcs.some(function (n) { return n.id === c.guardNpc.id; })) {
+        DB.towns[castle].npcs.splice(Math.min(5, DB.towns[castle].npcs.length), 0, {
+          id:c.guardNpc.id, n:c.guardNpc.n, title:'城堡護衛', type:'castleguard',
+          d:c.guardNpc.n + '統領' + c.guard.form + '部隊，招募護衛與你並肩作戰（死亡 30 秒自動復活）。'
+        });
+      }
       if (typeof SPECIAL_AREA_BG !== 'undefined') {
         SPECIAL_AREA_BG[outer] = 'assets/area/1920x1080/肯特外門區.jpg';
         SPECIAL_AREA_BG[inner] = 'assets/area/1920x1080/肯特內城.jpg';
@@ -85,6 +110,28 @@
     return true;
   }
   register();
+
+  // 護衛 NPC 互動分派：核心 interactNPC 只認肯特/風木/海音三位隊長 id，
+  // 四城新隊長在此攔截，開同一個浮動視窗走 renderCastleGuard 招募介面。
+  if (typeof window !== 'undefined' && typeof interactNPC === 'function' && !window.__afkCastlesNpcWrapped) {
+    window.__afkCastlesNpcWrapped = true;
+    var _interact = interactNPC;
+    window.interactNPC = function (npcId, townId) {
+      var city = GUARD_NPC_CITY[npcId];
+      if (!city) return _interact.apply(this, arguments);
+      var town = (typeof DB !== 'undefined' && DB.towns) ? DB.towns[townId] : null;
+      var npc = town && town.npcs.find(function (n) { return n.id === npcId; });
+      if (!npc || typeof renderCastleGuard !== 'function') return _interact.apply(this, arguments);
+      var box = document.getElementById('town-interaction-container');
+      if (box) { box.classList.remove('hidden'); box.classList.add('flex'); }
+      var nameEl = document.getElementById('interaction-npc-name');
+      if (nameEl) nameEl.innerText = npc.n;
+      var titleEl = document.getElementById('interaction-npc-title');
+      if (titleEl) titleEl.innerText = '[' + npc.title + ']';
+      var content = document.getElementById('interaction-content');
+      if (content) { content.innerHTML = ''; renderCastleGuard(content, city); }
+    };
+  }
 
   // 統一加成：包裝 recomputeStats（暫加 base 全屬性+10，後加 flat）
   if (typeof window !== 'undefined' && typeof recomputeStats === 'function' && !window.__afkCastlesWrapped) {
