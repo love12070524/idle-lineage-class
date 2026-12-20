@@ -15,6 +15,7 @@ var POOL = [
 { id: 'crit', n: '暴擊率 +2%' },
 { id: 'spd', n: '攻擊速度 +3%' },
 { id: 'lifesteal', n: '吸血 +1%' },
+{ id: 'manasteal', n: '吸魔 +50%' },
 { id: 'hit', n: '命中 +5' },
 { id: 'mdmg', n: '魔法傷害 +4%' }
 ];
@@ -107,8 +108,8 @@ if (delta > 0) total += delta;
 } catch (e) {}
 return total;
 }
-function lifestealActive() {
-try { return !!(player && player.eq && player.eq.wpn && player.eq.wpn.awaken && player.eq.wpn.awaken.id === 'lifesteal'); } catch (e) { return false; }
+function awakenId() {
+try { return (player && player.eq && player.eq.wpn && player.eq.wpn.awaken && player.eq.wpn.awaken.id) || null; } catch (e) { return null; }
 }
 
 // ---------- 面板 ----------
@@ -157,12 +158,19 @@ if (typeof window.playerAttack === 'function') {
 if (!window.playerAttack.__afkAwakenAtk) {
 var origAtk = window.playerAttack;
 window.playerAttack = function () {
-var snap = lifestealActive() ? mobHpSnapshot() : null;
+var aid = awakenId();
+var snap = (aid === 'lifesteal' || aid === 'manasteal') ? mobHpSnapshot() : null;
 var r = origAtk.apply(this, arguments);
 try {
 if (snap && player && player.cls) {
-var heal = Math.floor(dealtSince(snap) * 0.01);
+var dealt = dealtSince(snap);
+if (aid === 'lifesteal') {
+var heal = Math.floor(dealt * 0.01);
 if (heal > 0) player.hp = Math.min(player.mhp || player.hp, player.hp + heal);
+} else if (aid === 'manasteal') {
+var mana = Math.floor(dealt * 0.5);
+if (mana > 0) player.mp = Math.min(player.mmp || player.mp, player.mp + mana);
+}
 }
 } catch (e) {}
 return r;
