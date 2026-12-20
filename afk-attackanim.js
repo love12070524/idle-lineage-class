@@ -6,7 +6,10 @@
  *    多數攻擊只閃 2 幀），故本檔以 30ms 間隔補呼叫核心 apply 逐幀取樣，並把每幀下限
  *    拉到 65ms，讓抬手幀每次攻擊都出現。
  * ② 每次攻擊/施法開始時，角色與傭兵在原地做一次揮砍/施法前傾動作（不移動站位），
- *    就算某形態缺攻擊幀也看得出有出手。 */
+ *    就算某形態缺攻擊幀也看得出有出手。
+ * ③ 受擊保護（3.4.16 補）：狩獵時玩家頻繁受擊，核心 hurt 權重高於 attack，會在抬手幀
+ *    出現前就打斷揮砍（實測受擊間隔 150ms 時攻擊幀全滅）；攻擊/施法開始後 420ms 內
+ *    的受擊先擋下，讓揮砍先抬手完成，出手動作改由 trigger 當下直接觸發（不靠狀態輪詢）。 */
 (function () {
   'use strict';
   var TAG = '[AFK-attackanim]';
@@ -78,16 +81,16 @@
     var dir = dirToTarget(el, actor);
     var frames = kind === 'skill' ? [
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(0px,-5px) rotate(' + (-3 * dir) + 'deg) scale(.69)', offset: 0.38 },
-      { transform: 'translate(0px,-2px) rotate(' + (2 * dir) + 'deg) scale(.70)', offset: 0.68 },
+      { transform: 'translate(0px,-6px) rotate(' + (-4 * dir) + 'deg) scale(.70)', offset: 0.38 },
+      { transform: 'translate(0px,-2px) rotate(' + (3 * dir) + 'deg) scale(.71)', offset: 0.68 },
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
     ] : [
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(' + (-2 * dir) + 'px,-3px) rotate(' + (-7 * dir) + 'deg) scale(.67)', offset: 0.34 },
-      { transform: 'translate(' + (7 * dir) + 'px,1px) rotate(' + (6 * dir) + 'deg) scale(.67)', offset: 0.62 },
+      { transform: 'translate(' + (-3 * dir) + 'px,-4px) rotate(' + (-10 * dir) + 'deg) scale(.68)', offset: 0.32 },
+      { transform: 'translate(' + (10 * dir) + 'px,2px) rotate(' + (9 * dir) + 'deg) scale(.68)', offset: 0.60 },
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
     ];
-    var dur = kind === 'skill' ? 360 : 300;
+    var dur = kind === 'skill' ? 380 : 340;
     imgs.forEach(function (im) {
       try { if (im.getAnimations) im.getAnimations().forEach(function (a) { try { a.cancel(); } catch (e) {} }); } catch (e) {}
       if (im.animate) {
@@ -117,10 +120,17 @@
         Object.keys(_allySpriteStates).forEach(function (slot) {
           var st = _allySpriteStates[slot];
           if (!st || !st.el) return;
-          var seen = allySeen[slot] || (allySeen[slot] = { act: null, t: 0 });
+          var seen = allySeen[slot] || (allySeen[slot] = { act: null, t: 0, actT: 0, actKind: null });
+          // 傭兵受擊保護：核心 apply 會直接把 act 改成 hurt，420ms 內先還原成攻擊/施法讓抬手幀播完
+          if (st.act === 'hurt' && seen.actT && (Date.now() - seen.actT) < 420 && (seen.actKind === 'attack' || seen.actKind === 'skill')) {
+            st.act = seen.actKind;
+            st.t = seen.actT;
+          }
           if ((st.act === 'attack' || st.act === 'skill') && st.t !== seen.t) {
             seen.t = st.t;
             seen.act = st.act;
+            seen.actT = st.t;
+            seen.actKind = st.act;
             var ally = allies.find(function (a) { return a && String(a._slot) === slot; }) || null;
             runMotion(st.el, st.act, ally);
           } else if (st.act !== seen.act) {
@@ -137,6 +147,53 @@
     try { if (typeof window._playerMorphApply === 'function') window._playerMorphApply(); } catch (e) {}
     try { if (typeof window._allySpritesApply === 'function') window._allySpritesApply(); } catch (e) {}
     pollActions();
+  }
+  function installTriggerMotion() {
+    try {
+      if (typeof window._playerMorphTrigger === 'function' && !window._playerMorphTrigger.__afkSwing) {
+        var origP = window._playerMorphTrigger;
+        window._playerMorphTrigger = function (k, skId) {
+          try {
+            // 受擊保護：攻擊/施法開始後 420ms 內的受擊先擋下，讓抬手幀先播出來；
+            // 已有排隊中的攻擊（pendAtk）時也擋下受擊重啟，否則 hurt 一直重播、排隊攻擊永遠輪不到
+            if (k === 'hurt' && typeof _pmState !== 'undefined' && _pmState && (((_pmState.act === 'attack' || _pmState.act === 'skill') && (Date.now() - _pmState.t) < 420) || _pmState.pendAtk)) return;
+          } catch (e) {}
+          var r = origP.apply(this, arguments);
+          try {
+            if ((k === 'attack' || k === 'skill') && typeof _pmState !== 'undefined' && _pmState && _pmState.act !== 'death' && _pmState.el) {
+              lastPlayerT = _pmState.t;
+              lastPlayerAct = k;
+              runMotion(_pmState.el, k, (typeof player !== 'undefined' ? player : null));
+            }
+          } catch (e) {}
+          return r;
+        };
+        window._playerMorphTrigger.__afkSwing = true;
+      }
+    } catch (e) {}
+    try {
+      if (typeof window._allySpriteTrigger === 'function' && !window._allySpriteTrigger.__afkSwing) {
+        var origA = window._allySpriteTrigger;
+        window._allySpriteTrigger = function (ally, k, skId) {
+          var r = origA.apply(this, arguments);
+          try {
+            if ((k === 'attack' || k === 'skill') && ally && ally._slot != null && typeof _allySpriteStates !== 'undefined' && _allySpriteStates) {
+              var st = _allySpriteStates[String(ally._slot)];
+              if (st && st.el && st.act !== 'death') {
+                var seen = allySeen[String(ally._slot)] || (allySeen[String(ally._slot)] = { act: null, t: 0, actT: 0, actKind: null });
+                seen.t = st.t;
+                seen.act = k;
+                seen.actT = st.t;
+                seen.actKind = k;
+                runMotion(st.el, k, ally);
+              }
+            }
+          } catch (e) {}
+          return r;
+        };
+        window._allySpriteTrigger.__afkSwing = true;
+      }
+    } catch (e) {}
   }
   function installFrameFloor() {
     try {
@@ -164,6 +221,7 @@
     });
     // 抬手揮刀/施法動作：逐幀取樣＋每幀下限＋原地出手動作（站位不變）。
     installFrameFloor();
+    installTriggerMotion();
     setInterval(fastFrames, 30);
     setInterval(mobLunge, 1700);
     console.log(TAG + ' hooks OK — 攻擊型態動畫已啟用。');
