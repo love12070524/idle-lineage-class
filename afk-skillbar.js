@@ -35,7 +35,7 @@
   // 先登錄再問開關：關掉時本檔提早 return，但面板仍列得出這一項（玩家才有辦法開回來）
   if (window.AFK_TOGGLES) {
     AFK_TOGGLES.register({
-      id: 'skillbar', name: '手機主動技能列', group: '遊戲介面', def: true,
+      id: 'skillbar', name: '手機主動技能列', group: '遊戲介面', def: false,
       desc: '戰鬥框下方多一列已學會的手動技能按鈕（絕對屏障、迷魅術…），不用切到技能分頁'
     });
     if (!AFK_TOGGLES.enabled('skillbar')) return;

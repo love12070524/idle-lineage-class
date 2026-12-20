@@ -145,6 +145,17 @@
       'transform:none !important;margin:0 !important;width:100% !important;text-align:center;}',
     'body.m-mobile #afk-home-bottom #login-version{font-size:12px !important;margin-bottom:2px !important;}',
     'body.m-mobile #afk-home-bottom #login-disclaimer{font-size:10px !important;line-height:1.35 !important;}',
+    /* 使用者 2026-12-21 preview5:怪物查詢+箭頭縮小一半、固定右上(手機首頁) */
+    'body.m-mobile #login-art-stage > .m-dex-entry-row{position:fixed;top:6px;right:6px;z-index:100000;',
+      'display:flex;align-items:stretch;width:min(37%,170px) !important;gap:4px !important;margin:0 !important;}',
+    'body.m-mobile #login-art-stage > .m-dex-entry-row > button{border:2px solid transparent !important;color:#dbeafe !important;',
+      'background:linear-gradient(180deg,rgba(10,18,48,.96),rgba(16,8,36,.97)) padding-box,linear-gradient(90deg,#1e90ff,#8b3dff,#ff4fd8) border-box !important;',
+      'box-shadow:0 0 10px rgba(80,100,255,.45),0 2px 5px #000 !important;border-radius:6px;}',
+    '#main-menu.hidden ~ .m-dex-entry-row{display:none !important;}',
+    'body.m-mobile #login-art-stage > .m-dex-entry-row > .m-dex-entry-main{font-size:9.5px !important;',
+      'padding:6px 3px !important;min-height:28px !important;line-height:1.1 !important;}',
+    'body.m-mobile #login-art-stage > .m-dex-entry-row > .m-dex-entry-newtab{font-size:10px !important;',
+      'padding:0 8px !important;min-height:28px !important;}',
     /* 桌機同方向:選單回到原寬、全寬按鈕、間距拉大(標題/左欄入口不動) */
     'body:not(.m-mobile) #main-menu{top:48.5% !important;width:25% !important;gap:clamp(12px,1.45vw,22px) !important;}',
     'body:not(.m-mobile) #main-menu > #btn-vfx-toggle,body:not(.m-mobile) #main-menu > #btn-vfxnum-toggle{',
@@ -268,18 +279,11 @@
       bottom.id = 'afk-home-bottom';
       stage.appendChild(bottom);   // 排在 #main-menu 之後 → 選角時跟著 hidden
     }
-    // 怪物查詢/小百科:排進 #main-menu、緊接傷害數字說明(<p>)正下方(只隔選單 gap 6px)
+    // 怪物查詢+箭頭:縮小一半固定右上(preview5);小百科仍排進 #main-menu
     var dex = document.querySelector('.m-dex-entry-row');
     var wiki = document.querySelector('.m-wiki-entry-row');
-    var desc = menu.querySelector(':scope > p');
-    [dex, wiki].forEach(function (el) {
-      if (!el) return;
-      var anchor = (el === wiki && dex && dex.parentElement === menu) ? dex : desc;
-      var want = anchor ? anchor.nextElementSibling : null;
-      if (el.parentElement !== menu || el !== want) {
-        if (anchor) anchor.after(el); else menu.appendChild(el);
-      }
-    });
+    if (dex && dex.parentElement !== stage) stage.appendChild(dex);   // 排在 #main-menu 之後,選角/進遊戲跟著 hidden
+    if (wiki && wiki.parentElement !== menu) menu.appendChild(wiki);
     // 其餘入口(原作者資訊/連結/其他功能)+ 版號/版權:留底部整塊
     var els = entries().filter(function (el) { return el !== dex && el !== wiki; });
     var meta = document.getElementById('login-meta-layer');
@@ -292,6 +296,8 @@
     var bottom = document.getElementById('afk-home-bottom');
     if (!bottom) return;
     var stage = document.getElementById('login-art-stage');
+    var dexRow = document.querySelector('.m-dex-entry-row');
+    if (dexRow && dexRow.parentElement === stage) menu.appendChild(dexRow);
     Array.prototype.slice.call(bottom.children).forEach(function (el) {
       if (el.id === 'login-meta-layer' && stage) stage.appendChild(el);
       else menu.appendChild(el);

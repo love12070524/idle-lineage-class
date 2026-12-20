@@ -43,7 +43,6 @@
             <button onclick="openLoadSelect()" id="btn-start-menu" class="btn text-xl w-72 py-4 bg-blue-700 hover:bg-blue-600 border-blue-500">開始遊戲</button>
             <button onclick="toggleVfxPref()" id="btn-vfx-toggle" class="btn text-base w-72 py-2.5 bg-slate-700 hover:bg-slate-600 border-slate-500">✨ 戰鬥特效：開啟</button>
             <button onclick="toggleVfxNumPref()" id="btn-vfxnum-toggle" class="btn text-base w-72 py-2.5 bg-slate-700 hover:bg-slate-600 border-slate-500">🔢 傷害數字：開啟</button>
-            <p class="text-xs text-slate-500 -mt-2 w-72 text-center">效果較弱/卡頓的裝置可關閉戰鬥特效；「傷害數字」可獨立關閉、其餘特效保留（開始前設定，遊戲中不再提供）</p>
         </div>
 
         <div id="login-meta-layer">
@@ -623,7 +622,7 @@
          無開關：這是顯示正確性，不是功能。實測 forceDarkModeEnabled+darkModeImagePolicy=smart 可重現、加這行即解。 -->
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
-    <script src="afk-toggles.js?v=c7f1eb94ca"></script>
+    <script src="afk-toggles.js?v=ca24d475c2"></script>
     <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
     <script src="afk-banner.js?v=29fa2d5746"></script>
     <!-- afk-nobanner：隱藏非官方橫幅（預設關；只藏不刪＝不跟 gameLoop 的重掛打架，確認過才生效） -->
@@ -648,7 +647,7 @@
     <script src="afk-mapbar.js?v=048a44152b"></script>
     <script src="afk-nozoom.js?v=cf5af6ecd5"></script>
     <!-- afk-statusicon：手機狀態圖示縮小一半（純 CSS，只在窄畫面生效） -->
-    <script src="afk-statusicon.js?v=4212230d90"></script>
+    <script src="afk-statusicon.js?v=1156b1329f"></script>
     <!-- afk-petui：手機寵物保管面板改兩排（純 CSS，只在窄畫面生效） -->
     <script src="afk-petui.js?v=8ecc6dfd96"></script>
     <!-- 資訊頁 / 查詢頁 -->
@@ -716,7 +715,7 @@
     <!-- 手機戰鬥框下方鏡射整條狀態欄：必須排在 afk-trackinfo 之後（要含它補的追蹤／龍裔／血盟／套裝那幾格） -->
     <script src="afk-battlebuffs.js?v=35a733966e"></script>
     <!-- 手機戰鬥框下方的主動技能列：排在 afk-battlebuffs 之後 → 插入時看得到 #m-battle-buffs，才排得到它上面（那支關掉就直接接戰鬥框） -->
-    <script src="afk-skillbar.js?v=496ea95617"></script>
+    <script src="afk-skillbar.js?v=aa0629b301"></script>
     <script src="afk-toast.js?v=f6bc41ad16"></script>
     <!-- 手機長按 .tip-host 顯示原版資料框（倉庫清單由 afk-warehouse 自理，故排在它之前無妨） -->
     <script src="afk-touchtip.js?v=e26211cc66"></script>
@@ -797,7 +796,7 @@
     <script src="afk-analytics.js?v=25e209371f"></script>
     <!-- afk-castles：四城開放+統一城堡 -->
     <script src="afk-castles.js?v=c73fdec4e3"></script>
-    <script src="afk-skin.js?v=977f717897"></script>
+    <script src="afk-skin.js?v=c11a34bfb9"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
 </body>
 </html>

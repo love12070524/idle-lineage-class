@@ -21,7 +21,7 @@
 
   if (window.AFK_TOGGLES) {
     AFK_TOGGLES.register({
-      id: 'statusicon', name: '手機狀態圖示縮小', group: '遊戲介面', def: true,
+      id: 'statusicon', name: '手機狀態圖示縮小', group: '遊戲介面', def: false,
       desc: '手機上的狀態圖示縮成一半，不會蓋住戰鬥畫面'
     });
     if (!AFK_TOGGLES.enabled('statusicon')) return;

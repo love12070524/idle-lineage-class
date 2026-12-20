@@ -76,9 +76,9 @@
         { id: 'mapbar', name: '手機地圖列壓縮', desc: '冒險地圖的標題列壓成兩排，少佔畫面', group: '遊戲介面' },
         { id: 'battlehud', name: '手機戰鬥狀態列', desc: '戰鬥畫面上方多一排：等級、防禦、金幣、經驗與血魔量', group: '遊戲介面' },
         { id: 'nozoom', name: '手機取消雙擊放大', desc: '連點兩下不會放大畫面（兩指縮放照常）', group: '遊戲介面' },
-        { id: 'statusicon', name: '手機狀態圖示縮小', desc: '手機上的狀態圖示縮成一半，不會蓋住戰鬥畫面', group: '遊戲介面' },
+        { id: 'statusicon', name: '手機狀態圖示縮小', desc: '手機上的狀態圖示縮成一半，不會蓋住戰鬥畫面', group: '遊戲介面', def: false },
         { id: 'battlebuffs', name: '手機戰鬥狀態欄', desc: '戰鬥框下方直接顯示增益、異常與魔物追蹤', group: '遊戲介面' },
-        { id: 'skillbar', name: '手機主動技能列', desc: '戰鬥框下方多一列已學會的手動技能按鈕（絕對屏障、迷魅術…），不用切到技能分頁', group: '遊戲介面' },
+        { id: 'skillbar', name: '手機主動技能列', desc: '戰鬥框下方多一列已學會的手動技能按鈕（絕對屏障、迷魅術…），不用切到技能分頁', group: '遊戲介面', def: false },
         { id: 'petui', name: '手機寵物保管排版', desc: '寵物保管的每一列改成兩排，一次看得到好幾隻', group: '遊戲介面' },
         { id: 'trackinfo', name: '狀態欄補充', desc: '「狀態」欄補上魔物追蹤剩餘時間、龍裔、血盟 Buff、生效中的套裝，以及找王／迴避王', group: '遊戲介面' },
         { id: 'locksafe', name: '上鎖裝備不被收購', desc: '潘朵拉的收購與遺物布告欄不會拿走你上鎖的裝備', group: '遊戲介面' },
@@ -289,7 +289,7 @@
         var btn = document.getElementById('afk-toggles-entry'); if (!btn) return;
         var varPx = 0;
         try { varPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--orig-bar-h')) || 0; } catch (e) {}
-        btn.style.top = (Math.max(varPx, bannerBottom()) + 6) + 'px';   // 取兩者較大者：誰量到都不會被蓋
+        btn.style.top = (Math.max(varPx, bannerBottom()) + 2) + 'px';   // 使用者 2026-12-21:外掛縮小一半、貼左邊最上方   // 取兩者較大者：誰量到都不會被蓋
     }
     function injectEntry() {
         if (document.getElementById('afk-toggles-entry')) return true;
@@ -298,7 +298,7 @@
         btn.id = 'afk-toggles-entry';
         btn.textContent = '🎚️ 外掛';   // 只放 emoji 時玩家認不出是按鈕（回報過「左上角找不到」），補上文字
         btn.title = '外掛開關';
-        btn.style.cssText = 'position:fixed;left:6px;top:calc(var(--orig-bar-h,0px) + 6px);z-index:100001;background:rgba(15,23,42,.92);border:1px solid #64748b;color:#e2e8f0;border-radius:8px;padding:4px 9px;font-size:14px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.5);';
+        btn.style.cssText = 'position:fixed;left:2px;top:calc(var(--orig-bar-h,0px) + 2px);z-index:100001;background:rgba(15,23,42,.92);border:1px solid #64748b;color:#e2e8f0;border-radius:4px;padding:2px 5px;font-size:7px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.5);';
         // 再點一次=關閉(toggle):面板開著就收掉,沒開才開。
         btn.addEventListener('click', function () {
             var ov = document.getElementById('afk-toggles-overlay');
