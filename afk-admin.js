@@ -116,6 +116,10 @@
       '26 全部全滿（以上全做）\n' +
       '27 技能樹點數（額外 ' + (player.afkSkillBonus || 0) + ' 點，目前可用 ' + ((typeof window.__afkSkillTreeInfo === 'function') ? window.__afkSkillTreeInfo().avail : '?') + '）\n' +
       '28 全角色模式：' + (allMode ? '開（調整套用到全部 16 隻角色）' : '關（只改目前角色）') + '\n' +
+      '29 單屬性設定（逐項輸入，上限100）\n' +
+      '30 掉率倍率（目前 ×' + ((player.afkDropMul) || 1) + '，點選切換 ×1/×2/×5/×10）\n' +
+      '31 經驗倍率（目前 ×' + ((player.afkExpMul) || 1) + '，點選切換 ×1/×2/×5/×10）\n' +
+      '32 怪物圖鑑全開\n' +
       '輸入數字選擇：');
     if (!choice) return;
     var n;
@@ -178,10 +182,71 @@
       }
       case '27': n = askNum('技能樹額外點數', player.afkSkillBonus || 0); if (n != null) { var c27 = apply(function (p) { p.afkSkillBonus = Math.max(0, n); }); done('技能樹額外點數改為 ' + Math.max(0, n) + '（目前可用 ' + ((typeof window.__afkSkillTreeInfo === 'function') ? window.__afkSkillTreeInfo().avail : '?') + '）' + suffix(c27)); } break;
       case '28': allMode = !allMode; done('全角色模式：' + (allMode ? '開（之後調整套用到全部 16 隻角色）' : '關（只改目前角色）')); break;
-      default: alert('請輸入 1~28');
+      case '29': {
+        var statNames = { '1': ['str', '力量'], '2': ['dex', '敏捷'], '3': ['con', '體質'], '4': ['int', '智力'], '5': ['wis', '精神'], '6': ['cha', '魅力'] };
+        var sc = prompt('選擇屬性：\n1 力量\n2 敏捷\n3 體質\n4 智力\n5 精神\n6 魅力');
+        if (!sc || !statNames[sc.trim()]) { alert('請輸入 1~6'); break; }
+        var sk = statNames[sc.trim()][0], sname = statNames[sc.trim()][1];
+        var curNat = (typeof naturalStat === 'function') ? naturalStat(sk) : ((player.base && player.base[sk]) || 0) + ((player.alloc && player.alloc[sk]) || 0);
+        n = askNum(sname + '（自然值，上限100）', curNat);
+        if (n != null) {
+          var target = Math.max(0, Math.min(100, n));
+          var c29 = apply(function (p) {
+            p.alloc = p.alloc || {};
+            var base = (p.base && p.base[sk]) || 0;
+            var pan = (p.panacea && p.panacea[sk]) || 0;
+            p.alloc[sk] = Math.max(0, target - base - pan);
+          });
+          done(sname + '自然值改為 ' + target + suffix(c29));
+        }
+        break;
+      }
+      case '30': {
+        var seqD = [1, 2, 5, 10];
+        var nextD = seqD[(seqD.indexOf(player.afkDropMul || 1) + 1) % seqD.length];
+        var c30 = apply(function (p) { p.afkDropMul = nextD; });
+        done('掉率倍率改為 ×' + nextD + suffix(c30));
+        break;
+      }
+      case '31': {
+        var seqE = [1, 2, 5, 10];
+        var nextE = seqE[(seqE.indexOf(player.afkExpMul || 1) + 1) % seqE.length];
+        var c31 = apply(function (p) { p.afkExpMul = nextE; });
+        done('經驗倍率改為 ×' + nextE + suffix(c31));
+        break;
+      }
+      case '32': {
+        var c32 = apply(function (p) {
+          p.afkMobDex = p.afkMobDex || {};
+          Object.keys(DB.mobs || {}).forEach(function (id) { var m = DB.mobs[id]; if (m && m.n && m.race !== '建築' && !p.afkMobDex[m.n]) p.afkMobDex[m.n] = 1; });
+        });
+        done('怪物圖鑑已全開（傷害加成 +10）' + suffix(c32));
+        break;
+      }
+      default: alert('請輸入 1~32');
+    }
+  }
+  /* 全域倍率（管理員設定，存 player.afkDropMul / afkExpMul） */
+  function wrapMuls() {
+    if (typeof partyDropRate === 'function' && !window.__afkAdminDropWrapped) {
+      window.__afkAdminDropWrapped = true;
+      var origDrop = partyDropRate;
+      var wDrop = function (rate) { var m = (player && player.afkDropMul) || 1; return origDrop.call(this, (Number(rate) || 0) * m); };
+      wDrop._afkAdminMul = true;
+      window.partyDropRate = wDrop;
+    }
+    if (typeof getExpReq === 'function' && !window.__afkAdminExpWrapped) {
+      window.__afkAdminExpWrapped = true;
+      var origExp = getExpReq;
+      var wExp = function () { var r = origExp.apply(this, arguments); var m = (player && player.afkExpMul) || 1; return Math.max(1, Math.floor(r / m)); };
+      wExp._afkAdminMul = true;
+      window.getExpReq = wExp;
     }
   }
   function init() {
+    wrapMuls();
+    var mulTimer = setInterval(function () { wrapMuls(); if (window.__afkAdminDropWrapped && window.__afkAdminExpWrapped) clearInterval(mulTimer); }, 1000);
+    setTimeout(function () { clearInterval(mulTimer); }, 15000);
     window.__afkAdminOpen = openAdmin; // 入口統一收進「新功能」總覽頁（其他區）
     window.__afkAdminApplyAll = applyAll; window.__afkAdminSetAllMode = function (v) { allMode = !!v; };
     console.log('[AFK-admin] hooks OK — 管理員面板已啟用。');
