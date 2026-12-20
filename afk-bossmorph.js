@@ -23,41 +23,26 @@ f.mgd = st.mgd; f.er = st.er; f._afkHpPct = st.hpPct; f._afkPolyStats = true;
 }
 function addForms() {
 if (typeof POLY_TIERS === 'undefined') return;
-// afk-poly 的 EXTRA_FORMS 已有同名借圖形態（殭屍王/德雷克/辛克萊/大魔導師宙斯/巴拉卡斯），
-// 先移除同名舊形態，改放自製形態，否則圖鑑/戰鬥都會顯示借用圖、看起來沒生效。
 FORMS.forEach(function (spec) {
-POLY_TIERS.forEach(function (t) { t.forms = t.forms.filter(function (f) { return f.n !== spec.n; }); });
-});
-// 建立 90/95 等級帶，並把 70 帶上限收至 89，避免 getPolyTier 先命中 70 帶
-[90, 95].forEach(function (min) {
-if (!POLY_TIERS.some(function (t) { return t.min === min; })) {
-POLY_TIERS.push({ min: min, max: min === 90 ? 94 : 9999, color: 'text-yellow-400', forms: [] });
-}
-});
-POLY_TIERS.sort(function (a, b) { return a.min - b.min; });
-var t70 = POLY_TIERS.find(function (t) { return t.min === 70; });
-if (t70 && t70.max > 89) t70.max = 89;
-// 70 帶裡 lv>=90 的既有形態（變形怪首領/法利昂/雷霆死亡騎士）移到對應帶，圖鑑分段才正確
-if (t70) {
-var move = t70.forms.filter(function (f) { return f.lv >= 90; });
-t70.forms = t70.forms.filter(function (f) { return f.lv < 90; });
-move.forEach(function (f) {
-var dest = POLY_TIERS.find(function (t) { return f.lv >= t.min && f.lv <= t.max; });
-if (dest && !dest.forms.some(function (x) { return x.n === f.n; })) dest.forms.push(f);
-});
-}
-FORMS.forEach(function (spec) {
+var exists = POLY_TIERS.some(function (t) { return t.forms.some(function (f) { return f.n === spec.n; }); });
+if (exists) return;
 var form = { n: spec.n, lv: spec.lv, atk: spec.atk, wlk: spec.wlk, cast: spec.cast, stun: spec.stun };
 applyStats(form, spec.stats);
-var tier = POLY_TIERS.find(function (t) { return t.min === parseInt(spec.tier, 10); });
-if (tier) tier.forms.push(form);
+if (spec.tier === '60' || spec.tier === '70') {
+var t60 = POLY_TIERS.find(function (t) { return t.min === parseInt(spec.tier, 10); });
+if (t60) t60.forms.push(form);
+} else {
+var min = parseInt(spec.tier, 10);
+var tier = POLY_TIERS.find(function (t) { return t.min === min; });
+if (!tier) {
+tier = { min: min, max: min === 90 ? 94 : 9999, color: 'text-yellow-400', forms: [] };
+POLY_TIERS.push(tier);
+POLY_TIERS.sort(function (a, b) { return a.min - b.min; });
+}
+tier.forms.push(form);
+}
 });
 try { if (typeof MORPH_BATTLE_ANIM !== 'undefined') FORMS.forEach(function (s) { MORPH_BATTLE_ANIM.add(s.n); }); } catch (e) {}
-// 刪除借圖別名，戰鬥探測改走自製形態名，_probeFramesWin 才會回傳內嵌幀
-try { if (typeof MORPH_BATTLE_ALIAS !== 'undefined') FORMS.forEach(function (s) { delete MORPH_BATTLE_ALIAS[s.n]; }); } catch (e) {}
-window.__afkBossForms = {};
-FORMS.forEach(function (s) { window.__afkBossForms[s.n] = true; });
-window.__afkBossImg = function (name) { return FRAMES[name] ? FRAMES[name].idle[0] : null; };
 }
 function seqFor(name, prefix) {
 var fr = FRAMES[name]; if (!fr) return null;
@@ -98,13 +83,6 @@ var m = src.match(/assets\/morphanim\/([^/]+)\/idle_0\.png/);
 if (!m) return;
 var name = decodeURIComponent(m[1]);
 if (FRAMES[name]) { img.src = FRAMES[name].idle[0]; return; }
-// 借圖形態的圖鑑格：src 是借用夾，靠格子 title（形態名或 Lv）辨認後換自製圖
-var BORROW = { '人形殭屍2': ['殭屍王', 66], '黑騎士2': ['德雷克', 72], '黑暗騎士2': ['辛克萊', 72], '銀光法師': ['大魔導師宙斯', 80], '惡魔F': ['巴拉卡斯', 95] };
-if (BORROW[name]) {
-var tile = img.closest ? img.closest('[title]') : null;
-var tt = tile ? (tile.getAttribute('title') || '') : '';
-if (tt.indexOf(BORROW[name][0]) >= 0 || tt.indexOf('Lv' + BORROW[name][1]) >= 0) { img.src = FRAMES[BORROW[name][0]].idle[0]; return; }
-}
 if (img.dataset.afkFront) return;
 // 正面夾依 afk-poly 的逐隻對照表（3.4.20）；原夾即正面者不改圖
 var sfx = (window.__afkPolyFrontSfx && window.__afkPolyFrontSfx[name]) || '';
@@ -130,12 +108,13 @@ if (mu.type === 'attributes' && mu.target.tagName === 'IMG' && !mu.target.datase
 }
 /* 尺寸校正（3.4.22 小帆指定）：內嵌幀畫布 196x187、人物高約 170px，一般變身人物高
  * 約 65–75px，戰場上大一倍。依人物高 70px 基準縮放三形態的戰場 sprite（玩家＋傭兵）。 */
-var SPRITE_SCALE = { '殭屍王': 0.405, '夢幻死亡騎士': 0.412, '辛克萊': 0.409 };
+var SPRITE_SCALE = { '殭屍王': 0.203, '夢幻死亡騎士': 0.206, '辛克萊': 0.205 };
 function scaleSprite(el, scale) {
 if (!el) return;
 el.querySelectorAll('img.pm-body,img.pm-shadow,img.pm-weapon').forEach(function (im) {
 if (!im.naturalWidth) return;
 var w = Math.round(im.naturalWidth * scale);
+im.dataset.afkScaled = '1';
 if (im.style.width !== w + 'px') { im.style.width = w + 'px'; im.style.height = 'auto'; }
 });
 var bd = el.querySelector('img.pm-body');
@@ -147,12 +126,20 @@ var nl = left.replace(/- \d+px/, '- ' + Math.round(w2 / 2) + 'px');
 if (nl !== left) el.style.left = nl;
 }
 }
+function unscaleSprite(el) {
+if (!el) return;
+el.querySelectorAll('img[data-afk-scaled]').forEach(function (im) {
+delete im.dataset.afkScaled;
+im.style.width = ''; im.style.height = '';
+});
+}
 function spriteScaleTick() {
 try {
 if (document.hidden || typeof player === 'undefined' || !player) return;
 if (typeof _pmState !== 'undefined' && _pmState && _pmState.el && typeof _playerMorphName === 'function') {
 var pn = _playerMorphName();
 if (pn && SPRITE_SCALE[pn]) scaleSprite(_pmState.el, SPRITE_SCALE[pn]);
+else unscaleSprite(_pmState.el);
 }
 if (typeof _allySpriteStates !== 'undefined' && _allySpriteStates && typeof _actorMorphName === 'function') {
 (player.allies || []).forEach(function (ally) {
@@ -161,14 +148,45 @@ var st = _allySpriteStates[String(ally._slot)];
 if (!st || !st.el) return;
 var an = _actorMorphName(ally);
 if (an && SPRITE_SCALE[an]) scaleSprite(st.el, SPRITE_SCALE[an]);
+else unscaleSprite(st.el);
 });
 }
+} catch (e) {}
+}
+/* 新變身不原地旋轉（3.4.23 小帆指定）：八隻新形態戰場朝向鎖定正面夾，
+ * 不再隨目標角度在正面/側面/背面間轉來轉去。 */
+var NEW8 = { '殭屍王': 1, '夢幻死亡騎士': 1, '辛克萊': 1, '德雷克': 1, '大魔導師宙斯': 1, '聖劍甘特': 1, '黃金騎士首領': 1, '巴拉卡斯': 1 };
+var DIR_OF_SFX = { '2': 0, 'F': 1, '': 2 };
+function lockFrontFacing() {
+try {
+if (typeof window._actorBattleForm !== 'function' || window._actorBattleForm.__afkFrontLock) return;
+var orig = window._actorBattleForm;
+window._actorBattleForm = function (actor, allyGrp) {
+var f = orig.apply(this, arguments);
+try {
+if (f && actor && typeof _actorDisplayPoly === 'function') {
+var pf = _actorDisplayPoly(actor);
+if (pf && NEW8[pf.n] && typeof _actorMorphName === 'function') {
+var m = _actorMorphName(actor);
+if (m && f.domKey === 'morph:' + m) {
+var sfx = (window.__afkPolyFrontSfx && window.__afkPolyFrontSfx[m]) || '';
+var folder = m + sfx;
+actor._faceD = DIR_OF_SFX[sfx];
+return { key: 'morph:' + folder, domKey: f.domKey, base: 'assets/morphanim/' + encodeURIComponent(folder) + '/', wpn: null };
+}
+}
+}
+} catch (e) {}
+return f;
+};
+window._actorBattleForm.__afkFrontLock = true;
 } catch (e) {}
 }
 function init() {
 addForms();
 patchProbe();
 watchImgs();
+lockFrontFacing();
 setInterval(spriteScaleTick, 150);
 console.log('[AFK-bossmorph] hooks OK — 殭屍王66/夢幻死亡騎士70/辛克萊72/德雷克72/大魔導師宙斯80/聖劍甘特80/黃金騎士首領90/巴拉卡斯95＋圖鑑正面。');
 }

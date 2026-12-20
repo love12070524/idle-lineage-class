@@ -132,31 +132,7 @@ el.appendChild(div);
 });
 } catch (e) {}
 }, 2000);
-// 4 背包篩選
-setInterval(function () {
-try {
-var panel = document.getElementById('tab-content-panel');
-if (!panel || document.getElementById('afk-inv-filter')) return;
-var bar = document.createElement('div');
-bar.id = 'afk-inv-filter';
-bar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin:4px 0';
-['全部', '遺物', '卷軸', '強化石'].forEach(function (label) {
-var b = document.createElement('button');
-b.type = 'button'; b.textContent = label; b.className = 'btn';
-b.style.cssText = 'padding:.3em .7em;font-size:13px';
-b.onclick = function () {
-panel.querySelectorAll(':scope > *').forEach(function (row) {
-if (row === bar) return;
-var t = row.textContent || '';
-var show = label === '全部' || t.indexOf(label) >= 0 || (label === '卷軸' && t.indexOf('卷軸') >= 0);
-row.style.display = show ? '' : 'none';
-});
-};
-bar.appendChild(b);
-});
-panel.insertBefore(bar, panel.firstChild);
-} catch (e) {}
-}, 2000);
+// 4 背包篩選（全部/遺物/卷軸/強化石）已依小帆指定刪除（3.4.23）
 // 7 轉生被動 + 8 寵物傭兵加成（calcStats 後處理）
 if (typeof window.calcStats === 'function' && !window.calcStats.__afkExtras2) {
 var origCalc = window.calcStats;
