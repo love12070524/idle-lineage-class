@@ -31,6 +31,8 @@
     '巴風特': 'F', '惡魔': 'F', '狼人': 'F', '石頭高崙': 'F', '紙人': 'F', '萊肯': 'F'
   };
 
+  var ANIM_FORMS = {'安塔瑞斯':1,'林德拜爾':1,'吉爾塔斯':1,'伊弗利特':1,'冰之女王':1,'傲慢的潔尼斯女王':1,'暗殺軍王史雷佛':1,'魔獸軍王巴蘭卡':1,'法令軍王蕾雅':1,'闇黑君王':1,'血騎士':1,'魂騎士':1,'暗黑火焰戰士':1,'暗黑火焰弓箭手':1,'黑暗復仇者':1,'黑法師':1,'魔族暗殺團':1,'哈汀之影':1,'邪惡的鐮刀死神':1,'不滅的巫妖':1,'不死的木乃伊王':1,'梅杜莎':1,'奇美拉':1,'骨龍':1,'翼龍':1,'白面金毛九尾狐・玉藻':1,'暗黑思克巴女皇':1,'大地荒龍':1,'深淵之主':1,'混沌':1};
+  var FLAME_FORMS = {'烈焰死騎':1,'冰焰死騎':1,'雷焰死騎':1,'聖焰死騎':1,'血焰死騎':1,'幻紫焰死騎':1,'翡翠焰死騎':1,'櫻焰死騎':1,'暗影焰死騎':1,'星辰焰死騎':1};
   function formFolder(name) {
     try {
       var f = (typeof findPolyForm === 'function') ? findPolyForm(name) : null;
@@ -91,7 +93,8 @@
       var apply = function (img, actor) {
         if (!img || !actor) return;
         var name = (typeof _actorMorphName === 'function') ? _actorMorphName(actor) : null;
-        if (name) img.style.setProperty('filter', armorFilter(name, formLv(name)), 'important');
+        if (name && !ANIM_FORMS[name] && !/^flamedk\d+$/.test(name)) img.style.setProperty('filter', armorFilter(name, formLv(name)), 'important');
+        else if (name) img.style.removeProperty('filter');
         else img.style.removeProperty('filter');
       };
       var pimg = document.querySelector('#player-morph-sprite img.pm-body');
@@ -112,13 +115,14 @@
       var name = m[1];
       var lvM = btn.textContent.match(/Lv(\d+)/);
       var lv2 = lvM ? parseInt(lvM[1], 10) : 0;
-      btn.setAttribute('data-afk-filter', armorFilter(name, lv2));
+      btn.setAttribute('data-afk-filter', (ANIM_FORMS[name] || FLAME_FORMS[name]) ? 'none' : armorFilter(name, lv2));
       var folder = formFolder(name);
-      var img = (name === '變形怪首領') ? 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png' : 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
+      var img = (name === '變形怪首領' || ANIM_FORMS[name]) ? 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png' : 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
+      var _ff = (typeof findPolyForm === 'function') ? findPolyForm(name) : null; var _form = _ff && _ff.form;
       btn.innerHTML =
         '<span class="afk-poly-imgwrap"><img src="' + img + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'assets/classanim/royal_m/idle_0.png\';}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
-        '<span class="afk-poly-name">' + name + '</span>';
+        '<span class="afk-poly-name ' + ((_form && _form.c) || '') + '"' + ((_form && _form._afkColor) ? ' style="color:' + _form._afkColor + '"' : '') + '>' + name + '</span>';
     });
     list.classList.add('afk-poly-grid');
   }

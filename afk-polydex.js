@@ -27,8 +27,9 @@ if (typeof MORPH_BATTLE_ALIAS !== 'undefined' && MORPH_BATTLE_ALIAS[name]) retur
 } catch (e) {}
 return name;
 }
+var ANIM_FORMS = {'安塔瑞斯':1,'林德拜爾':1,'吉爾塔斯':1,'伊弗利特':1,'冰之女王':1,'傲慢的潔尼斯女王':1,'暗殺軍王史雷佛':1,'魔獸軍王巴蘭卡':1,'法令軍王蕾雅':1,'闇黑君王':1,'血騎士':1,'魂騎士':1,'暗黑火焰戰士':1,'暗黑火焰弓箭手':1,'黑暗復仇者':1,'黑法師':1,'魔族暗殺團':1,'哈汀之影':1,'邪惡的鐮刀死神':1,'不滅的巫妖':1,'不死的木乃伊王':1,'梅杜莎':1,'奇美拉':1,'骨龍':1,'翼龍':1,'白面金毛九尾狐・玉藻':1,'暗黑思克巴女皇':1,'大地荒龍':1,'深淵之主':1,'混沌':1};
 function formImg(name) {
-if (name === '變形怪首領') return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png';
+if (name === '變形怪首領' || ANIM_FORMS[name]) return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png';
 var folder = formFolder(name);
 return 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
 }
@@ -92,7 +93,7 @@ var rec = d[f.n];
 var img = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);' +
 (rec ? '' : 'filter:grayscale(1) brightness(.45);') + '" onerror="window.__afkPolyImgErr&&window.__afkPolyImgErr(this)">';
 return '<button type="button" title="Lv' + f.lv + ' ' + f.n + (rec ? '（已變身 ' + rec.count + ' 次）' : '（未開啟,可直接變身）') + '" onclick="window.__afkPolyDexPick(\'' + f.n + '\')" style="display:inline-flex;width:72px;height:72px;margin:.15em;padding:2px;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px solid ' + (rec ? '#b45309' : '#334155') + ';border-radius:6px;background:#0f172a">' +
-img + '<span style="position:absolute;bottom:0;left:0;right:0;color:#e2e8f0;font-size:10px;background:rgba(2,6,23,.75)">' + f.n + '</span></button>';
+img + '<span class="' + (f.c || '') + '" style="position:absolute;bottom:0;left:0;right:0;' + (f._afkColor ? 'color:' + f._afkColor + ';' : 'color:#e2e8f0;') + 'font-size:10px;background:rgba(2,6,23,.75)">' + f.n + '</span></button>';
 }).join('');
 return '<div style="padding:.35em 0;border-bottom:1px solid #1e293b">' +
 '<b>Lv' + tier.min + '–' + (tier.max > 900 ? '∞' : tier.max) + '</b> ' + got + '/' + tier.forms.length +
