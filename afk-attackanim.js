@@ -37,6 +37,31 @@
     target.style.transform = (prev ? prev + ' ' : '') + 'translateX(10px)';
     setTimeout(function () { target.style.transform = prev; }, 130);
   }
+  /* 揮砍弧光跟著攻擊觸發：打在攻擊者當前目標身上（取代舊版隨機怪物弧光） */
+  function slashAt(actor) {
+    try {
+      var bv = document.getElementById('battle-view');
+      if (!bv || bv.offsetParent === null) return;
+      var r = null;
+      if (actor && actor._faceTgtUid != null && typeof _vfxSlotRect === 'function') r = _vfxSlotRect(actor._faceTgtUid);
+      if (!r || !r.width) {
+        var mobs = bv.querySelectorAll('.mob-img-wrap img:not(.mob-anim-shadow):not(.mob-anim-weapon):not(.mob-anim-weapon2):not(.npc-clan-castle-crown)');
+        if (!mobs.length) return;
+        r = mobs[0].getBoundingClientRect();
+        if (!r.width) return;
+      }
+      var arc = document.createElement('div');
+      arc.style.cssText = 'position:fixed;left:' + (r.left + r.width / 2 - 45) + 'px;top:' + (r.top + r.height / 2 - 45) +
+        'px;width:90px;height:90px;border-radius:50%;border:5px solid transparent;border-top-color:#fff7d6;border-right-color:#f5c542;' +
+        'z-index:100003;pointer-events:none;transform:rotate(-60deg);opacity:1;transition:all .22s ease-out;filter:drop-shadow(0 0 8px #f5c542)';
+      document.body.appendChild(arc);
+      requestAnimationFrame(function () {
+        arc.style.transform = 'rotate(120deg) scale(1.25)';
+        arc.style.opacity = '0';
+      });
+      setTimeout(function () { arc.remove(); }, 260);
+    } catch (e) {}
+  }
   function mobLunge() {
     var bv = document.getElementById('battle-view');
     if (!bv || bv.offsetParent === null) return;
@@ -81,16 +106,16 @@
     var dir = dirToTarget(el, actor);
     var frames = kind === 'skill' ? [
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(0px,-6px) rotate(' + (-4 * dir) + 'deg) scale(.70)', offset: 0.38 },
-      { transform: 'translate(0px,-2px) rotate(' + (3 * dir) + 'deg) scale(.71)', offset: 0.68 },
+      { transform: 'translate(0px,-8px) rotate(' + (-7 * dir) + 'deg) scale(.72)', offset: 0.38 },
+      { transform: 'translate(' + (6 * dir) + 'px,-2px) rotate(' + (6 * dir) + 'deg) scale(.73)', offset: 0.68 },
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
     ] : [
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(' + (-3 * dir) + 'px,-4px) rotate(' + (-10 * dir) + 'deg) scale(.68)', offset: 0.32 },
-      { transform: 'translate(' + (10 * dir) + 'px,2px) rotate(' + (9 * dir) + 'deg) scale(.68)', offset: 0.60 },
+      { transform: 'translate(' + (-6 * dir) + 'px,-6px) rotate(' + (-16 * dir) + 'deg) scale(.70)', offset: 0.32 },
+      { transform: 'translate(' + (16 * dir) + 'px,3px) rotate(' + (14 * dir) + 'deg) scale(.70)', offset: 0.60 },
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
     ];
-    var dur = kind === 'skill' ? 380 : 340;
+    var dur = kind === 'skill' ? 420 : 380;
     imgs.forEach(function (im) {
       try { if (im.getAnimations) im.getAnimations().forEach(function (a) { try { a.cancel(); } catch (e) {} }); } catch (e) {}
       if (im.animate) {
@@ -140,6 +165,66 @@
       }
     } catch (e) {}
   }
+  /* 朝向守衛（3.4.17）：核心每幀重算朝向，朝向資料夾未探測完成時 apply 直接 return，
+   * sprite 凍結在上一幀、只剩轉向（小帆影片實況）。守衛三件事：
+   * ① 攻擊/施法進行中鎖定朝向，讓揮砍在同一朝向播完；
+   * ② 朝向變更至少間隔 300ms，擋掉目標邊界抖動造成的連續轉向；
+   * ③ 新朝向資料夾未探測完成時先不轉向（背景探測，好了再轉），sprite 不凍結。 */
+  function installFacingGuard() {
+    try {
+      if (typeof window._classFacing8 !== 'function' || window._classFacing8.__afkSwing) return;
+      var origF = window._classFacing8;
+      window._classFacing8 = function (who, el) {
+        try {
+          var cur = (who && who._faceD != null) ? who._faceD : 2;
+          if (typeof player !== 'undefined' && who === player && typeof _pmState !== 'undefined' && _pmState && (_pmState.act === 'attack' || _pmState.act === 'skill')) return cur;
+          if (who && who._slot != null && typeof _allySpriteStates !== 'undefined' && _allySpriteStates) {
+            var st = _allySpriteStates[String(who._slot)];
+            if (st && (st.act === 'attack' || st.act === 'skill')) return cur;
+          }
+          var cand = origF.apply(this, arguments);
+          if (cand === cur) return cand;
+          var now = Date.now();
+          if (who._afkFaceT && now - who._afkFaceT < 300) { who._faceD = cur; return cur; }
+          if (typeof _actorBattleForm === 'function' && typeof _morphBattleCache !== 'undefined') {
+            var allyGrp = false;
+            if (who && who._slot != null && typeof player !== 'undefined' && player && player.allies) {
+              allyGrp = player.allies.findIndex(function (a) { return a === who; }) > 0;
+            }
+            var form = _actorBattleForm(who, allyGrp);
+            if (form) {
+              var a = _morphBattleCache[form.key];
+              if (a === undefined && typeof _battleSpriteProbe === 'function') _battleSpriteProbe(form);
+              if (!a || a === 'probing') { who._faceD = cur; return cur; }
+            }
+          }
+          who._afkFaceT = now;
+          return cand;
+        } catch (e) {
+          try { return origF.apply(this, arguments); } catch (e2) { return (who && who._faceD != null) ? who._faceD : 2; }
+        }
+      };
+      window._classFacing8.__afkSwing = true;
+    } catch (e) {}
+  }
+  /* 預探測全部朝向資料夾：進戰鬥後背景把 8 朝向（變身 3 朝向）都探測完，
+   * 之後轉向即時生效、不再凍結。探測走核心 _battleSpriteProbe，圖由 SW 快取。 */
+  function warmProbeActor(actor, allyGrp) {
+    try {
+      if (!actor || typeof _actorBattleForm !== 'function' || typeof _morphBattleCache === 'undefined' || typeof _battleSpriteProbe !== 'function') return;
+      var save = actor._faceD;
+      var seen = {};
+      for (var d = 0; d < 8; d++) {
+        actor._faceD = d;
+        var form = _actorBattleForm(actor, allyGrp);
+        if (!form || seen[form.key]) continue;
+        seen[form.key] = 1;
+        if (_morphBattleCache[form.key] === undefined) _battleSpriteProbe(form);
+      }
+      actor._faceD = save;
+    } catch (e) {}
+  }
+  var warmTick = 0;
   function fastFrames() {
     if (document.hidden) return;
     try { if (typeof catchupActive === 'function' && catchupActive()) return; } catch (e) {}
@@ -147,6 +232,14 @@
     try { if (typeof window._playerMorphApply === 'function') window._playerMorphApply(); } catch (e) {}
     try { if (typeof window._allySpritesApply === 'function') window._allySpritesApply(); } catch (e) {}
     pollActions();
+    if (++warmTick % 33 === 0) {
+      try {
+        if (typeof player !== 'undefined' && player) {
+          warmProbeActor(player, false);
+          (player.allies || []).forEach(function (a, i) { warmProbeActor(a, i > 0); });
+        }
+      } catch (e) {}
+    }
   }
   function installTriggerMotion() {
     try {
@@ -163,7 +256,9 @@
             if ((k === 'attack' || k === 'skill') && typeof _pmState !== 'undefined' && _pmState && _pmState.act !== 'death' && _pmState.el) {
               lastPlayerT = _pmState.t;
               lastPlayerAct = k;
-              runMotion(_pmState.el, k, (typeof player !== 'undefined' ? player : null));
+              var pl = (typeof player !== 'undefined' ? player : null);
+              runMotion(_pmState.el, k, pl);
+              if (k === 'attack') slashAt(pl);
             }
           } catch (e) {}
           return r;
@@ -186,6 +281,7 @@
                 seen.actT = st.t;
                 seen.actKind = k;
                 runMotion(st.el, k, ally);
+                if (k === 'attack') slashAt(ally);
               }
             }
           } catch (e) {}
@@ -214,7 +310,7 @@
       '#battle-view #player-morph-sprite,#battle-view .party-sprite{transition:none}' +
       '#battle-view #player-morph-sprite img,#battle-view .party-sprite img{transform:scale(.65);transform-origin:bottom center}';
     document.head.appendChild(s);
-    setInterval(slash, 1100);
+    // 揮砍弧光已改由攻擊觸發（slashAt），不再隨機出現。
     // 定點站位：角色與傭兵不走動（原走路 interval 已移除）。清掉可能殘留的位移 transform，站位回核心固定位置。
     document.querySelectorAll('#battle-view #player-morph-sprite, #battle-view .party-sprite').forEach(function (sp) {
       sp.style.transform = '';
@@ -222,6 +318,7 @@
     // 抬手揮刀/施法動作：逐幀取樣＋每幀下限＋原地出手動作（站位不變）。
     installFrameFloor();
     installTriggerMotion();
+    installFacingGuard();
     setInterval(fastFrames, 30);
     setInterval(mobLunge, 1700);
     console.log(TAG + ' hooks OK — 攻擊型態動畫已啟用。');
