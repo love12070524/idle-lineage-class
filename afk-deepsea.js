@@ -30,8 +30,15 @@ DB.mobs[m.id] = {
 n: m.n, lv: m.lv, s: 'L', beh: '主動', race: m.race, e: 'water', boss:!!m.boss,
 hp: m.hp, ac: m.ac, mr: m.mr, exp: m.exp, goldMin: m.gold[0], goldMax: m.gold[1],
 atkSpd: 2, dmg: m.dmg, db: m.db, hit: m.hit,
-img: 'assets/icons/monsters/' + m.img + '.png'
+img: 'assets/anim/' + m.img + '/idle_0.png'
 };
+// 借用既有怪的動畫資料夾（共用 alias）：自身名進動畫總閘＋影子名單，戰鬥才有圖
+try {
+if (typeof MOB_ANIM_NAMES !== 'undefined') MOB_ANIM_NAMES.add(m.n);
+if (typeof MOB_ANIM_ALIAS !== 'undefined') MOB_ANIM_ALIAS[m.n] = m.img;
+if (typeof MOB_ANIM_SPRITE_SHADOW !== 'undefined' && MOB_ANIM_SPRITE_SHADOW.has(m.img)) MOB_ANIM_SPRITE_SHADOW.add(m.n);
+if (typeof MOB_ANIM_8DIR !== 'undefined' && MOB_ANIM_8DIR.has(m.img)) MOB_ANIM_8DIR.add(m.n);
+} catch (e) {}
 });
 if (!DB.maps[MAP_ID]) DB.maps[MAP_ID] = MOBS.map(function (m) { return m.id;});
 } catch (e) {}
