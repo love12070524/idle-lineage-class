@@ -19,6 +19,28 @@ function rb() { try { return Math.min(MAX_REBIRTH, Math.max(0, (player && player
 function title(n) { for (var i = 0; i < TITLES.length; i++) if (n >= TITLES[i][0]) return TITLES[i][1]; return '';}
 function enabled() { return true; } // 永久生效，不設開關
 
+
+// 傭兵同步轉生：隊長轉生後，傭兵跟著轉生（等級回到 1、轉生次數與加成同步），
+// 不再停在轉生前的 100 級。傭兵累積經驗先結算回來源角色，不會遺失。
+function syncAllies() {
+try {
+if (!player || !Array.isArray(player.allies)) return;
+var n = rb();
+if (n <= 0) return;
+player.allies.forEach(function (a) {
+if (!a || ((a.rebirth | 0) >= n)) return;
+try { if (typeof _settleAllyExp === 'function') _settleAllyExp(a, 'rebirth'); } catch (e) {}
+a.rebirth = n;
+a.lv = 1;
+a.exp = 0;
+a._expGained = 0;
+try { if (typeof _allyLevelRecompute === 'function') _allyLevelRecompute(a); } catch (e) {}
+a.curHp = a.mhp; a.mp = a.mmp;
+logSys('<span class="text-yellow-300">傭兵「' + (a._allyName || a.name || '') + '」跟著轉生，等級回到 ' + a.lv + '。</span>');
+});
+} catch (e) {}
+}
+
 function doRebirth() {
 if (!player || player.lv < 100 || rb() >= MAX_REBIRTH) return;
 player.rebirth = rb() + 1;
@@ -27,6 +49,7 @@ player.exp = 0;
 player.bonus = (player.bonus || 0) + BONUS_PTS;
 if (typeof calcStats === 'function') calcStats();
 player.hp = player.mhp; player.mp = player.mmp;
+syncAllies();
 logSys('<span class="text-yellow-300 font-bold text-lg">★★★ 轉生成功！第 ' + player.rebirth + ' 轉★★★</span>');
 logSys('<span class="text-slate-300">等級回到 1，獲得永久 +' + BONUS_PTS + ' 配點；累積獎勵：經驗+' + player.rebirth * 25 +
 '%、HP/MP+' + player.rebirth * 3 + '%、傷害/命中+' + player.rebirth + '、掉寶+' + player.rebirth * 2 + '%。</span>');
@@ -74,6 +97,7 @@ window.calcStats = function () {
 var r = origCalc.apply(this, arguments);
 try {
 var n = enabled()? rb(): 0;
+if (n > 0 && player && Array.isArray(player.allies)) syncAllies();
 if (n > 0 && player && player.d) {
 player.d.extraDmg = (player.d.extraDmg || 0) + n;
 player.d.extraHit = (player.d.extraHit || 0) + n;
@@ -104,6 +128,27 @@ return Math.min(1, origDrop.apply(this, arguments) * (1 + 0.02 * n));
 };
 window.partyDropRate.__afkRebirth = true;
 }
+
+// 新招募/刷新的傭兵也同步隊長轉生狀態，避免一招募就跳回 100 級
+if (typeof window.buildAlly === 'function' && !window.buildAlly.__afkRebirth) {
+var origBuildAlly = window.buildAlly;
+window.buildAlly = function () {
+var a = origBuildAlly.apply(this, arguments);
+try {
+if (a && player && rb() > 0 && ((a.rebirth | 0) < rb())) {
+a.rebirth = rb();
+a.lv = 1;
+a.exp = 0;
+a._expGained = 0;
+if (typeof _allyLevelRecompute === 'function') _allyLevelRecompute(a);
+a.curHp = a.mhp; a.mp = a.mmp;
+}
+} catch (e) {}
+return a;
+};
+window.buildAlly.__afkRebirth = true;
+}
+
 try {
 var town = DB.towns && DB.towns.town_sherine;
 if (town && !town.npcs.some(function (x) { return x.id === 'npc_rebirth'; })) {

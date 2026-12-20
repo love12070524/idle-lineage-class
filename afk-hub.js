@@ -50,6 +50,9 @@ var CATS = [
 { n: '🏟 競技場', d: '連戰 10 隻頭目，通關領 500 惡搞幣＋稱號', go: function () { goMap('afk_arena'); } },
 { n: '🌊 深海遺跡', d: '65 級新地圖，新怪與新遺物', go: function () { goMap('afk_deepsea'); } },
 { n: '冰封王座', d: '80 級新地圖，新怪與新遺物', go: goMap('afk_ice') },
+{ n: '雷霆天穹', d: '85 級新地圖，雷鳥與風暴之王、新遺物', go: goMap('afk_storm') },
+{ n: '亡者墓園', d: '85 級新地圖，亡靈大軍與亡者之王、新遺物', go: goMap('afk_crypt') },
+{ n: '沙漠遺跡', d: '85 級新地圖，法老王與古代守衛、新遺物', go: goMap('afk_desert') },
 { n: '🔥 熔岩地獄', d: '75 級新地圖，新怪與新遺物', go: function () { goMap('afk_lava'); } },
 { n: '🗼 無盡試煉塔', d: '層層挑戰，紀錄最高層', go: function () { goMap('afk_tower'); } }
 ] },
