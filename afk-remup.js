@@ -25,7 +25,7 @@
   var SHARD = 'afk_inferno_shard';
   function registerShard() {
     if (typeof DB === 'undefined' || !DB.items) return false;
-    if (!DB.items[SHARD]) DB.items[SHARD] = { n: '煉獄碎片', type: 'etc', noUse: true, gachaWeight: 0, p: 0, d: '遺骸升級材料。瘋狂席琳模式怪物掉落。' };
+    if (!DB.items[SHARD]) DB.items[SHARD] = { n: '煉獄碎片', type: 'etc', img: 'assets/icons/items/時空裂痕碎片.png', noUse: true, gachaWeight: 0, p: 0, d: '遺骸升級材料。瘋狂席琳模式怪物掉落。' };
     return true;
   }
   function shardCount() { return (typeof questCountId === 'function') ? questCountId(SHARD) : 0; }
@@ -178,7 +178,7 @@
 (function(){var _k=window.killMob;if(typeof _k!=='function')return;
 window.killMob=function(mob){var r=_k.apply(this,arguments);
 try{if(mob&&mob._sherine&&typeof gainItem==='function'&&Math.random()<0.0001){
-if(typeof DB!=='undefined'&&DB.items&&!DB.items.afk_inferno_shard)DB.items.afk_inferno_shard={n:'煉獄碎片',type:'etc',noUse:true,gachaWeight:0,p:0,d:'遺骸升級材料。瘋狂席琳模式怪物掉落。'};
+if(typeof DB!=='undefined'&&DB.items&&!DB.items.afk_inferno_shard)DB.items.afk_inferno_shard={n:'煉獄碎片',type:'etc',img:'assets/icons/items/時空裂痕碎片.png',noUse:true,gachaWeight:0,p:0,d:'遺骸升級材料。瘋狂席琳模式怪物掉落。'};
 gainItem('afk_inferno_shard',1);
 if(typeof logSys==='function')logSys('<span class="text-orange-300 font-bold">✦✦ 煉獄碎片 從 '+mob.n+' 的殘骸中浮現！✦✦</span>');
 }}catch(e){}

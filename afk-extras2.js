@@ -115,6 +115,13 @@ if (typeof saveGame === 'function') saveGame();
 } catch (e) {}
 };
 function init() {
+// 0 缺圖修補：無專屬圖示的技能借用相近既有圖示（2026-12-20 圖檔稽核）
+try {
+var SKILL_IMG = { sk_fireball_burst: '燃燒的火球', sk_darkwave: '黑闇之影', sk_relic_stun: '衝擊之暈', sk_relic_freeze: '冰錐', sk_relic_paralyze: '毒咒', sk_relic_silence: '沉睡之霧', sk_relic_slow: '緩速術', sk_relic_stone: '幻覺：鑽石高崙', sk_relic_broken: '破壞盔甲', sk_holy_lightning: '極道落雷', sk_demon_kiss: '吸血鬼之吻', sk_revenge_spike: '泰坦：岩石', sk_earth_collapse: '地裂術' };
+Object.keys(SKILL_IMG).forEach(function (id) {
+if (typeof DB !== 'undefined' && DB.skills && DB.skills[id] && !DB.skills[id].img) DB.skills[id].img = 'assets/icons/skills/' + SKILL_IMG[id] + '.png';
+});
+} catch (e) {}
 // 1 小百科補充：注入說明到小百科面板（開啟時附加）
 setInterval(function () {
 try {

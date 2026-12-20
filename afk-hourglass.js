@@ -43,7 +43,7 @@ try {
 if (typeof DB !== 'undefined' && DB.items && !DB.items[ITEM_ID]) {
 DB.items[ITEM_ID] = {
 n: '離線沙漏', type: 'misc', p: 0, gachaWeight: 0, noJunk: true,
-img: 'assets/icons/items/沙漏.png', c: 'text-cyan-300',
+img: 'assets/icons/items/畢克斯的沙漏.png', c: 'text-cyan-300',
 d: '離線結算時自動消耗 1 個，離線時間 ×2（上限 24 小時）。'
 };
 }
