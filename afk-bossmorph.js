@@ -2,7 +2,7 @@
 * 圖片以 data URI 內嵌（assets/ 會被上游同步 rsync --delete，不可放自家圖）。
 * 戰鬥動畫：攔截 _probeFramesWin，對三形態回傳內嵌 idle/attack 幀；
 * skill 借 attack、walk/hurt/death 借 idle。攻擊幀為前衝＋揮擊弧光模擬。
-* 圖鑑/戒指選單圖片統一改正面（morphanim/<名>F/idle_0.png，失敗退回原圖）；
+* 圖鑑/戒指選單圖片統一改正面（morphanim/<名>2/idle_0.png，失敗退回原圖）；
 * 三隻新形態圖鑑圖直接換 data URI。永久生效，不設開關。 */
 (function () {
 'use strict';
@@ -83,11 +83,11 @@ var m = src.match(/assets\/morphanim\/([^/]+)\/idle_0\.png/);
 if (!m) return;
 var name = decodeURIComponent(m[1]);
 if (FRAMES[name]) { img.src = FRAMES[name].idle[0]; return; }
-if (/F$/.test(name) || img.dataset.afkFront) return;
+if (/[2F]$/.test(name) || img.dataset.afkFront) return;
 img.dataset.afkFront = '1';
 var origSrc = src;
 img.onerror = function () { img.onerror = null; img.src = origSrc; };
-img.src = 'assets/morphanim/' + encodeURIComponent(name + 'F') + '/idle_0.png';
+img.src = 'assets/morphanim/' + encodeURIComponent(name + '2') + '/idle_0.png';
 } catch (e) {}
 }
 function watchImgs() {

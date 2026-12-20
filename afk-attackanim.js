@@ -51,8 +51,8 @@
         if (!r.width) return;
       }
       var arc = document.createElement('div');
-      arc.style.cssText = 'position:fixed;left:' + (r.left + r.width / 2 - 45) + 'px;top:' + (r.top + r.height / 2 - 45) +
-        'px;width:90px;height:90px;border-radius:50%;border:5px solid transparent;border-top-color:#fff7d6;border-right-color:#f5c542;' +
+      arc.style.cssText = 'position:fixed;left:' + (r.left + r.width / 2 - 55) + 'px;top:' + (r.top + r.height / 2 - 55) +
+        'px;width:110px;height:110px;border-radius:50%;border:6px solid transparent;border-top-color:#fff7d6;border-right-color:#f5c542;' +
         'z-index:100003;pointer-events:none;transform:rotate(-60deg);opacity:1;transition:all .22s ease-out;filter:drop-shadow(0 0 8px #f5c542)';
       document.body.appendChild(arc);
       requestAnimationFrame(function () {
@@ -60,6 +60,21 @@
         arc.style.opacity = '0';
       });
       setTimeout(function () { arc.remove(); }, 260);
+      // 第二道弧光延遲 90ms 補上，讓揮砍軌跡更明顯
+      setTimeout(function () {
+        try {
+          var arc2 = document.createElement('div');
+          arc2.style.cssText = 'position:fixed;left:' + (r.left + r.width / 2 - 45) + 'px;top:' + (r.top + r.height / 2 - 45) +
+            'px;width:90px;height:90px;border-radius:50%;border:5px solid transparent;border-top-color:#ffffff;border-right-color:#fbbf24;' +
+            'z-index:100003;pointer-events:none;transform:rotate(-90deg);opacity:1;transition:all .2s ease-out;filter:drop-shadow(0 0 6px #fbbf24)';
+          document.body.appendChild(arc2);
+          requestAnimationFrame(function () {
+            arc2.style.transform = 'rotate(90deg) scale(1.2)';
+            arc2.style.opacity = '0';
+          });
+          setTimeout(function () { arc2.remove(); }, 240);
+        } catch (e) {}
+      }, 90);
     } catch (e) {}
   }
   function mobLunge() {
@@ -106,16 +121,16 @@
     var dir = dirToTarget(el, actor);
     var frames = kind === 'skill' ? [
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(0px,-8px) rotate(' + (-7 * dir) + 'deg) scale(.72)', offset: 0.38 },
-      { transform: 'translate(' + (6 * dir) + 'px,-2px) rotate(' + (6 * dir) + 'deg) scale(.73)', offset: 0.68 },
+      { transform: 'translate(0px,-10px) rotate(' + (-9 * dir) + 'deg) scale(.74)', offset: 0.38 },
+      { transform: 'translate(' + (8 * dir) + 'px,-2px) rotate(' + (8 * dir) + 'deg) scale(.75)', offset: 0.68 },
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
     ] : [
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 0 },
-      { transform: 'translate(' + (-6 * dir) + 'px,-6px) rotate(' + (-16 * dir) + 'deg) scale(.70)', offset: 0.32 },
-      { transform: 'translate(' + (16 * dir) + 'px,3px) rotate(' + (14 * dir) + 'deg) scale(.70)', offset: 0.60 },
+      { transform: 'translate(' + (-8 * dir) + 'px,-8px) rotate(' + (-21 * dir) + 'deg) scale(.72)', offset: 0.32 },
+      { transform: 'translate(' + (21 * dir) + 'px,4px) rotate(' + (18 * dir) + 'deg) scale(.72)', offset: 0.60 },
       { transform: 'translate(0px,0px) rotate(0deg) scale(.65)', offset: 1 }
     ];
-    var dur = kind === 'skill' ? 420 : 380;
+    var dur = kind === 'skill' ? 460 : 420;
     imgs.forEach(function (im) {
       try { if (im.getAnimations) im.getAnimations().forEach(function (a) { try { a.cancel(); } catch (e) {} }); } catch (e) {}
       if (im.animate) {
@@ -250,6 +265,18 @@
             // 受擊保護：攻擊/施法開始後 420ms 內的受擊先擋下，讓抬手幀先播出來；
             // 已有排隊中的攻擊（pendAtk）時也擋下受擊重啟，否則 hurt 一直重播、排隊攻擊永遠輪不到
             if (k === 'hurt' && typeof _pmState !== 'undefined' && _pmState && (((_pmState.act === 'attack' || _pmState.act === 'skill') && (Date.now() - _pmState.t) < 420) || _pmState.pendAtk)) return;
+            // 重啟守衛（3.4.19）：高攻速/連續施法時核心每次觸發都重啟動畫計時，
+            // 揮砍還沒播到抬手幀就被下一刀重啟、永遠只看到起手幀。同動作未播完
+            // （攻擊 430ms／施法 550ms 內）不重啟，讓這一刀完整播完抬手→揮下。
+            if (typeof _pmState !== 'undefined' && _pmState && _pmState.el && _pmState.act === k && (k === 'attack' || k === 'skill')) {
+              var holdMs = k === 'attack' ? 430 : 550;
+              if ((Date.now() - _pmState.t) < holdMs) {
+                var pl0 = (typeof player !== 'undefined' ? player : null);
+                runMotion(_pmState.el, k, pl0);
+                if (k === 'attack') slashAt(pl0);
+                return;
+              }
+            }
           } catch (e) {}
           var r = origP.apply(this, arguments);
           try {
@@ -270,6 +297,20 @@
       if (typeof window._allySpriteTrigger === 'function' && !window._allySpriteTrigger.__afkSwing) {
         var origA = window._allySpriteTrigger;
         window._allySpriteTrigger = function (ally, k, skId) {
+          try {
+            // 重啟守衛（傭兵版）：同動作未播完不重啟，讓揮砍完整播完
+            if (ally && ally._slot != null && typeof _allySpriteStates !== 'undefined' && _allySpriteStates) {
+              var st0 = _allySpriteStates[String(ally._slot)];
+              if (st0 && st0.el && st0.act === k && (k === 'attack' || k === 'skill')) {
+                var holdMs0 = k === 'attack' ? 430 : 550;
+                if ((Date.now() - st0.t) < holdMs0) {
+                  runMotion(st0.el, k, ally);
+                  if (k === 'attack') slashAt(ally);
+                  return;
+                }
+              }
+            }
+          } catch (e) {}
           var r = origA.apply(this, arguments);
           try {
             if ((k === 'attack' || k === 'skill') && ally && ally._slot != null && typeof _allySpriteStates !== 'undefined' && _allySpriteStates) {
@@ -297,7 +338,7 @@
         var orig = window._atkFrameMs;
         window._atkFrameMs = function (intervalSec, seqLen) {
           var v = orig.apply(this, arguments);
-          return Math.max(65, Math.min(125, v));
+          return Math.max(80, Math.min(125, v));
         };
         window._atkFrameMs.__afkSwing = true;
       }

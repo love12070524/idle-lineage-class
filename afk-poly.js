@@ -106,8 +106,13 @@ f._afkHpPct = st.hpPct;
 
 function formImg(name) {
 if (name === '變形怪首領') return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png'; // 無 morphanim 資料夾，用怪物原圖
-return 'assets/morphanim/' + encodeURIComponent(EXTRA_IMG[name] || name) + '/idle_0.png';
+// 圖鑑/變卷圖案統一轉正面：morphanim 三方向中「2」夾為正面（實圖驗證），失敗退回原夾
+return 'assets/morphanim/' + encodeURIComponent((EXTRA_IMG[name] || name) + '2') + '/idle_0.png';
 }
+window.__afkPolyImgErr = function (img) {
+if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = img.src.replace(/2\/idle_0\.png/, '/idle_0.png'); }
+else img.style.visibility = 'hidden';
+};
 function formTip(f, st) {
 return f.n + ' Lv' + f.lv + '｜傷害+' + st.dmg + ' 命中+' + st.hit +
 (st.ac ? ' AC' + st.ac : '') + (st.mr ? ' MR+' + st.mr : '') +
@@ -177,24 +182,24 @@ var tiles = tier.forms.map(function (f) {
 var rec = d[f.n];
 if (rec) rareTotal += rec.rare || 0;
 var img = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);' +
-(rec ? '' : 'filter:grayscale(1) brightness(.35);') + '" onerror="this.style.visibility=\'hidden\'">';
+(rec ? '' : 'filter:grayscale(1) brightness(.35);') + '" onerror="window.__afkPolyImgErr&&window.__afkPolyImgErr(this)">';
 if (!rec) {
 // 未開啟也列出名稱與圖示,可直接指定變身(變後自動解鎖)
-var img2 = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4)" onerror="this.style.visibility=\'hidden\'">';
+var img2 = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4)" onerror="window.__afkPolyImgErr&&window.__afkPolyImgErr(this)">';
 return '<button type="button" title="' + formTip(f, st) + '（未開啟,可直接變身）" onclick="window.__afkPolyPick(\'' + f.n + '\')" style="display:inline-flex;width:72px;height:72px;margin:.15em;padding:2px;align-items:center;justify-content:center;border:1px dashed #475569;border-radius:8px;background:#0f172a;position:relative;overflow:hidden;cursor:pointer">' + img2 +
 '<span style="position:absolute;bottom:0;left:0;right:0;color:#e2e8f0;font-size:10px;background:rgba(2,6,23,.75)">' + f.n + '</span></button>';
 }
 var canUse = true; // 全部形態可指定,不限等級/武器
 var tile = '<button type="button" title="' + formTip(f, st) + '" ' + (canUse ? '' : 'disabled') +
 ' onclick="window.__afkPolyPick(\'' + f.n + '\')" style="display:inline-flex;width:72px;height:72px;margin:.15em;padding:2px;align-items:center;justify-content:center;border:1px solid #334155;border-radius:8px;background:#0f172a;position:relative;overflow:hidden;cursor:pointer">' + img + '</button>';
-var rareImg = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);filter:sepia(1) saturate(3) hue-rotate(-15deg) brightness(1.15) drop-shadow(0 0 6px #facc15)" onerror="this.style.visibility=\'hidden\'">';
+var rareImg = '<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);filter:sepia(1) saturate(3) hue-rotate(-15deg) brightness(1.15) drop-shadow(0 0 6px #facc15)" onerror="window.__afkPolyImgErr&&window.__afkPolyImgErr(this)">';
 if (rec.rare) {
 tile += '<button type="button" title="✨稀有・' + formTip(f, st) + '（加成翻倍）｜稀有×' + rec.rare + '" ' + (canUse ? '' : 'disabled') +
 ' onclick="window.__afkPolyPick(\'' + f.n + '\',1)" style="display:inline-flex;width:72px;height:72px;margin:.15em;padding:2px;align-items:center;justify-content:center;border:2px solid #facc15;border-radius:8px;background:#422006;position:relative;overflow:hidden;cursor:pointer">' + rareImg +
 '<span style="position:absolute;top:0;right:2px;color:#facc15;font-size:11px">✨' + rec.rare + '</span></button>';
 } else {
 tile += '<span title="✨稀有・？？？" style="display:inline-flex;width:72px;height:72px;margin:.15em;align-items:center;justify-content:center;border:1px dashed #713f12;border-radius:8px;background:#020617;position:relative;overflow:hidden">' +
-'<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);filter:grayscale(1) brightness(.25) sepia(1)" onerror="this.style.visibility=\'hidden\'">' +
+'<img src="' + formImg(f.n) + '" alt="" style="width:64px;height:64px;object-fit:contain;image-rendering:pixelated;transform:scale(2.4);filter:grayscale(1) brightness(.25) sepia(1)" onerror="window.__afkPolyImgErr&&window.__afkPolyImgErr(this)">' +
 '<span style="position:absolute;color:#a16207;font-weight:bold">✨？</span></span>';
 }
 return tile;
@@ -403,7 +408,7 @@ try {
 var uid = arguments[0];
 function tile(f) {
 return '<button type="button" title="Lv' + f.lv + ' ' + f.n + '" onclick="confirmPolySelect(\'' + uid + '\',\'' + f.n + '\')" style="display:inline-flex;width:23%;aspect-ratio:1;margin:1%;padding:2px;align-items:center;justify-content:center;border:1px dashed #7c5a3a;border-radius:10px;background:#2a2320;position:relative;overflow:hidden;cursor:pointer;vertical-align:top">' +
- '<img src="' + formImg(f.n) + '" alt="" style="width:88%;height:88%;object-fit:contain;image-rendering:pixelated;transform:scale(1.9)' + '" onerror="this.style.visibility=\'hidden\'">' +
+ '<img src="' + formImg(f.n) + '" alt="" style="width:88%;height:88%;object-fit:contain;image-rendering:pixelated;transform:scale(1.9)' + '" onerror="window.__afkPolyImgErr&&window.__afkPolyImgErr(this)">' +
 '<span style="position:absolute;bottom:0;left:0;right:0;color:#e2e8f0;font-size:11px;line-height:1.5;background:rgba(2,6,23,.8)">Lv' + f.lv + ' ' + f.n + '</span></button>';
 }
 var html = '';
