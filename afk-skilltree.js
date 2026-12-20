@@ -25,8 +25,9 @@ var LINES = [
 function rb() { try { return Math.min(10, Math.max(0, (player && player.rebirth) | 0)); } catch (e) { return 0; } }
 function totalPts() {
 try {
-if (!player || rb() < 1) return 0;
-return (rb() - 1) * 99 + Math.max(0, (player.lv | 0) - 1);
+if (!player) return 0;
+var base = rb() < 1 ? 0 : (rb() - 1) * 99 + Math.max(0, (player.lv | 0) - 1);
+return base + ((player.afkSkillBonus | 0) || 0); // 管理員額外點數
 } catch (e) { return 0; }
 }
 function alloc() { if (!player.afkSkillTree) player.afkSkillTree = {}; return player.afkSkillTree; }

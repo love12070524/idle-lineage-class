@@ -113,25 +113,7 @@ if (el) el.innerHTML = panelHTML();
 window.__afkSetBonusClose = function () { if (overlay) overlay.style.display = 'none'; };
 
 function addEntry() {
-try {
-var panel = document.getElementById('tab-content-panel');
-if (!panel || !panel.parentNode) return;
-if (document.getElementById('afk-setbonus-entry')) return;
-var row = document.getElementById('afk-daily-row');
-if (!row) {
-row = document.createElement('div');
-row.id = 'afk-daily-row';
-row.style.cssText = 'display:flex;gap:6px;margin:6px 0';
-panel.parentNode.insertBefore(row, panel);
-}
-var b = document.createElement('button');
-b.id = 'afk-setbonus-entry';
-b.type = 'button';
-b.textContent = '🧩 套裝收集';
-b.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #6d28d9;background:linear-gradient(180deg,#3b0764,#1e1b4b);color:#ddd6fe;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
-b.addEventListener('click', function () { window.__afkSetBonusOpen(); });
-row.appendChild(b);
-} catch (e) {}
+// 入口改由「新功能」總覽頁（收集區）進入，不再占分頁列按鈕列（小帆 2026-12-20：按鈕太多很亂）
 }
 
 function init() {

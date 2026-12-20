@@ -76,23 +76,17 @@ window.__afkHubClose = function () { if (overlay) overlay.style.display = 'none'
 
 function addEntry() {
 try {
-var panel = document.getElementById('tab-content-panel');
-if (!panel || !panel.parentNode) return;
-if (document.getElementById('afk-hub-entry')) return;
-var row = document.getElementById('afk-daily-row');
-if (!row) {
-row = document.createElement('div');
-row.id = 'afk-daily-row';
-row.style.cssText = 'display:flex;gap:6px;margin:6px 0';
-panel.parentNode.insertBefore(row, panel);
-}
+// 入口做成分頁列的一個分頁（小帆 2026-12-20：分頁列下方按鈕列只留技能樹，其餘歸類到總覽頁）
+var bar = document.querySelector('.tab-bar');
+if (!bar || document.getElementById('afk-hub-entry')) return;
 var b = document.createElement('button');
 b.id = 'afk-hub-entry';
 b.type = 'button';
+b.className = 'btn text-base py-2 font-bold px-0';
+b.style.cssText = 'background:linear-gradient(135deg,#451a03 0%,#b45309 28%,#78350f 52%,#92400e 76%,#451a03 100%);color:#fde68a;border-color:#b45309';
 b.textContent = '新功能';
-b.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #b45309;background:linear-gradient(180deg,#451a03,#78350f);color:#fde68a;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
 b.addEventListener('click', function () { window.__afkHubOpen(); });
-row.insertBefore(b, row.firstChild);
+bar.appendChild(b);
 } catch (e) {}
 }
 

@@ -130,21 +130,7 @@ b.textContent = '📋 每日任務';
 b.addEventListener('click', function () { window.__afkDailyOpen(); });
 menu.appendChild(b);
 }
-// 遊戲內：分頁列下方按鈕列
-var panel = document.getElementById('tab-content-panel');
-if (panel && panel.parentNode && !document.getElementById('afk-daily-ingame-btn')) {
-var row = document.createElement('div');
-row.id = 'afk-daily-row';
-row.style.cssText = 'display:flex;gap:6px;margin:6px 0';
-var b2 = document.createElement('button');
-b2.id = 'afk-daily-ingame-btn';
-b2.type = 'button';
-b2.textContent = '📋 每日任務';
-b2.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #0e7490;background:linear-gradient(180deg,#164e63,#0c2a3a);color:#a5f3fc;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
-b2.addEventListener('click', function () { window.__afkDailyOpen(); });
-row.appendChild(b2);
-panel.parentNode.insertBefore(row, panel);
-}
+// 遊戲內入口改由「新功能」總覽頁（每日區）進入，不再占分頁列按鈕列（小帆 2026-12-20：按鈕太多很亂）
 } catch (e) {}
 }
 

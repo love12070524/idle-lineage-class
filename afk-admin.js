@@ -84,6 +84,7 @@
       '24 任務全部完成\n' +
       '25 成就稱號全開（神話）\n' +
       '26 全部全滿（以上全做）\n' +
+      '27 技能樹點數（額外 ' + (player.afkSkillBonus || 0) + ' 點，目前可用 ' + ((typeof window.__afkSkillTreeInfo === 'function') ? window.__afkSkillTreeInfo().avail : '?') + '）\n' +
       '輸入數字選擇：');
     if (!choice) return;
     var n;
@@ -161,7 +162,8 @@
         player.hp = player.mhp; player.mp = player.mmp;
         break;
       }
-      default: alert('請輸入 1~26');
+      case '27': n = askNum('技能樹額外點數', player.afkSkillBonus || 0); if (n != null) { player.afkSkillBonus = Math.max(0, n); done('技能樹額外點數改為 ' + player.afkSkillBonus + '（目前可用 ' + ((typeof window.__afkSkillTreeInfo === 'function') ? window.__afkSkillTreeInfo().avail : '?') + '）'); } break;
+      default: alert('請輸入 1~27');
     }
   }
   function init() {
