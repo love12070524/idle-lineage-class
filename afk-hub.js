@@ -47,7 +47,7 @@ overlay.id = 'afk-hub-overlay';
 overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.72);align-items:center;justify-content:center;padding:18px';
 overlay.innerHTML =
 '<div style="background:#14161f;border:2px solid #8b6a2f;border-radius:12px;max-width:460px;width:100%;max-height:86vh;overflow-y:auto;padding:16px;color:#e2e8f0">' +
-'<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🎮 新功能總覽</h3>' +
+'<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">新功能總覽</h3>' +
 '<button type="button" class="btn" onclick="window.__afkHubClose()">關閉</button></div>' +
 '<div id="afk-hub-body" style="margin-top:.5em"></div></div>';
 overlay.addEventListener('click', function (e) { if (e.target === overlay) window.__afkHubClose(); });
@@ -89,7 +89,7 @@ panel.parentNode.insertBefore(row, panel);
 var b = document.createElement('button');
 b.id = 'afk-hub-entry';
 b.type = 'button';
-b.textContent = '🎮 新功能';
+b.textContent = '新功能';
 b.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #b45309;background:linear-gradient(180deg,#451a03,#78350f);color:#fde68a;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
 b.addEventListener('click', function () { window.__afkHubOpen(); });
 row.insertBefore(b, row.firstChild);
