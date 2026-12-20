@@ -38,13 +38,13 @@ var EXTRA_IMG = {}; EXTRA_FORMS.forEach(function (e) { EXTRA_IMG[e[0]] = e[2]; }
 function injectExtraForms() {
 try {
 if (typeof POLY_TIERS === 'undefined') return;
-var top = POLY_TIERS[POLY_TIERS.length - 1];
+var top = POLY_TIERS.find(function (t) { return t.min === 70; }) || POLY_TIERS[POLY_TIERS.length - 1];
 EXTRA_FORMS.forEach(function (e, i) {
-if (top.forms.some(function (f) { return f.n === e[0]; })) return;
+if (POLY_TIERS.some(function (t) { return t.forms.some(function (f) { return f.n === e[0]; }); })) return;
 top.forms.push({ n: e[0], lv: e[1], atk: Math.max(11, 15 - Math.floor(i / 4)), wlk: 16, cast: Math.max(7, 10 - Math.floor(i / 5)), stun: Math.max(2, 5 - Math.floor(i / 6)) });
 });
 if (typeof MORPH_BATTLE_ANIM !== 'undefined') { MORPH_BATTLE_ANIM.add('thunderdk'); MORPH_BATTLE_ANIM.add('abyssdk'); MORPH_BATTLE_ANIM.add('dantesdk'); }
-if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
+if (typeof MORPH_BATTLE_ALIAS !== 'undefined') EXTRA_FORMS.forEach(function (e) { if (window.__afkBossForms && window.__afkBossForms[e[0]]) { delete MORPH_BATTLE_ALIAS[e[0]]; } else MORPH_BATTLE_ALIAS[e[0]] = e[2]; });
 if (typeof ANIM_MANIFEST !== 'undefined') { var _ent={attack_:6,death_:7,hurt_:2,idle_:6,morph_:6,skill_:6,walk_:6}; ANIM_MANIFEST['assets/morphanim/thunderdk']=_ent; ANIM_MANIFEST['assets/morphanim/abyssdk']=_ent; ANIM_MANIFEST['assets/morphanim/dantesdk']=_ent; }
 if (typeof RANGED_POLY_FORMS !== 'undefined') RANGED_POLY_FORMS.add('絲莉安');
 } catch (err) {}
@@ -115,6 +115,7 @@ var FRONT_SFX = {
 };
 window.__afkPolyFrontSfx = FRONT_SFX;
 function formImg(name) {
+if (window.__afkBossImg) { var _bi = window.__afkBossImg(name); if (_bi) return _bi; }
 if (name === '變形怪首領') return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png'; // 無 morphanim 資料夾，用怪物原圖
 var img = EXTRA_IMG[name] || name;
 return 'assets/morphanim/' + encodeURIComponent(img + (FRONT_SFX[img] || '')) + '/idle_0.png';
@@ -124,6 +125,7 @@ if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = img.src.replace(/(2|F)\/i
 else img.style.visibility = 'hidden';
 };
 function formTip(f, st) {
+if (f.md != null || f.rd != null) st = { dmg: f.md != null ? f.md : f.rd, hit: f.mh != null ? f.mh : f.rh, ac: f.ac || 0, mr: f.mr || 0, mgd: f.mgd || 0, er: f.er || 0, hpPct: f._afkHpPct || 0 };
 return f.n + ' Lv' + f.lv + '｜傷害+' + st.dmg + ' 命中+' + st.hit +
 (st.ac ? ' AC' + st.ac : '') + (st.mr ? ' MR+' + st.mr : '') +
 (st.mgd ? ' 魔傷+' + st.mgd : '') + (st.er ? ' ER+' + st.er : '') +
@@ -310,6 +312,7 @@ var scrollPoly = (player.buffs && player.buffs.poly > 0) ? player.poly : null;
 if (scrollPoly && scrollPoly.n) { if (!scrollPoly.keepClassAppearance) name = scrollPoly.n; }
 else if (player._setPoly && player._setPoly.n && !player._setPoly.keepClassAppearance) name = player._setPoly.n;
 }
+if (name && window.__afkBossForms && window.__afkBossForms[name]) { var _bo = document.getElementById('afk-dk-fallback'); if (_bo) _bo.remove(); return; }
 if (name) {
 folder = DK_FALLBACK[name] || EXTRA_IMG[name] ||
 (typeof MORPH_BATTLE_ALIAS !== 'undefined' && MORPH_BATTLE_ALIAS[name]) || name;

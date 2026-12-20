@@ -23,26 +23,41 @@ f.mgd = st.mgd; f.er = st.er; f._afkHpPct = st.hpPct; f._afkPolyStats = true;
 }
 function addForms() {
 if (typeof POLY_TIERS === 'undefined') return;
+// afk-poly 的 EXTRA_FORMS 已有同名借圖形態（殭屍王/德雷克/辛克萊/大魔導師宙斯/巴拉卡斯），
+// 先移除同名舊形態，改放自製形態，否則圖鑑/戰鬥都會顯示借用圖、看起來沒生效。
 FORMS.forEach(function (spec) {
-var exists = POLY_TIERS.some(function (t) { return t.forms.some(function (f) { return f.n === spec.n; }); });
-if (exists) return;
-var form = { n: spec.n, lv: spec.lv, atk: spec.atk, wlk: spec.wlk, cast: spec.cast, stun: spec.stun };
-applyStats(form, spec.stats);
-if (spec.tier === '60' || spec.tier === '70') {
-var t60 = POLY_TIERS.find(function (t) { return t.min === parseInt(spec.tier, 10); });
-if (t60) t60.forms.push(form);
-} else {
-var min = parseInt(spec.tier, 10);
-var tier = POLY_TIERS.find(function (t) { return t.min === min; });
-if (!tier) {
-tier = { min: min, max: min === 90 ? 94 : 9999, color: 'text-yellow-400', forms: [] };
-POLY_TIERS.push(tier);
-POLY_TIERS.sort(function (a, b) { return a.min - b.min; });
-}
-tier.forms.push(form);
+POLY_TIERS.forEach(function (t) { t.forms = t.forms.filter(function (f) { return f.n !== spec.n; }); });
+});
+// 建立 90/95 等級帶，並把 70 帶上限收至 89，避免 getPolyTier 先命中 70 帶
+[90, 95].forEach(function (min) {
+if (!POLY_TIERS.some(function (t) { return t.min === min; })) {
+POLY_TIERS.push({ min: min, max: min === 90 ? 94 : 9999, color: 'text-yellow-400', forms: [] });
 }
 });
+POLY_TIERS.sort(function (a, b) { return a.min - b.min; });
+var t70 = POLY_TIERS.find(function (t) { return t.min === 70; });
+if (t70 && t70.max > 89) t70.max = 89;
+// 70 帶裡 lv>=90 的既有形態（變形怪首領/法利昂/雷霆死亡騎士）移到對應帶，圖鑑分段才正確
+if (t70) {
+var move = t70.forms.filter(function (f) { return f.lv >= 90; });
+t70.forms = t70.forms.filter(function (f) { return f.lv < 90; });
+move.forEach(function (f) {
+var dest = POLY_TIERS.find(function (t) { return f.lv >= t.min && f.lv <= t.max; });
+if (dest && !dest.forms.some(function (x) { return x.n === f.n; })) dest.forms.push(f);
+});
+}
+FORMS.forEach(function (spec) {
+var form = { n: spec.n, lv: spec.lv, atk: spec.atk, wlk: spec.wlk, cast: spec.cast, stun: spec.stun };
+applyStats(form, spec.stats);
+var tier = POLY_TIERS.find(function (t) { return t.min === parseInt(spec.tier, 10); });
+if (tier) tier.forms.push(form);
+});
 try { if (typeof MORPH_BATTLE_ANIM !== 'undefined') FORMS.forEach(function (s) { MORPH_BATTLE_ANIM.add(s.n); }); } catch (e) {}
+// 刪除借圖別名，戰鬥探測改走自製形態名，_probeFramesWin 才會回傳內嵌幀
+try { if (typeof MORPH_BATTLE_ALIAS !== 'undefined') FORMS.forEach(function (s) { delete MORPH_BATTLE_ALIAS[s.n]; }); } catch (e) {}
+window.__afkBossForms = {};
+FORMS.forEach(function (s) { window.__afkBossForms[s.n] = true; });
+window.__afkBossImg = function (name) { return FRAMES[name] ? FRAMES[name].idle[0] : null; };
 }
 function seqFor(name, prefix) {
 var fr = FRAMES[name]; if (!fr) return null;
@@ -83,6 +98,13 @@ var m = src.match(/assets\/morphanim\/([^/]+)\/idle_0\.png/);
 if (!m) return;
 var name = decodeURIComponent(m[1]);
 if (FRAMES[name]) { img.src = FRAMES[name].idle[0]; return; }
+// 借圖形態的圖鑑格：src 是借用夾，靠格子 title（形態名或 Lv）辨認後換自製圖
+var BORROW = { '人形殭屍2': ['殭屍王', 66], '黑騎士2': ['德雷克', 72], '黑暗騎士2': ['辛克萊', 72], '銀光法師': ['大魔導師宙斯', 80], '惡魔F': ['巴拉卡斯', 95] };
+if (BORROW[name]) {
+var tile = img.closest ? img.closest('[title]') : null;
+var tt = tile ? (tile.getAttribute('title') || '') : '';
+if (tt.indexOf(BORROW[name][0]) >= 0 || tt.indexOf('Lv' + BORROW[name][1]) >= 0) { img.src = FRAMES[BORROW[name][0]].idle[0]; return; }
+}
 if (img.dataset.afkFront) return;
 // 正面夾依 afk-poly 的逐隻對照表（3.4.20）；原夾即正面者不改圖
 var sfx = (window.__afkPolyFrontSfx && window.__afkPolyFrontSfx[name]) || '';
