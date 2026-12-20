@@ -63,7 +63,6 @@ var CATS = [
 ] },
 { n: '其他', items: [
 { n: '自訂封號', d: '設定頭上顯示的封號', go: function () { if (window.__afkTitleOpen) window.__afkTitleOpen(); } },
-{ n: '管理員面板', d: '改金幣/惡搞幣/等級/技能樹點數等', go: function () { if (window.__afkAdminOpen) window.__afkAdminOpen(); } },
 { n: '武器覺醒', d: '+15 以上武器隨機一條詞綴，300 惡搞幣', go: function () { if (window.__afkAwakenOpen) window.__afkAwakenOpen(); } },
 { n: '裝備染色', d: '裝備換顏色，50 惡搞幣', go: function () { if (window.__afkDyeOpen) window.__afkDyeOpen(); } }
 ] }

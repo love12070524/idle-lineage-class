@@ -247,7 +247,28 @@
     wrapMuls();
     var mulTimer = setInterval(function () { wrapMuls(); if (window.__afkAdminDropWrapped && window.__afkAdminExpWrapped) clearInterval(mulTimer); }, 1000);
     setTimeout(function () { clearInterval(mulTimer); }, 15000);
-    window.__afkAdminOpen = openAdmin; // 入口統一收進「新功能」總覽頁（其他區）
+    window.__afkAdminOpen = openAdmin;
+    /* 管理員入口：分頁列「新功能」旁 */
+    function addAdminTab() {
+      var bar = document.querySelector('.tab-bar');
+      if (!bar) return;
+      var exist = document.getElementById('afk-admin-entry');
+      if (exist) {
+        var hb = document.getElementById('afk-hub-entry');
+        if (hb && hb.parentNode === bar && exist.previousElementSibling !== hb) bar.insertBefore(exist, hb.nextSibling);
+        return;
+      }
+      var btn = document.createElement('button');
+      btn.id = 'afk-admin-entry';
+      btn.className = 'tab-btn';
+      btn.textContent = '管理';
+      btn.addEventListener('click', function () { openAdmin(); });
+      var hubBtn = document.getElementById('afk-hub-entry');
+      if (hubBtn && hubBtn.parentNode === bar) bar.insertBefore(btn, hubBtn.nextSibling);
+      else bar.appendChild(btn);
+    }
+    addAdminTab();
+    setInterval(addAdminTab, 1500); // 入口統一收進「新功能」總覽頁（其他區）
     window.__afkAdminApplyAll = applyAll; window.__afkAdminSetAllMode = function (v) { allMode = !!v; };
     console.log('[AFK-admin] hooks OK — 管理員面板已啟用。');
   }
