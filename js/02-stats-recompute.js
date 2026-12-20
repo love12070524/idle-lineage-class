@@ -1281,13 +1281,13 @@ function openPolySelect(uid) {
         document.body.appendChild(modal);
     }
     let listEl = modal.querySelector('#poly-modal-list');
-    // 🆕 v3.0.31 變形控制戒指：可選「自己等級（含）以下」全部變身（不再限於當前等級帶）；高等在前、同等依攻擊快慢
+    // 變形控制戒指：清單不受等級限制，全部變身可選（高等在前、同等依攻擊快慢）
     let avail = [];
     for (const t of POLY_TIERS) for (const f of t.forms) {
-        if (player.lv >= f.lv && polyFormMatchesEquippedWeapon(f)) avail.push({ f, color: t.color });
+        avail.push({ f, color: t.color });
     }
     if (hasPolyRing()) for (const f of CONTROL_ONLY_POLY_FORMS) {
-        if (player.lv >= f.lv && polyFormMatchesEquippedWeapon(f)) avail.push({ f, color: f.c || "text-yellow-400" });
+        avail.push({ f, color: f.c || "text-yellow-400" });
     }
     avail.sort((a, b) => (b.f.lv - a.f.lv) || ((a.f.atk || 0) - (b.f.atk || 0)) || a.f.n.localeCompare(b.f.n, 'zh-Hant'));
     listEl.innerHTML = avail.map(({ f, color }) =>
@@ -1307,8 +1307,8 @@ function confirmPolySelect(uid, name) {
     let item = player.inv.find(i => i.uid === uid);
     if (!item) { closePolyModal(); return; }
     let found = findPolyForm(name);
-    if (!found || player.lv < found.form.lv || (found.form.controlOnly && !hasPolyRing()) || !polyFormMatchesEquippedWeapon(found.form)) {
-        logSys(`<span class="text-red-300">目前裝備的武器無法使用此變身。</span>`);
+    if (!found || (found.form.controlOnly && !hasPolyRing())) {
+        logSys(`<span class="text-red-300">無法使用此變身。</span>`);
         closePolyModal();
         return;
     }
