@@ -24,8 +24,8 @@ var CATS = [
 { n: '🧩 收集', items: [
 { n: '🧩 套裝收集', d: '集齊套裝給永久加成', go: function () { if (window.__afkSetBonusOpen) window.__afkSetBonusOpen(); } }
 ] },
-{ n: '🌳 轉生', items: [
-{ n: '🌳 技能樹', d: '1 轉後每升 1 級 1 點，10 系自由配', go: function () { if (window.__afkSkillOpen) window.__afkSkillOpen(); } }
+{ n: '轉生', items: [
+{ n: '技能樹', d: '1 轉後每升 1 級 1 點，10 系自由配', go: function () { if (window.__afkSkillOpen) window.__afkSkillOpen(); } }
 ] }
 ];
 

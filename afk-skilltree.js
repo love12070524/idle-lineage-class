@@ -3,7 +3,7 @@
  *
  * 點數：1 轉之後每升 1 級 +1 點（總點數 = (轉生次數-1)*99 + (等級-1)，1 轉前 0 點）。
  * 10 系自由分配、可洗點：攻擊/防禦/掉寶/經驗/暴擊/速度/吸血/魔法/傭兵/吸魔。
- * 入口：分頁列下方「🌳 技能樹」按鈕。分配存 player.afkSkillTree。
+ * 入口：分頁列下方「技能樹」按鈕。分配存 player.afkSkillTree。
  * ========================================================================== */
 (function () {
 'use strict';
@@ -104,7 +104,7 @@ overlay.id = 'afk-skilltree-overlay';
 overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.72);align-items:center;justify-content:center;padding:18px';
 overlay.innerHTML =
 '<div style="background:#14161f;border:2px solid #8b6a2f;border-radius:12px;max-width:460px;width:100%;max-height:86vh;overflow-y:auto;padding:16px;color:#e2e8f0">' +
-'<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🌳 轉生技能樹</h3>' +
+'<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">轉生技能樹</h3>' +
 '<button type="button" class="btn" onclick="window.__afkSkillClose()">關閉</button></div>' +
 '<div id="afk-skilltree-body" style="line-height:1.8;margin-top:.5em"></div></div>';
 overlay.addEventListener('click', function (e) { if (e.target === overlay) window.__afkSkillClose(); });
@@ -145,7 +145,7 @@ panel.parentNode.insertBefore(row, panel);
 var b = document.createElement('button');
 b.id = 'afk-skilltree-entry';
 b.type = 'button';
-b.textContent = '🌳 技能樹';
+b.textContent = '技能樹';
 b.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #166534;background:linear-gradient(180deg,#052e16,#14532d);color:#bbf7d0;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
 b.addEventListener('click', function () { window.__afkSkillOpen(); });
 row.appendChild(b);
