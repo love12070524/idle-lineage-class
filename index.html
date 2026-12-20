@@ -7,7 +7,6 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-a877398d4da4">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -581,9 +580,9 @@
     </script>
 
     <script src="js/anim-manifest.js?v=ecc70f43fc.8.12-necro-relics"></script>
-    <script src="js/00-data.js?v=d6bc7eb358.0-1"></script>
+    <script src="js/00-data.js?v=626cb08108.0-1"></script>
 <script src="js/01-drops-config.js?v=01c84d4a3e.9-relic-stats-1"></script>
-<script src="js/02-stats-recompute.js?v=c0fcdb260d.9-inferno-2"></script>
+<script src="js/02-stats-recompute.js?v=46c5008e95.9-inferno-2"></script>
     <script src="js/03-combat-core.js?v=99f79860ff.9-inferno-2"></script>
     <script src="js/04-combat-attack.js?v=779a18a69d.9-inferno-2"></script>
 <script src="js/05-kill-progression.js?v=ea697f5f62.9-inferno-2"></script>
@@ -635,14 +634,13 @@
     <script src="afk-synccompress.js?v=00db459cfa"></script>
     <!-- afk-clanroster：血盟名冊瘦身——名冊只增不減（上限一萬筆），而野外 PVP 每生一個對手就整包讀改寫一次，越玩越慢。排在 synccompress 之後（它包 _lzSet，我們包 _clanWriteState，互不干擾） -->
     <script src="afk-clanroster.js?v=7d1358ef78"></script>
-<script src="afk-clancommon.js?v=5442e4574b"></script>
     <!-- afk-allyslim：傭兵快照瘦身——傭兵是來源角色的深拷貝，隊長存檔裡每個傭兵都各帶一份廢品標記等用不到的資料（實測佔存檔三成）。包 saveGame，存檔前清空 -->
     <script src="afk-allyslim.js?v=6b4a8e1e98"></script>
     <!-- 共用基礎：自製彈窗/確認、dex/wiki 共用資料表（其他外掛依賴，排前面） -->
     <script src="afk-ui.js?v=b90f95d216"></script>
     <script src="afk-extradata.js?v=0d4508266e"></script>
     <!-- 離線快速結算（自己 monkey-patch 包核心 saveGame/loadGame/changeMap/killMob/gainItem；搭配 maybeSpawnMobs 補丁） -->
-    <script src="afk-offline.js?v=d6849cc264"></script>
+    <script src="afk-offline.js?v=d179f4e533"></script>
     <!-- 手機版面 / 返回鍵 -->
     <script src="afk-mobile.js?v=3aa8ba2ece"></script>
     <script src="afk-backnav.js?v=a02389afc7"></script>
@@ -656,8 +654,8 @@
     <!-- 資訊頁 / 查詢頁 -->
     <script src="afk-slotinfo.js?v=903bcf7681"></script>
     <script src="afk-loadslots.js?v=a43834b125"></script>
-    <script src="afk-dex.js?v=f2bdcd0b93"></script>
-    <script src="afk-wiki.js?v=f2eb15e4b0"></script>
+    <script src="afk-dex.js?v=620d094234"></script>
+    <script src="afk-wiki.js?v=555e0c1eb7"></script>
     <!-- 設定選單 / 存檔 / 診斷 / 離線紀錄 -->
     <script src="afk-storage.js?v=302890a0df"></script>
     <!-- 整包備份／還原（本機檔案）：入口掛在 afk-storage 的設定選單裡，必須排在它之後 -->
@@ -715,7 +713,6 @@
     <!-- 詛咒卷軸一鍵弱化＋補回滿強化裝備的入口（包 openModal，批次呼叫 executeCurseDeEnhance） -->
     <!-- 防手滑賣掉裝備：①物品視窗剛開的 450ms 不吃點擊（雙擊裝備失手時第二下會打在販賣上）②賣好裝備前先問；排在 afk-cursebatch 之後＝在最外層包 openModal -->
     <script src="afk-sellguard.js?v=0cbf5f57ba"></script>
-    <script src="afk-dbltap.js?v=8999d570c0"></script>
     <!-- 手機戰鬥框下方鏡射整條狀態欄：必須排在 afk-trackinfo 之後（要含它補的追蹤／龍裔／血盟／套裝那幾格） -->
     <script src="afk-battlebuffs.js?v=35a733966e"></script>
     <!-- 手機戰鬥框下方的主動技能列：排在 afk-battlebuffs 之後 → 插入時看得到 #m-battle-buffs，才排得到它上面（那支關掉就直接接戰鬥框） -->
@@ -743,7 +740,7 @@
     <!-- afk-enhdesc：裝備說明顯示強化後目前總值（包 buildItemDescHTML） -->
     <script src="afk-enhdesc.js?v=6d47457958"></script>
     <!-- afk-rebirth：100級轉生系統（上限10轉） -->
-    <script src="afk-rebirth.js?v=955707fa38"></script>
+    <script src="afk-rebirth.js?v=89c777e7be"></script>
     <!-- afk-ancscroll：賦予武器強化卷軸（遠古/太初/永恆/不朽/祝福/詛咒，全怪物1%掉落） -->
     <script src="afk-ancscroll.js?v=1098086d97"></script>
     <!-- afk-inferno：煉獄助手（v4.0 煉獄 HUD 效率估計/低血撤退/兌換提醒）——包 infernoWorldKill/infernoUpdateHUD -->
@@ -756,10 +753,9 @@
     <script src="afk-tower.js?v=ee6d43cacf"></script>
     <script src="afk-domtower.js?v=f27ffed58f"></script>
     <script src="afk-gems.js?v=cf7e9160ad"></script>
-<script src="afk-bossmorph2.js?v=39c2683a3d"></script>
-<script src="afk-polynolimit.js?v=539def133a"></script>
+    <script src="afk-poly.js?v=82c34f6848"></script>
     <!-- afk-remup：遺骸升級（伊奧入口，上限+20） -->
-    <script src="afk-remup.js?v=0f1f3fd518"></script>
+    <script src="afk-remup.js?v=5c0b80641f"></script>
     <script src="afk-allsell.js?v=52061a02e0"></script>
     <!-- afk-partyshare：所有補助技能隊伍共享＋生命的祝福補全隊 -->
     <script src="afk-partyshare.js?v=a1345c604e"></script>
@@ -772,67 +768,36 @@
     <!-- afk-clannpc：血盟NPC常駐顯示 -->
     <script src="afk-clannpc.js?v=a170e92d52"></script>
     <script src="afk-summoncap.js?v=1c322ee071"></script>
-    <script src="afk-relics2.js?v=2290e2a459"></script>
-<script src="afk-relics3.js?v=11b98bf85b"></script>
+    <script src="afk-relics2.js?v=115e300a99"></script>
     <!-- afk-relicrate：全區遺物掉落機率 ×5 -->
     <script src="afk-relicrate.js?v=c70331daa3"></script>
     <!-- afk-relicstat：全部遺物屬性 ×2（顯示文字同步） -->
     <script src="afk-relicstat.js?v=1b41534dc1"></script>
-    <script src="afk-mobileperf.js?v=4aa4274aa0"></script>
+    <script src="afk-mobileperf.js?v=181688b543"></script>
     <script src="afk-mobileux.js?v=f7d39d510f"></script>
     <script src="afk-extras.js?v=e45c632c52"></script>
     <script src="afk-battlefx.js?v=d297198678"></script>
     <!-- afk-nogoldicon：戰鬥畫面掉落金幣黃點不顯示 -->
     <script src="afk-nogoldicon.js?v=2045aa3cb2"></script>
-    <script src="afk-battleframe.js?v=2a1edffca1"></script>
-    <script src="afk-polyimg.js?v=6e36f38baf"></script>
+    <script src="afk-attackanim.js?v=367365c396"></script>
     <script src="afk-summonsize.js?v=4ca8f38396"></script>
     <!-- afk-hastepot：二段紫+66%／三段金+100%加速藥水（雜貨商人販售） -->
     <script src="afk-hastepot.js?v=c185c0cdea"></script>
     <script src="afk-allycap.js?v=b7cd82735b"></script>
     <script src="afk-hpbar.js?v=db48528581"></script>
-    <script src="afk-title.js?v=de13ad6776"></script>
+    <script src="afk-title.js?v=72a5720cb3"></script>
     <script src="afk-mobimgfix.js?v=a3979cad96"></script>
-    <script src="afk-admin.js?v=1ce93c6e0f"></script>
-<script src="afk-framesize.js?v=205f3df5ca"></script>
-<script src="afk-statcap.js?v=1e08f9788e"></script>
-<script src="afk-allypoly.js?v=a3ca52e065"></script>
+    <script src="afk-admin.js?v=725dd1d19f"></script>
     <!-- 迷你遊戲（我方自製） -->
-<script src="afk-extras2.js?v=43836a7417"></script>
-<script src="afk-daily.js?v=8a165a7071"></script>
-<script src="afk-gacha.js?v=141bca3465"></script>
-<script src="afk-setbonus.js?v=bfc2d07256"></script>
-<script src="afk-arena.js?v=06ab4ee9ea"></script>
-<script src="afk-deepsea.js?v=089ff18ebe"></script>
-<script src="afk-lava.js?v=1aef2cdc7e"></script>
-<script src="afk-ice.js?v=4aa1b0b59f"></script>
-<script src="afk-storm.js?v=25a8ef672f"></script>
-<script src="afk-crypt.js?v=c2d5bbd078"></script>
-<script src="afk-desert.js?v=0baf3bb529"></script>
-<script src="afk-monskin.js?v=b81620a6b2"></script>
-<script src="afk-bossfx.js?v=70e7719f99"></script>
-<script src="afk-mobdex.js?v=8e2f9cbf61"></script>
-<script src="afk-wbskin.js?v=60cbfa9b4e"></script>
-<script src="afk-townbg.js?v=45ebbc07d8"></script>
-<script src="afk-skillskin.js?v=25a30779fa"></script>
-<script src="afk-awaken.js?v=9f62540498"></script>
-<script src="afk-dye.js?v=078440c3e7"></script>
-<script src="afk-mercs2.js?v=7d12ababfd"></script>
-<script src="afk-expboost.js?v=5489f1ea6a"></script>
-<script src="afk-hourglass.js?v=77ff900a68"></script>
-<script src="afk-skilltree.js?v=9cce1293fa"></script>
-<script src="afk-hub.js?v=e4d32a12b7"></script>
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
-    <script src="afk-pwa.js?v=7c99ff1108"></script>
-<script src="afk-settingsui.js?v=967ad2a20e"></script>
+    <script src="afk-pwa.js?v=bec0b1d55a"></script>
     <script src="afk-sw.js?v=0c1440decf"></script>
     <script src="afk-syncinfo.js?v=ddc2b20afe"></script>
     <script src="afk-analytics.js?v=25e209371f"></script>
     <!-- afk-castles：四城開放+統一城堡 -->
     <script src="afk-castles.js?v=c73fdec4e3"></script>
     <script src="afk-skin.js?v=977f717897"></script>
-<script src="afk-mainframe.js?v=6c97a48dfa"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
 </body>
 </html>
