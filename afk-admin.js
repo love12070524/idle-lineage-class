@@ -1,4 +1,4 @@
-/* afk-admin.js — 管理員面板：改金幣/惡搞幣/等級/經驗/配點/發道具（入口：背包分頁列下方） */
+/* afk-admin.js — 管理員面板 C+A：儀表板總覽＋分類卡片（現值/快速按鈕/發道具搜尋，入口：分頁列「管理」） */
 (function () {
   'use strict';
   function coins(delta) {
@@ -11,14 +11,6 @@
       }
       return st.diamonds || 0;
     } catch (e) { return 0; }
-  }
-  function askNum(label, cur) {
-    var v = prompt(label + '（目前 ' + cur + '）\n輸入新數值，或 +1000 / -1000 增減：', String(cur));
-    if (v == null || v.trim() === '') return null;
-    v = v.trim();
-    if (v[0] === '+' || v[0] === '-') return cur + (parseInt(v, 10) || 0);
-    var n = parseInt(v, 10);
-    return isNaN(n) ? null : n;
   }
   function done(msg) {
     try { if (typeof calcStats === 'function') calcStats(); } catch (e) {}
@@ -84,148 +76,219 @@
     return 1;
   }
   function suffix(count) { return allMode ? '（已套用 ' + count + ' 隻角色）' : ''; }
-  function openAdmin() {
-    if (typeof player === 'undefined' || !player || !player.cls) { alert('請先進入遊戲角色。'); return; }
-    var choice = prompt(
-      '🛠 管理員面板' + (allMode ? '【全角色模式：調整套用到全部 16 隻角色】' : '') + '\n' +
-      '1 金幣（目前 ' + (player.gold || 0).toLocaleString() + '）\n' +
-      '2 惡搞幣（目前 ' + coins(0) + '）\n' +
-      '3 等級（目前 ' + player.lv + '）\n' +
-      '4 經驗（目前 ' + Math.floor(player.exp || 0).toLocaleString() + '）\n' +
-      '5 配點（目前 ' + (player.statPoints || player.points || 0) + '）\n' +
-      '6 發道具（輸入道具名稱）\n' +
-      '7 回滿 HP/MP\n' +
-      '8 轉生次數（目前 ' + (player.rebirth || 0) + '）\n' +
-      '9 試煉塔最高層（目前 ' + (player.afkTowerBest || 0) + '）\n' +
-      '10 公會等級（目前 ' + ((player.afkGuild && player.afkGuild.lv) || 0) + '）\n' +
-      '11 血盟改名（目前 ' + (player.clanName || (player.afkGuild && player.afkGuild.name) || '無') + '）\n' +
-      '12 刪除血盟/公會\n' +
-      '13 全身裝備強化到上限\n' +
-      '14 發卷軸禮包（各卷軸×10）\n' +
-      '15 清空背包（保留裝備中）\n' +
-      '16 技能全滿（學會全部技能）\n' +
-      '17 六屬性全滿（各100）\n' +
-      '18 一鍵全滿（Lv100+技能+屬性+回滿）\n' +
-      '19 金幣+惡搞幣各加1億\n' +
-      '20 裝備強化全滿（背包+身上）\n' +
-      '21 寵物全滿（全型態+Lv100）\n' +
-      '22 變身圖鑑全開（含稀有）\n' +
-      '23 地圖全開（本來全開，確認）\n' +
-      '24 任務全部完成\n' +
-      '25 成就稱號全開（神話）\n' +
-      '26 全部全滿（以上全做）\n' +
-      '27 技能樹點數（額外 ' + (player.afkSkillBonus || 0) + ' 點，目前可用 ' + ((typeof window.__afkSkillTreeInfo === 'function') ? window.__afkSkillTreeInfo().avail : '?') + '）\n' +
-      '28 全角色模式：' + (allMode ? '開（調整套用到全部 16 隻角色）' : '關（只改目前角色）') + '\n' +
-      '29 單屬性設定（逐項輸入，上限100）\n' +
-      '30 掉率倍率（目前 ×' + ((player.afkDropMul) || 1) + '，點選切換 ×1/×2/×5/×10）\n' +
-      '31 經驗倍率（目前 ×' + ((player.afkExpMul) || 1) + '，點選切換 ×1/×2/×5/×10）\n' +
-      '32 怪物圖鑑全開\n' +
-      '輸入數字選擇：');
-    if (!choice) return;
-    var n;
-    switch (choice.trim()) {
-      case '1': n = askNum('金幣', player.gold || 0); if (n != null) { var c1 = apply(function (p) { p.gold = Math.max(0, n); }); done('金幣改為 ' + Math.max(0, n).toLocaleString() + suffix(c1)); } break;
-      case '2': n = askNum('惡搞幣', coins(0)); if (n != null) { coins(n - coins(0)); done('惡搞幣改為 ' + coins(0)); } break;
-      case '3': n = askNum('等級', player.lv); if (n != null) { var c3 = apply(function (p) { p.lv = Math.max(1, Math.min(100, n)); }); done('等級改為 ' + Math.max(1, Math.min(100, n)) + suffix(c3)); } break;
-      case '4': n = askNum('經驗', Math.floor(player.exp || 0)); if (n != null) { var c4 = apply(function (p) { p.exp = Math.max(0, n); }); done('經驗改為 ' + Math.max(0, n).toLocaleString() + suffix(c4)); } break;
-      case '5': n = askNum('配點', player.bonus || player.statPoints || player.points || 0); if (n != null) { var c5 = apply(function (p) { p.statPoints = Math.max(0, n); p.points = p.statPoints; p.bonus = Math.max(0, n); }); done('配點改為 ' + Math.max(0, n) + suffix(c5)); } break;
-      case '6': {
-        var name = prompt('輸入道具名稱（完整名稱）：');
-        if (!name) break;
-        var id = Object.keys(DB.items).find(function (k) { return DB.items[k].n === name.trim(); });
-        if (!id) { alert('找不到道具「' + name + '」'); break; }
-        var cnt = parseInt(prompt('數量：', '1'), 10) || 1;
-        if (typeof gainItem === 'function') gainItem(id, cnt, true);
-        done('發放 ' + name + ' ×' + cnt);
-        break;
-      }
-      case '7': { var c7 = apply(function (p) { if (p === player) { p.hp = p.mhp; p.mp = p.mmp; } else { p.hp = 999999999; p.mp = 999999999; } }); done('HP/MP 已回滿' + suffix(c7)); } break;
-      case '8': n = askNum('轉生次數', player.rebirth || 0); if (n != null) { var c8 = apply(function (p) { p.rebirth = Math.max(0, Math.min(10, n)); }); done('轉生改為 ' + Math.max(0, Math.min(10, n)) + ' 轉' + suffix(c8)); } break;
-      case '9': n = askNum('試煉塔最高層', player.afkTowerBest || 0); if (n != null) { var c9 = apply(function (p) { p.afkTowerBest = Math.max(0, n); }); done('試煉塔最高層改為 ' + Math.max(0, n) + suffix(c9)); } break;
-      case '10': n = askNum('公會等級', (player.afkGuild && player.afkGuild.lv) || 0); if (n != null) { var c10 = apply(function (p) { p.afkGuild = p.afkGuild || { name: '惡搞公會', lv: 1, exp: 0 }; p.afkGuild.lv = Math.max(1, n); }); done('公會等級改為 ' + Math.max(1, n) + suffix(c10)); } break;
-      case '11': {
-        var cn = prompt('血盟新名稱：', player.clanName || '');
-        if (cn && cn.trim()) { player.clanName = cn.trim().slice(0, 16); if (player.afkGuild) player.afkGuild.name = player.clanName; done('血盟改名為「' + player.clanName + '」'); }
-        break;
-      }
-      case '12':
-        if (confirm('確定刪除血盟/公會？')) { player.clanName = ''; player.clanId = null; player.afkGuild = null; done('血盟/公會已刪除'); }
-        break;
-      case '13': { var c13 = apply(function (p) { fullEnhance(p); }); done('全身裝備已強化到上限' + suffix(c13)); } break;
-      case '14':
-        ['scroll_relic_weapon','scroll_relic_armor','scroll_relic_acc','scroll_anc_weapon','scroll_poly'].forEach(function (id) { if (DB.items[id] && typeof gainItem === 'function') gainItem(id, 10, true); });
-        done('卷軸禮包已發放（各×10）'); break;
-      case '15':
-        if (confirm('確定清空背包？（裝備中的保留）')) { player.inv = (player.inv || []).filter(function (it) { return it.equipped || it.eq; }); done('背包已清空'); }
-        break;
-      case '16': { var before16 = (player.skills || []).length; var c16 = apply(function (p) { fullSkills(p); }); done('技能全滿（新增 ' + ((player.skills || []).length - before16) + ' 招，共 ' + (player.skills || []).length + ' 招）' + suffix(c16)); } break;
-      case '17': { var c17 = apply(function (p) { fullAttrs(p); }); done('六屬性已全滿（各100）' + suffix(c17)); } break;
-      case '18': {
-        var c18 = apply(function (p) { p.lv = 100; fullSkills(p); fullAttrs(p); if (p !== player) { p.hp = 999999999; p.mp = 999999999; } });
-        done('一鍵全滿完成' + suffix(c18));
-        player.hp = player.mhp; player.mp = player.mmp;
-        break;
-      }
-      case '19': { var c19 = apply(function (p) { p.gold = (p.gold || 0) + 100000000; }); coins(100000000); done('金幣與惡搞幣各 +1億' + suffix(c19)); } break;
-      case '20': { var c20 = apply(function (p) { fullEnhance(p); }); done('裝備強化全滿' + suffix(c20)); } break;
-      case '21': done('寵物全滿（新增 ' + fullPets() + ' 隻，保管上限32隻，全部Lv100）'); break;
-      case '22': done('變身圖鑑全開（' + fullPolyDex() + ' 種，含稀有）'); break;
-      case '23': done('地圖本來就全開，無等級鎖'); break;
-      case '24': { var c24 = apply(function (p) { fullQuests(p); }); done('任務全部完成（試煉/精通/懸賞）' + suffix(c24)); } break;
-      case '25': { var c25 = apply(function (p) { fullTitles(p); }); done('成就稱號全開【神話】' + suffix(c25)); } break;
-      case '26': {
-        var c26 = apply(function (p) { p.lv = 100; fullSkills(p); fullAttrs(p); fullEnhance(p); fullPolyDex(p); fullQuests(p); fullTitles(p); p.gold = (p.gold || 0) + 100000000; if (p !== player) { p.hp = 999999999; p.mp = 999999999; } });
-        fullPets(); coins(100000000);
-        done('全部全滿完成' + suffix(c26));
-        player.hp = player.mhp; player.mp = player.mmp;
-        break;
-      }
-      case '27': n = askNum('技能樹額外點數', player.afkSkillBonus || 0); if (n != null) { var c27 = apply(function (p) { p.afkSkillBonus = Math.max(0, n); }); done('技能樹額外點數改為 ' + Math.max(0, n) + '（目前可用 ' + ((typeof window.__afkSkillTreeInfo === 'function') ? window.__afkSkillTreeInfo().avail : '?') + '）' + suffix(c27)); } break;
-      case '28': allMode = !allMode; done('全角色模式：' + (allMode ? '開（之後調整套用到全部 16 隻角色）' : '關（只改目前角色）')); break;
-      case '29': {
-        var statNames = { '1': ['str', '力量'], '2': ['dex', '敏捷'], '3': ['con', '體質'], '4': ['int', '智力'], '5': ['wis', '精神'], '6': ['cha', '魅力'] };
-        var sc = prompt('選擇屬性：\n1 力量\n2 敏捷\n3 體質\n4 智力\n5 精神\n6 魅力');
-        if (!sc || !statNames[sc.trim()]) { alert('請輸入 1~6'); break; }
-        var sk = statNames[sc.trim()][0], sname = statNames[sc.trim()][1];
-        var curNat = (typeof naturalStat === 'function') ? naturalStat(sk) : ((player.base && player.base[sk]) || 0) + ((player.alloc && player.alloc[sk]) || 0);
-        n = askNum(sname + '（自然值，上限100）', curNat);
-        if (n != null) {
-          var target = Math.max(0, Math.min(100, n));
-          var c29 = apply(function (p) {
-            p.alloc = p.alloc || {};
-            var base = (p.base && p.base[sk]) || 0;
-            var pan = (p.panacea && p.panacea[sk]) || 0;
-            p.alloc[sk] = Math.max(0, target - base - pan);
-          });
-          done(sname + '自然值改為 ' + target + suffix(c29));
-        }
-        break;
-      }
-      case '30': {
-        var seqD = [1, 2, 5, 10];
-        var nextD = seqD[(seqD.indexOf(player.afkDropMul || 1) + 1) % seqD.length];
-        var c30 = apply(function (p) { p.afkDropMul = nextD; });
-        done('掉率倍率改為 ×' + nextD + suffix(c30));
-        break;
-      }
-      case '31': {
-        var seqE = [1, 2, 5, 10];
-        var nextE = seqE[(seqE.indexOf(player.afkExpMul || 1) + 1) % seqE.length];
-        var c31 = apply(function (p) { p.afkExpMul = nextE; });
-        done('經驗倍率改為 ×' + nextE + suffix(c31));
-        break;
-      }
-      case '32': {
-        var c32 = apply(function (p) {
-          p.afkMobDex = p.afkMobDex || {};
-          Object.keys(DB.mobs || {}).forEach(function (id) { var m = DB.mobs[id]; if (m && m.n && m.race !== '建築' && !p.afkMobDex[m.n]) p.afkMobDex[m.n] = 1; });
-        });
-        done('怪物圖鑑已全開（傷害加成 +10）' + suffix(c32));
-        break;
-      }
-      default: alert('請輸入 1~32');
-    }
-  }
+/* C+A 管理介面：儀表板總覽 + 分類卡片（現值/快速按鈕/免打字） */
+function fmt(v) { return (Number(v) || 0).toLocaleString();}
+function esc(s) { return String(s == null? '': s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];});}
+var toastTimer = null;
+function toast(msg) {
+var t = document.getElementById('afk-admin-toast');
+if (!t) return;
+t.textContent = '✅ ' + msg;
+t.style.opacity = '1';
+clearTimeout(toastTimer);
+toastTimer = setTimeout(function () { t.style.opacity = '0';}, 2200);
+}
+function act(msg, fn) {
+var r = fn();
+done(msg + (typeof r === 'number'? suffix(r): ''));
+toast(msg);
+renderAdmin();
+}
+function numRow(id, label, cur, quick, setter) {
+var btns = quick.map(function (q) {
+return '<button type="button" class="aa-q" data-act="' + id + '" data-delta="' + q[1] + '">' + q[0] + '</button>';
+}).join('');
+return '<div class="aa-row"><div class="aa-lab">' + label + '<span class="aa-cur" id="aa-cur-' + id + '">' + esc(cur) + '</span></div>' +
+'<div class="aa-btns">' + btns +
+'<input class="aa-in" id="aa-in-' + id + '" type="number" inputmode="numeric" placeholder="自訂">' +
+'<button type="button" class="aa-set" data-set="' + id + '">設定</button></div></div>';
+}
+var SETTERS = {};
+function openAdmin() {
+if (typeof player === 'undefined' ||!player ||!player.cls) { alert('請先進入遊戲角色。'); return;}
+closeAdmin();
+var ov = document.createElement('div');
+ov.id = 'afk-admin-ov';
+ov.innerHTML =
+'<style>' +
+'#afk-admin-ov{position:fixed;inset:0;z-index:99990;background:rgba(8,6,20,.72);display:flex;align-items:flex-end;justify-content:center}' +
+'#afk-admin-box{width:100%;max-width:560px;max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,#1e1b4b,#111827);color:#e5e7eb;border:1px solid #a21caf;border-radius:18px 18px 0 0;padding:14px 14px 28px;font-size:14px}' +
+'@media(min-width:640px){#afk-admin-ov{align-items:center}#afk-admin-box{border-radius:18px}}' +
+'.aa-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}' +
+'.aa-title{font-size:18px;font-weight:bold;color:#f0abfc}' +
+'.aa-x{background:#374151;color:#fff;border:0;border-radius:10px;width:38px;height:38px;font-size:17px;cursor:pointer}' +
+'.aa-dash{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}' +
+'.aa-stat{background:rgba(255,255,255,.07);border:1px solid rgba(240,171,252,.35);border-radius:12px;padding:8px 4px;text-align:center}' +
+'.aa-stat b{display:block;font-size:15px;color:#fff;word-break:break-all}.aa-stat span{font-size:11px;color:#c4b5fd}' +
+'.aa-cat{font-size:15px;font-weight:bold;color:#fbbf24;margin:14px 0 7px}' +
+'.aa-row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 10px;margin-bottom:7px}' +
+'.aa-lab{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:7px}.aa-cur{color:#7dd3fc}' +
+'.aa-btns{display:flex;flex-wrap:wrap;gap:6px}' +
+'.aa-q,.aa-set,.aa-one{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid #7c3aed;background:#2e1065;color:#e9d5ff;font-size:13px;font-weight:bold;cursor:pointer}' +
+'.aa-one{width:100%;text-align:left;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.16);color:#e5e7eb;margin-bottom:7px}' +
+'.aa-set{background:#a21caf;color:#fff;border-color:#e879f9}' +
+'.aa-in{width:82px;min-height:40px;border-radius:10px;border:1px solid #4b5563;background:#030712;color:#fff;padding:0 8px;font-size:14px}' +
+'.aa-sel{flex:1;min-width:150px;min-height:40px;border-radius:10px;border:1px solid #4b5563;background:#030712;color:#fff;padding:0 8px;font-size:14px}' +
+'#afk-admin-toast{position:sticky;bottom:8px;background:#065f46;color:#ecfdf5;border-radius:12px;padding:10px 12px;font-weight:bold;opacity:0;transition:opacity.25s;pointer-events:none}' +
+'</style>' +
+'<div id="afk-admin-box"><div class="aa-head"><div class="aa-title">🛠 管理員面板</div>' +
+'<button type="button" class="aa-x" id="aa-close">✕</button></div><div id="aa-body"></div>' +
+'<div id="afk-admin-toast"></div></div>';
+document.body.appendChild(ov);
+ov.addEventListener('click', function (e) { if (e.target === ov) closeAdmin();});
+document.getElementById('aa-close').addEventListener('click', closeAdmin);
+renderAdmin();
+}
+function closeAdmin() {
+var ov = document.getElementById('afk-admin-ov');
+if (ov) ov.remove();
+}
+function renderAdmin() {
+var body = document.getElementById('aa-body');
+if (!body || typeof player === 'undefined' ||!player) return;
+var hpPct = player.mhp? Math.round(player.hp / player.mhp * 100): 0;
+var dash =
+'<div class="aa-dash">' +
+'<div class="aa-stat"><b>Lv' + player.lv + '</b><span>等級</span></div>' +
+'<div class="aa-stat"><b>' + hpPct + '%</b><span>HP ' + fmt(player.hp) + '/' + fmt(player.mhp) + '</span></div>' +
+'<div class="aa-stat"><b>' + fmt(player.gold) + '</b><span>金幣</span></div>' +
+'<div class="aa-stat"><b>' + fmt(coins(0)) + '</b><span>惡搞幣</span></div>' +
+'<div class="aa-stat"><b>' + (player.rebirth || 0) + ' 轉</b><span>轉生</span></div>' +
+'<div class="aa-stat"><b>' + fmt(player.exp) + '</b><span>經驗</span></div>' +
+'<div class="aa-stat"><b>' + (player.afkTowerBest || 0) + ' 層</b><span>試煉塔最高</span></div>' +
+'<div class="aa-stat"><b>' + (allMode? '全角色': '目前角色') + '</b><span>套用範圍</span></div></div>';
+SETTERS = {
+gold: function (v) { return apply(function (p) { p.gold = Math.max(0, v);});},
+coins: function (v) { coins(Math.max(0, v) - coins(0)); return 1;},
+lv: function (v) { return apply(function (p) { p.lv = Math.max(1, Math.min(100, v));});},
+exp: function (v) { return apply(function (p) { p.exp = Math.max(0, v);});},
+points: function (v) { return apply(function (p) { p.statPoints = Math.max(0, v); p.points = p.statPoints; p.bonus = Math.max(0, v);});},
+rebirth: function (v) { return apply(function (p) { p.rebirth = Math.max(0, Math.min(10, v));});},
+tower: function (v) { return apply(function (p) { p.afkTowerBest = Math.max(0, v);});},
+skillbonus: function (v) { return apply(function (p) { p.afkSkillBonus = Math.max(0, v);});}
+};
+var cur = {
+gold: player.gold || 0, coins: coins(0), lv: player.lv, exp: Math.floor(player.exp || 0),
+points: player.bonus || player.statPoints || player.points || 0,
+rebirth: player.rebirth || 0, tower: player.afkTowerBest || 0, skillbonus: player.afkSkillBonus || 0
+};
+var itemOpts = Object.keys(DB.items || {}).map(function (id) { return '<option value="' + esc(id) + '">' + esc(DB.items[id].n) + '</option>';}).join('');
+var statOpts = [['str', '力量'], ['dex', '敏捷'], ['con', '體質'], ['int', '智力'], ['wis', '精神'], ['cha', '魅力']].map(function (s) {
+var v = (typeof naturalStat === 'function')? naturalStat(s[0]): ((player.base && player.base[s[0]]) || 0) + ((player.alloc && player.alloc[s[0]]) || 0);
+return '<option value="' + s[0] + '">' + s[1] + '（自然值 ' + v + '）</option>';
+}).join('');
+body.innerHTML = dash +
+'<div class="aa-cat">💰 資源</div>' +
+numRow('gold', '金幣', fmt(cur.gold), [['+1千', 1000], ['+1萬', 10000], ['+10萬', 100000], ['+100萬', 1000000], ['+1億', 100000000]], SETTERS.gold) +
+numRow('coins', '惡搞幣', fmt(cur.coins), [['+1千', 1000], ['+1萬', 10000], ['+10萬', 100000], ['+100萬', 1000000], ['+1億', 100000000]], SETTERS.coins) +
+'<button type="button" class="aa-one" data-one="both100m">金幣＋惡搞幣各加 1 億</button>' +
+'<div class="aa-cat">🧑 角色</div>' +
+numRow('lv', '等級', 'Lv' + cur.lv, [['+1', 1], ['+5', 5], ['+10', 10], ['升到100', -100]], SETTERS.lv) +
+numRow('exp', '經驗', fmt(cur.exp), [['+1萬', 10000], ['+10萬', 100000], ['+100萬', 1000000]], SETTERS.exp) +
+numRow('points', '配點', cur.points, [['+10', 10], ['+50', 50], ['+100', 100]], SETTERS.points) +
+numRow('rebirth', '轉生次數', cur.rebirth + ' 轉', [['+1轉', 1], ['到10轉', -10]], SETTERS.rebirth) +
+numRow('tower', '試煉塔最高層', cur.tower + ' 層', [['+10層', 10], ['+50層', 50]], SETTERS.tower) +
+numRow('skillbonus', '技能樹額外點數', cur.skillbonus, [['+10', 10], ['+50', 50]], SETTERS.skillbonus) +
+'<div class="aa-row"><div class="aa-lab">單屬性設定<span class="aa-cur">上限 100</span></div><div class="aa-btns">' +
+'<select class="aa-sel" id="aa-stat">' + statOpts + '</select>' +
+'<input class="aa-in" id="aa-stat-v" type="number" inputmode="numeric" placeholder="數值">' +
+'<button type="button" class="aa-set" data-one="stat">設定</button>' +
+'<button type="button" class="aa-q" data-one="stat100">該項100</button></div></div>' +
+'<button type="button" class="aa-one" data-one="heal">❤️ 回滿 HP/MP</button>' +
+'<button type="button" class="aa-one" data-one="skills">📖 技能全滿（目前 ' + (player.skills || []).length + ' 招）</button>' +
+'<button type="button" class="aa-one" data-one="attrs">💪 六屬性全滿（各 100）</button>' +
+'<button type="button" class="aa-one" data-one="max1">⭐ 一鍵全滿（Lv100＋技能＋屬性＋回滿）</button>' +
+'<div class="aa-cat">🎒 裝備・道具</div>' +
+'<div class="aa-row"><div class="aa-lab">發道具<span class="aa-cur">搜尋選單</span></div><div class="aa-btns">' +
+'<input class="aa-sel" id="aa-item" list="aa-items" placeholder="輸入道具名稱搜尋"><datalist id="aa-items">' + itemOpts + '</datalist>' +
+'<input class="aa-in" id="aa-item-cnt" type="number" inputmode="numeric" value="1" style="width:64px">' +
+'<button type="button" class="aa-set" data-one="item">發放</button></div></div>' +
+'<button type="button" class="aa-one" data-one="enhance">⚔️ 全身裝備強化到上限（背包＋身上）</button>' +
+'<button type="button" class="aa-one" data-one="scrolls">🎁 發卷軸禮包（各卷軸 ×10）</button>' +
+'<button type="button" class="aa-one" data-one="clearbag">🗑️ 清空背包（保留裝備中）</button>' +
+'<div class="aa-cat">⚙️ 系統</div>' +
+'<button type="button" class="aa-one" data-one="allmode">👥 全角色模式：' + (allMode? '開（套用到全部 16 隻）': '關（只改目前角色）') + '，點按切換</button>' +
+'<button type="button" class="aa-one" data-one="dropmul">🎲 掉率倍率 ×' + (player.afkDropMul || 1) + '，點按切換 ×1/×2/×5/×10</button>' +
+'<button type="button" class="aa-one" data-one="expmul">✨ 經驗倍率 ×' + (player.afkExpMul || 1) + '，點按切換 ×1/×2/×5/×10</button>' +
+'<button type="button" class="aa-one" data-one="pets">🐾 寵物全滿（全型態＋Lv100）</button>' +
+'<button type="button" class="aa-one" data-one="polydex">🎭 變身圖鑑全開（含稀有）</button>' +
+'<button type="button" class="aa-one" data-one="mobdex">👹 怪物圖鑑全開</button>' +
+'<button type="button" class="aa-one" data-one="quests">📜 任務全部完成</button>' +
+'<button type="button" class="aa-one" data-one="titles">🏆 成就稱號全開（神話）</button>' +
+'<button type="button" class="aa-one" data-one="map">🗺️ 地圖全開（本來全開，確認）</button>' +
+'<button type="button" class="aa-one" data-one="allmax" style="border-color:#f59e0b;color:#fde68a">🌟 全部全滿（以上全做）</button>';
+body.querySelectorAll('[data-act]').forEach(function (b) {
+b.addEventListener('click', function () {
+var id = b.getAttribute('data-act'), d = parseInt(b.getAttribute('data-delta'), 10) || 0;
+var target = d < 0 ? -d : cur[id] + d;
+act(b.textContent + ' 完成', function () { return SETTERS[id](target);});
+});
+});
+body.querySelectorAll('[data-set]').forEach(function (b) {
+b.addEventListener('click', function () {
+var id = b.getAttribute('data-set');
+var inp = document.getElementById('aa-in-' + id);
+var v = inp? inp.value.trim(): '';
+if (v === '') { toast('先輸入數值'); return;}
+var target = (v[0] === '+' || v[0] === '-')? cur[id] + (parseInt(v, 10) || 0): parseInt(v, 10);
+if (isNaN(target)) { toast('數值不對'); return;}
+act('已設定為 ' + fmt(target), function () { return SETTERS[id](target);});
+});
+});
+body.querySelectorAll('[data-one]').forEach(function (b) {
+b.addEventListener('click', function () { oneAction(b.getAttribute('data-one'));});
+});
+}
+function oneAction(k) {
+if (k === 'heal') act('HP/MP 已回滿', function () { return apply(function (p) { if (p === player) { p.hp = p.mhp; p.mp = p.mmp;} else { p.hp = 999999999; p.mp = 999999999;}});});
+else if (k === 'both100m') act('金幣與惡搞幣各 +1億', function () { var c = apply(function (p) { p.gold = (p.gold || 0) + 100000000;}); coins(100000000); return c;});
+else if (k === 'skills') { var before = (player.skills || []).length; act('技能全滿（共 ' + '招）', function () { return apply(function (p) { fullSkills(p);});});}
+else if (k === 'attrs') act('六屬性已全滿（各100）', function () { return apply(function (p) { fullAttrs(p);});});
+else if (k === 'max1') { act('一鍵全滿完成', function () { return apply(function (p) { p.lv = 100; fullSkills(p); fullAttrs(p); if (p!== player) { p.hp = 999999999; p.mp = 999999999;}});}); player.hp = player.mhp; player.mp = player.mmp; renderAdmin();}
+else if (k === 'enhance') act('裝備強化全滿', function () { return apply(function (p) { fullEnhance(p);});});
+else if (k === 'scrolls') act('卷軸禮包已發放（各×10）', function () { ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc', 'scroll_anc_weapon', 'scroll_poly'].forEach(function (id) { if (DB.items[id] && typeof gainItem === 'function') gainItem(id, 10, true);}); return 1;});
+else if (k === 'clearbag') { if (confirm('確定清空背包？（裝備中的保留）')) act('背包已清空', function () { player.inv = (player.inv || []).filter(function (it) { return it.equipped || it.eq;}); return 1;});}
+else if (k === 'item') {
+var inp = document.getElementById('aa-item');
+var name = inp? inp.value.trim(): '';
+var id = Object.keys(DB.items || {}).find(function (x) { return DB.items[x].n === name;});
+if (!id) { toast('找不到道具，先從選單挑'); return;}
+var cnt = parseInt((document.getElementById('aa-item-cnt') || {}).value, 10) || 1;
+act('發放 ' + name + ' ×' + cnt, function () { if (typeof gainItem === 'function') gainItem(id, cnt, true); return 1;});
+}
+else if (k === 'stat' || k === 'stat100') {
+var sel = document.getElementById('aa-stat');
+var sk = sel? sel.value: 'str';
+var names = { str: '力量', dex: '敏捷', con: '體質', int: '智力', wis: '精神', cha: '魅力'};
+var target = k === 'stat100'? 100: parseInt((document.getElementById('aa-stat-v') || {}).value, 10);
+if (isNaN(target)) { toast('先輸入數值'); return;}
+target = Math.max(0, Math.min(100, target));
+act(names[sk] + '自然值改為 ' + target, function () {
+return apply(function (p) {
+p.alloc = p.alloc || {};
+var base = (p.base && p.base[sk]) || 0;
+var pan = (p.panacea && p.panacea[sk]) || 0;
+p.alloc[sk] = Math.max(0, target - base - pan);
+});
+});
+}
+else if (k === 'allmode') { allMode =!allMode; act('全角色模式：' + (allMode? '開': '關'), function () { return 1;});}
+else if (k === 'dropmul') { var seq = [1, 2, 5, 10]; var nx = seq[(seq.indexOf(player.afkDropMul || 1) + 1) % seq.length]; act('掉率倍率改為 ×' + nx, function () { return apply(function (p) { p.afkDropMul = nx;});});}
+else if (k === 'expmul') { var seq2 = [1, 2, 5, 10]; var nx2 = seq2[(seq2.indexOf(player.afkExpMul || 1) + 1) % seq2.length]; act('經驗倍率改為 ×' + nx2, function () { return apply(function (p) { p.afkExpMul = nx2;});});}
+else if (k === 'pets') act('寵物全滿（新增 ' + fullPets() + ' 隻，全部Lv100）', function () { return 1;});
+else if (k === 'polydex') act('變身圖鑑全開（含稀有）', function () { fullPolyDex(); return 1;});
+else if (k === 'mobdex') act('怪物圖鑑已全開', function () { return apply(function (p) { p.afkMobDex = p.afkMobDex || {}; Object.keys(DB.mobs || {}).forEach(function (id) { var m = DB.mobs[id]; if (m && m.n && m.race!== '建築' &&!p.afkMobDex[m.n]) p.afkMobDex[m.n] = 1;});});});
+else if (k === 'quests') act('任務全部完成', function () { return apply(function (p) { fullQuests(p);});});
+else if (k === 'titles') act('成就稱號全開', function () { return apply(function (p) { fullTitles(p);});});
+else if (k === 'map') toast('地圖本來就全開，無等級鎖');
+else if (k === 'allmax') {
+act('全部全滿完成', function () {
+var c = apply(function (p) { p.lv = 100; fullSkills(p); fullAttrs(p); fullEnhance(p); fullPolyDex(p); fullQuests(p); fullTitles(p); p.gold = (p.gold || 0) + 100000000; if (p!== player) { p.hp = 999999999; p.mp = 999999999;}});
+fullPets(); coins(100000000); return c;
+});
+player.hp = player.mhp; player.mp = player.mmp; renderAdmin();
+}
+}
   /* 全域倍率（管理員設定，存 player.afkDropMul / afkExpMul） */
   function wrapMuls() {
     if (typeof partyDropRate === 'function' && !window.__afkAdminDropWrapped) {
