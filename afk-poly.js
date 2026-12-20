@@ -104,13 +104,23 @@ f._afkHpPct = st.hpPct;
 });
 }
 
+/* 正面夾對照表（3.4.20）：81 種形態三方向 idle_0 逐張實圖比對——正面夾因資產來源不同
+ * 而異（多數在原夾、部分在「2」夾、少數在「F」夾），未列者＝原夾即正面。 */
+var FRONT_SFX = {
+'人形殭屍': '2', '反王肯恩': '2', '史巴托': '2', '多羅': '2', '妖魔巡守': '2', '小惡魔': '2', '巨人': '2',
+'巴列斯': '2', '格利芬': '2', '歐姆民兵': '2', '死亡': '2', '死亡騎士': '2', '炎魔': '2', '獨眼巨人': '2',
+'白金騎士': '2', '羅孚妖魔': '2', '賽尼斯': '2', '重裝歐姆': '2', '阿吐巴妖魔': '2', '食屍鬼': '2',
+'骷髏': '2', '骷髏弓箭手': '2', '骷髏斧手': '2', '黑暗妖精刺客': '2', '黑暗精靈': '2', '黑暗騎士': '2', '黑騎士': '2',
+'巴風特': 'F', '惡魔': 'F', '狼人': 'F', '石頭高崙': 'F', '紙人': 'F', '萊肯': 'F'
+};
+window.__afkPolyFrontSfx = FRONT_SFX;
 function formImg(name) {
 if (name === '變形怪首領') return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png'; // 無 morphanim 資料夾，用怪物原圖
-// 圖鑑/變卷圖案統一轉正面：morphanim 三方向中「2」夾為正面（實圖驗證），失敗退回原夾
-return 'assets/morphanim/' + encodeURIComponent((EXTRA_IMG[name] || name) + '2') + '/idle_0.png';
+var img = EXTRA_IMG[name] || name;
+return 'assets/morphanim/' + encodeURIComponent(img + (FRONT_SFX[img] || '')) + '/idle_0.png';
 }
 window.__afkPolyImgErr = function (img) {
-if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = img.src.replace(/2\/idle_0\.png/, '/idle_0.png'); }
+if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = img.src.replace(/(2|F)\/idle_0\.png/, '/idle_0.png'); }
 else img.style.visibility = 'hidden';
 };
 function formTip(f, st) {

@@ -83,11 +83,14 @@ var m = src.match(/assets\/morphanim\/([^/]+)\/idle_0\.png/);
 if (!m) return;
 var name = decodeURIComponent(m[1]);
 if (FRAMES[name]) { img.src = FRAMES[name].idle[0]; return; }
-if (/[2F]$/.test(name) || img.dataset.afkFront) return;
+if (img.dataset.afkFront) return;
+// 正面夾依 afk-poly 的逐隻對照表（3.4.20）；原夾即正面者不改圖
+var sfx = (window.__afkPolyFrontSfx && window.__afkPolyFrontSfx[name]) || '';
+if (!sfx) return;
 img.dataset.afkFront = '1';
 var origSrc = src;
 img.onerror = function () { img.onerror = null; img.src = origSrc; };
-img.src = 'assets/morphanim/' + encodeURIComponent(name + '2') + '/idle_0.png';
+img.src = 'assets/morphanim/' + encodeURIComponent(name + sfx) + '/idle_0.png';
 } catch (e) {}
 }
 function watchImgs() {

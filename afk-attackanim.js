@@ -209,7 +209,7 @@
             var form = _actorBattleForm(who, allyGrp);
             if (form) {
               var a = _morphBattleCache[form.key];
-              if (a === undefined && typeof _battleSpriteProbe === 'function') _battleSpriteProbe(form);
+              if (a === undefined && typeof _battleSpriteProbe === 'function') { _battleSpriteProbe(form); noteProbe(form); }
               if (!a || a === 'probing') { who._faceD = cur; return cur; }
             }
           }
@@ -222,21 +222,190 @@
       window._classFacing8.__afkSwing = true;
     } catch (e) {}
   }
-  /* 預探測全部朝向資料夾：進戰鬥後背景把 8 朝向（變身 3 朝向）都探測完，
-   * 之後轉向即時生效、不再凍結。探測走核心 _battleSpriteProbe，圖由 SW 快取。 */
+  /* 探測看門狗＋備援渲染（3.4.20）：小帆 3.4.19 新影片確認版本正確但 sprite 長時間凍結、
+   * 只在攻擊瞬間跳一下——核心 apply 在朝向資料夾探測未完成時直接 return，手機上探測
+   * （每夾 20 組序列、近千張圖）慢或卡住時，idle 與攻擊幀全被凍結。修法三件：
+   * ① 備援渲染：當前朝向夾未探測完時，借同形態已探測好的朝向夾幀繼續播 idle/攻擊，
+   *    sprite 永不凍結（朝向視覺稍慢跟上，夾好了核心自動接手）；
+   * ② 探測看門狗：'probing' 超過 3.5 秒視為卡住，清掉重探（上限 8 次）；
+   * ③ 預探測改逐夾排隊（當前朝向優先），不再一次灌近千張圖把手機網路/SW 塞爆。 */
+  var probeForms = {}, probeSince = {}, probeRetries = {};
+  function noteProbe(form) { if (form) { probeForms[form.key] = form; if (!probeSince[form.key]) probeSince[form.key] = Date.now(); } }
+  function findFormByKey(key) {
+    try {
+      var actors = [];
+      if (typeof player !== 'undefined' && player) { actors.push({ a: player, g: false }); (player.allies || []).forEach(function (al, i) { actors.push({ a: al, g: i > 0 }); }); }
+      for (var x = 0; x < actors.length; x++) {
+        var save = actors[x].a._faceD;
+        for (var d = 0; d < 8; d++) { actors[x].a._faceD = d; var f = _actorBattleForm(actors[x].a, actors[x].g); if (f && f.key === key) { actors[x].a._faceD = save; return f; } }
+        actors[x].a._faceD = save;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function probeWatchdog() {
+    try {
+      if (typeof _morphBattleCache === 'undefined') return;
+      var now = Date.now();
+      Object.keys(_morphBattleCache).forEach(function (k) {
+        if (_morphBattleCache[k] === 'probing') {
+          if (!probeSince[k]) probeSince[k] = now;
+          else if (now - probeSince[k] > 3500 && (probeRetries[k] || 0) < 8) {
+            probeRetries[k] = (probeRetries[k] || 0) + 1; probeSince[k] = now;
+            delete _morphBattleCache[k];
+            var f = probeForms[k] || findFormByKey(k);
+            if (f && typeof _battleSpriteProbe === 'function') { _battleSpriteProbe(f); noteProbe(f); }
+          }
+        } else if (_morphBattleCache[k]) delete probeSince[k];
+      });
+    } catch (e) {}
+  }
+  function readyEntry(actor, allyGrp, form) {
+    var a = _morphBattleCache[form.key]; if (a && a !== 'probing') return a;
+    var save = actor._faceD, order = [2, 5, 4, 3, 6, 1, 0, 7], found = null;
+    for (var i = 0; i < order.length; i++) {
+      actor._faceD = order[i];
+      var f = _actorBattleForm(actor, allyGrp);
+      if (f && f.domKey === form.domKey) { var e = _morphBattleCache[f.key]; if (e && e !== 'probing' && e.idle) { found = e; break; } }
+    }
+    actor._faceD = save;
+    return found;
+  }
+  function framePick(st, a, aspd, castLock, allyIdx) {
+    var act = null, f = 0, useW = false;
+    if (st.act) {
+      var seq = a[st.act];
+      if (st.act === 'skill' && !st.skGen && a.wskill) { seq = a.wskill; useW = true; }
+      if (seq) {
+        var fms = (st.act === 'attack') ? _atkFrameMs(aspd || 0, seq.length) : (st.act === 'skill') ? _skillFrameMs(seq.length, castLock) : 125;
+        var ff = Math.floor((Date.now() - st.t) / fms);
+        if (st.act === 'death') { act = 'death'; f = Math.min(ff, seq.length - 1); }
+        else if (ff < seq.length) { act = st.act; f = ff; }
+        else {
+          var wasSkill = (st.act === 'skill'); st.act = null;
+          if (st.pendAtk && a.attack && (allyIdx == null || wasSkill)) { st.pendAtk = false; st.act = 'attack'; st.t = Date.now(); act = 'attack'; f = 0; useW = false; }
+          else st.pendAtk = false;
+        }
+      } else if (st.act !== 'death') st.act = null; else act = null;
+    }
+    if (act === null && a.idle) { act = 'idle'; f = (Math.floor(Date.now() / 125) + (allyIdx ? allyIdx * 3 : 0)) % a.idle.length; useW = false; }
+    if (act === null) return null;
+    var s = (act === 'skill' && useW) ? a.wskill : a[act];
+    if (!s || !s[f]) return null;
+    return { act: act, f: f, useW: useW, seq: s };
+  }
+  function paintImgs(imgs, a, pick) {
+    if (imgs.bd.src !== pick.seq[pick.f].src) imgs.bd.src = pick.seq[pick.f].src;
+    var ss = (pick.act === 'skill' && pick.useW) ? a.shadow.wskill : a.shadow[pick.act];
+    if (ss && ss.length) { var sf = pick.f < ss.length ? pick.f : (pick.f % ss.length); if (imgs.sh.style.visibility === 'hidden') imgs.sh.style.visibility = ''; if (imgs.sh.src !== ss[sf].src) imgs.sh.src = ss[sf].src; }
+    else if (imgs.sh.style.visibility !== 'hidden') imgs.sh.style.visibility = 'hidden';
+    var ws = a.weapon && a.weapon[pick.act];
+    if (ws && ws[pick.f]) { if (imgs.wp.style.visibility === 'hidden') imgs.wp.style.visibility = ''; if (imgs.wp.src !== ws[pick.f].src) imgs.wp.src = ws[pick.f].src; }
+    else if (imgs.wp.style.visibility !== 'hidden') imgs.wp.style.visibility = 'hidden';
+  }
+  function renderFallbackPlayer() {
+    try {
+      if (typeof player === 'undefined' || !player || typeof _pmState === 'undefined' || typeof _morphBattleCache === 'undefined') return;
+      var bv = document.getElementById('battle-view');
+      if (!bv || bv.classList.contains('hidden') || !bv.classList.contains('area-fit')) return;
+      var form = _playerBattleForm(); if (!form) return;
+      var a = _morphBattleCache[form.key];
+      if (a && a !== 'probing') return;
+      if (a === undefined && typeof _battleSpriteProbe === 'function') { _battleSpriteProbe(form); noteProbe(form); }
+      var hp = player.hp;
+      if (_pmState.prevHp != null && hp < _pmState.prevHp && hp > 0 && typeof _playerMorphTrigger === 'function') _playerMorphTrigger('hurt');
+      _pmState.prevHp = hp;
+      if (!!player.dead || hp <= 0) { if (_pmState.act !== 'death') { _pmState.act = 'death'; _pmState.t = Date.now(); _pmState.pendAtk = false; } }
+      else if (_pmState.act === 'death') _pmState.act = null;
+      var ra = readyEntry(player, false, form); if (!ra) return;
+      if (!_pmState.el) {
+        var el = bv.querySelector('#player-morph-sprite');
+        if (!el) { el = document.createElement('div'); el.id = 'player-morph-sprite'; bv.appendChild(el); }
+        var mk = function (cls) { var i = el.querySelector('img.' + cls); if (!i) { i = document.createElement('img'); i.className = cls; el.appendChild(i); } i.alt = ''; i.draggable = false; return i; };
+        var sh = mk('pm-shadow'), bd = mk('pm-body'), wp = mk('pm-weapon'), cr = mk('pm-castle-crown');
+        if (!cr.src) { cr.src = 'assets/ui/castle-crown.gif?v=v3.6.22'; cr.style.visibility = 'hidden'; }
+        el.style.display = ''; el.style.visibility = ''; el.style.opacity = ''; el.style.height = '';
+        _pmState.el = el; _pmState.imgs = { sh: sh, bd: bd, wp: wp, cr: cr }; _pmState.name = form.domKey;
+      } else if (_pmState.el.parentElement !== bv) bv.appendChild(_pmState.el);
+      var w = (ra.idle && ra.idle[0]) ? ra.idle[0].naturalWidth : 100;
+      _pmState.el.style.width = w + 'px';
+      try { var pp = _partySpritePos().P; _pmState.el.style.left = 'calc(' + pp.x + ' - ' + Math.round(w / 2) + 'px)'; _pmState.el.style.bottom = (pp.b - _playerMorphYOffset(form)) + 'px'; _pmState.el.style.zIndex = String(30 - pp.b); } catch (e) {}
+      var pick = framePick(_pmState, ra, (player.d && player.d.aspd) || 0, undefined, null); if (!pick) return;
+      paintImgs(_pmState.imgs, ra, pick);
+    } catch (e) {}
+  }
+  function renderFallbackAllies() {
+    try {
+      if (typeof player === 'undefined' || !player || typeof _allySpriteStates === 'undefined' || typeof _morphBattleCache === 'undefined') return;
+      var bv = document.getElementById('battle-view');
+      if (!bv || bv.classList.contains('hidden') || !bv.classList.contains('area-fit')) return;
+      (player.allies || []).forEach(function (ally, i) {
+        if (!ally) return;
+        var form = _actorBattleForm(ally, i > 0); if (!form) return;
+        var a = _morphBattleCache[form.key];
+        if (a && a !== 'probing') return;
+        if (a === undefined && typeof _battleSpriteProbe === 'function') { _battleSpriteProbe(form); noteProbe(form); }
+        var slot = String(ally._slot);
+        var st = _allySpriteStates[slot] || (_allySpriteStates[slot] = { act: null, t: 0, prevHp: null, el: null, imgs: null, key: null, dkey: null, skGen: false, pendAtk: false });
+        st.key = form.key;
+        if (st.dkey !== form.domKey) { if (st.el) { try { st.el.remove(); } catch (e) {} } st.el = null; st.imgs = null; st.act = null; st.dkey = form.domKey; st.pendAtk = false; }
+        var hp = ally.curHp || 0;
+        if (st.prevHp != null && hp < st.prevHp && hp > 0 && st.act !== 'death') { st.act = 'hurt'; st.t = Date.now(); st.pendAtk = false; }
+        st.prevHp = hp;
+        if (ally._downed || hp <= 0) { if (st.act !== 'death') { st.act = 'death'; st.t = Date.now(); st.pendAtk = false; } }
+        else if (st.act === 'death') st.act = null;
+        var ra = readyEntry(ally, i > 0, form); if (!ra) return;
+        if (!st.el) {
+          var el = document.createElement('div'); el.className = 'party-sprite';
+          var sh = document.createElement('img'); sh.className = 'pm-shadow';
+          var bd = document.createElement('img'); bd.className = 'pm-body';
+          var wp = document.createElement('img'); wp.className = 'pm-weapon';
+          [sh, bd, wp].forEach(function (im) { im.alt = ''; im.draggable = false; });
+          el.append(sh, bd, wp); bv.appendChild(el);
+          st.el = el; st.imgs = { sh: sh, bd: bd, wp: wp };
+        } else if (st.el.parentElement !== bv) bv.appendChild(st.el);
+        var w = (ra.idle && ra.idle[0]) ? ra.idle[0].naturalWidth : 100;
+        st.el.style.width = w + 'px';
+        try { var ps = _partySpritePos().A, pp = ps[Math.min(i, ps.length - 1)]; st.el.style.left = 'calc(' + pp.x + ' - ' + Math.round(w / 2) + 'px)'; st.el.style.bottom = pp.b + 'px'; st.el.style.zIndex = String(30 - pp.b); } catch (e) {}
+        var aspd = (ally.d && ally.d.aspd) ? ally.d.aspd : (typeof atkSpdBaseItv === 'function' ? atkSpdBaseItv(ally) : 0);
+        var pick = framePick(st, ra, aspd, (ally.d && ally.d.castLock) || 12, i); if (!pick) return;
+        paintImgs(st.imgs, ra, pick);
+      });
+    } catch (e) {}
+  }
+  /* 預探測逐夾排隊：當前朝向優先、一夾探完（或等 2 秒）才探下一夾 */
+  var warmQueue = [], warmDomKeys = {};
   function warmProbeActor(actor, allyGrp) {
     try {
       if (!actor || typeof _actorBattleForm !== 'function' || typeof _morphBattleCache === 'undefined' || typeof _battleSpriteProbe !== 'function') return;
+      var cur = _actorBattleForm(actor, allyGrp); if (!cur) return;
+      var id = (actor === player) ? 'P' : ('A' + actor._slot);
+      if (warmDomKeys[id] === cur.domKey) return;
+      warmDomKeys[id] = cur.domKey;
+      var dirs = [(actor._faceD != null ? actor._faceD : 2), 2, 5, 4, 3, 6, 1, 0, 7];
+      var seen = {}, list = [];
+      dirs.forEach(function (d) { if (!seen[d]) { seen[d] = 1; list.push(d); } });
+      warmQueue.push({ actor: actor, allyGrp: allyGrp, domKey: cur.domKey, dirs: list, idx: 0, since: 0 });
+    } catch (e) {}
+  }
+  function processWarm() {
+    try {
+      if (!warmQueue.length || typeof _morphBattleCache === 'undefined') return;
+      var job = warmQueue[0];
+      var actor = job.actor;
+      var cur = _actorBattleForm(actor, job.allyGrp);
+      if (!cur || cur.domKey !== job.domKey) { warmQueue.shift(); return; }
+      if (job.idx >= job.dirs.length) { warmQueue.shift(); return; }
       var save = actor._faceD;
-      var seen = {};
-      for (var d = 0; d < 8; d++) {
-        actor._faceD = d;
-        var form = _actorBattleForm(actor, allyGrp);
-        if (!form || seen[form.key]) continue;
-        seen[form.key] = 1;
-        if (_morphBattleCache[form.key] === undefined) _battleSpriteProbe(form);
-      }
+      actor._faceD = job.dirs[job.idx];
+      var form = _actorBattleForm(actor, job.allyGrp);
       actor._faceD = save;
+      if (!form || form.domKey !== job.domKey) { job.idx++; job.since = 0; return; }
+      var a = _morphBattleCache[form.key];
+      if (a === undefined) { _battleSpriteProbe(form); noteProbe(form); job.since = Date.now(); return; }
+      if (a && a !== 'probing') { job.idx++; job.since = 0; return; }
+      if (!job.since) job.since = Date.now();
+      if (Date.now() - job.since > 2000) { job.idx++; job.since = 0; }
     } catch (e) {}
   }
   var warmTick = 0;
@@ -246,8 +415,12 @@
     if (!battleReady()) return;
     try { if (typeof window._playerMorphApply === 'function') window._playerMorphApply(); } catch (e) {}
     try { if (typeof window._allySpritesApply === 'function') window._allySpritesApply(); } catch (e) {}
+    renderFallbackPlayer();
+    renderFallbackAllies();
     pollActions();
-    if (++warmTick % 33 === 0) {
+    processWarm();
+    if (++warmTick % 16 === 0) probeWatchdog();
+    if (warmTick % 33 === 0) {
       try {
         if (typeof player !== 'undefined' && player) {
           warmProbeActor(player, false);
