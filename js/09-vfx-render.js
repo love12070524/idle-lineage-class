@@ -570,12 +570,12 @@ function _updateMobSkillFx() {
         for (let uid of ids) {
             let s = _mobSkillFx[uid];
             let m = byUid[uid];
-            let a = m && _mobAnimCache[m.n];
+            let a = m && _mobAnimCache[_mobAnimName(m.n)];
             // 技能與特效仍在背景同組載入時，保留原施法時間，逾時不補播。
             if (a?._pending?.has('skill') && Date.now() - s.t0 < 2000) continue;
             if (!m || !a || a._loading || !a.skillFx || !a.skillFx.start) { if (s.el) s.el.remove(); if (s.el2) s.el2.remove(); if (s.el3) s.el3.remove(); delete _mobSkillFx[uid]; continue; }
             let startN = a.skillFx.start.length, endN = a.skillFx.end ? a.skillFx.end.length : 0;
-            let cfg = MOB_ANIM_SKILL_FX[m.n] || {};
+            let cfg = MOB_ANIM_SKILL_FX[_mobAnimName(m.n)] || {};
             let total = startN + endN + (cfg.endHoldF || 0);   // ⏸ v2.7.34 endHoldF＝最後一幀額外定格幀數（吐息尾雲消散·讓特效跨過本體動畫尾端）
             let f = Math.floor((Date.now() - s.t0) / (1000 / MOB_ANIM_FPS)) - (cfg.delayF || 0);   // ⏳ v2.7.32 delayF＝延遲起噴幀數（安塔瑞斯張嘴幀才開始）
             let card = ml && ml.querySelector('.mob-target[data-uid="' + uid + '"]');
@@ -804,9 +804,9 @@ function vfxKill(mob) {
         }
         let color = mob.boss ? '#ffd54f' : '#ff8a5c';
         // 🎞️ v2.6.93 有死亡序列(death_*.png)→殘影改播死亡動畫，並略過白光殘影/衝擊波環/核心爆閃/爆裂粒子（死亡幀本身已表達「被擊殺」，白光重疊反而髒）。無死亡動畫則維持原白閃表現。
-        let _da = (typeof MOB_ANIM_8DIR !== 'undefined' && MOB_ANIM_8DIR.has(mob.n))
-            ? (typeof _mob8Cache !== 'undefined' ? _mob8Cache[mob.n + '#' + (mob._face8Loaded != null ? mob._face8Loaded : 6)] : null)   // 🧭 v3.2.11 八方向怪：取當前面向的方向 cache（死亡殘影播該向 death 幀；無 weapon 層→下方 _da[_wk] 為 undefined 安全）
-            : ((typeof _mobAnimCache !== 'undefined') ? _mobAnimCache[mob.n] : null);
+        let _da = (typeof MOB_ANIM_8DIR !== 'undefined' && MOB_ANIM_8DIR.has(_mobAnimName(mob.n)))
+            ? (typeof _mob8Cache !== 'undefined' ? _mob8Cache[_mobAnimName(mob.n) + '#' + (mob._face8Loaded != null ? mob._face8Loaded : 6)] : null)   // 🧭 v3.2.11 八方向怪：取當前面向的方向 cache（死亡殘影播該向 death 幀；無 weapon 層→下方 _da[_wk] 為 undefined 安全）
+            : ((typeof _mobAnimCache !== 'undefined') ? _mobAnimCache[_mobAnimName(mob.n)] : null);
         let _deathSeq = (_da && !_da._loading && _da.death) ? _da.death : null;
         // ✨ 強化死亡表現（讓「怪物被消滅」更明顯）。🎬 v3.4.43 節流改看「死亡殘影專屬計數」_deathGhostCount<12（原 layer.childElementCount<150 會被跳字/法術粒子洪水誤擋→AoE 連殺時死亡幀有時不播）；上限 12≈前後排 5 格 × 2 波重疊 + 餘裕。
         if (_deathGhostCount < 12) {
@@ -865,7 +865,7 @@ function vfxKill(mob) {
                         }, 1000 / MOB_ANIM_FPS);
                         _fallback = _vfxTimeout(_release, _deathSeq.length * (1000 / MOB_ANIM_FPS) + 2000);
                     }   // 🚫 v2.7.49 移除無死亡序列時的 CSS 白閃殘影 else 分支
-                } else if (_img && _img.src && _img.naturalWidth !== 0 && typeof MOB_ANIM_NAMES !== 'undefined' && MOB_ANIM_NAMES.has(mob.n)) {
+                } else if (_img && _img.src && _img.naturalWidth !== 0 && typeof MOB_ANIM_NAMES !== 'undefined' && MOB_ANIM_NAMES.has(_mobAnimName(mob.n))) {
                     // 🩹 v3.4.49 死亡幀「應有而未就緒」的退場保底：動畫怪的 death 快取還在探測中(換圖後首殺)／八方向怪當前面向尚未載入 → 原本無殘影＝瞬消。
                     //   改用「最後一格可見幀淡出」(~0.4s·無白閃·不違反 v2.7.49 移除靜態白閃的決策——非名單靜態怪照舊)。計入 _deathGhostCount 同一節流。
                     _deathGhostCount++;
@@ -1382,9 +1382,9 @@ function _renderMobsImpl() {
             let _mi = mobStillImg(m.n, m.img, true);   // 🎬 戰鬥初始幀：有動畫→優先 spawn_0（無 spawn 退 idle_0·再退舊靜態）；無動畫→舊靜態
             // 🎬 v2.6.94 受擊序列幀（hurt_*.png）：被擊中且該怪有 hurt 動畫→優先播一輪（非鎖定·可蓋掉攻擊/待機·不打斷登場/技能鎖定）。gate 在「確有 hurt 序列」避免無 hurt 的怪被誤清掉進行中的攻擊動作。
             // 🎯 v2.7.30 頭目受擊門檻（用戶要求）：頭目「只有被 重擊(_vfxBig='heavy') 或 爆擊(_vfxBig='crit')」才播 hurt——一般命中不打斷頭目的待機/攻擊/技能動作，維持頭目氣勢；非頭目維持「任何命中都播」。⚠️ _vfxBig 由本幀攻擊設(js/03:818 getPhysicalDmg 樞紐)·須在下一行 _vfxQueueDmg 重設它「之前」判斷。
-            if (m.justHit && MOB_ANIM_NAMES.has(m.n) && (!m.boss || m._vfxBig === 'crit' || m._vfxBig === 'heavy' || m._spellHurt)) {
-                if (typeof MOB_ANIM_8DIR !== 'undefined' && MOB_ANIM_8DIR.has(m.n)) { if (typeof _mobAnimTrigger === 'function') _mobAnimTrigger(m, 'hurt'); }   // 🧭 v3.2.11 八方向怪：cache 分方向存(通用 cache 為空)→逕觸發受擊(該怪必有 hurt·_mob8Apply 從方向 cache 取幀)
-                else { let _ha = _mobAnimCache[m.n]; if (_ha && !_ha._loading && _ha.hurt && typeof _mobAnimTrigger === 'function') _mobAnimTrigger(m, 'hurt'); }
+            if (m.justHit && MOB_ANIM_NAMES.has(_mobAnimName(m.n)) && (!m.boss || m._vfxBig === 'crit' || m._vfxBig === 'heavy' || m._spellHurt)) {
+                if (typeof MOB_ANIM_8DIR !== 'undefined' && MOB_ANIM_8DIR.has(_mobAnimName(m.n))) { if (typeof _mobAnimTrigger === 'function') _mobAnimTrigger(m, 'hurt'); }   // 🧭 v3.2.11 八方向怪：cache 分方向存(通用 cache 為空)→逕觸發受擊(該怪必有 hurt·_mob8Apply 從方向 cache 取幀)
+                else { let _ha = _mobAnimCache[_mobAnimName(m.n)]; if (_ha && !_ha._loading && _ha.hurt && typeof _mobAnimTrigger === 'function') _mobAnimTrigger(m, 'hurt'); }
             }   // 🎬 v3.0.14 _spellHurt：法術傷害也讓「頭目」播 hurt（一般怪本就任何命中都播·物理維持 v2.7.30 爆擊/重擊門檻·DoT/反射不標記→頭目不因持續傷害狂顫）
             try { _vfxQueueDmg(m); } catch(e){}   // ✨ VFX：用 HP 差捕捉本幀傷害（須在重設 justHit 前）
             m.justHit = false;
@@ -1441,17 +1441,17 @@ function _renderMobsImpl() {
             }
             // 🏰 v3.7.82 用戶指定復原：v3.7.79 曾在此加第三分支 `m.siegeEnemy && m.race!=='建築' → _sfCls=' siege-mob'`（攻城敵人整體縮 0.8×·css 同步移除），現已全數撤掉＝攻城敵人回到與其他怪物相同的原生尺寸渲染。要再縮回去＝本處補回分支＋css 補回 .siege-mob 規則（配方見記憶 siege-building-fixed-position）。
             // 🌑 v2.7.17 真實影子 sprite 圖層：本體圖層下疊一層同步影子 img（idle_s_0 為初始貼圖·_mobAnimApply 逐幀同步）；同時隱藏 CSS 橢圓（比照烙印影子）
-            let _spriteShadow = MOB_ANIM_NAMES.has(m.n) && (typeof MOB_ANIM_SPRITE_SHADOW !== 'undefined') && MOB_ANIM_SPRITE_SHADOW.has(m.n);
-            let _innerAnimCls = MOB_ANIM_NAMES.has(m.n) ? (' mob-anim' + ((MOB_ANIM_BAKED_SHADOW.has(m.n) || _spriteShadow) ? ' mob-anim-shadowed' : '')) : '';
-            if (typeof MOB_SHADOW_TINT !== 'undefined' && MOB_SHADOW_TINT.has(m.n)) _innerAnimCls += ' mob-shadow-tint';   // 🌑 灰白剪影怪→半透明黑影
-            if (typeof MOB_ANIM_BIG !== 'undefined' && MOB_ANIM_BIG.has(m.n)) _innerAnimCls += ' mob-anim-big';   // 🐉 大畫布非頭目怪→頭目級 185px 高度上限（v3.0.37）
-            if (typeof MOB_ANIM_SMALL !== 'undefined' && MOB_ANIM_SMALL.has(m.n)) _innerAnimCls += ' mob-anim-small';   // 🔻 v3.1.65 過大/攻擊死亡溢框怪→整體等比縮小（max-height 降至 85%·本體+_s+_w+技能特效同縮同步）
-            let _shadowLayer = _spriteShadow ? `<img class="mob-anim-shadow w-24 h-24 p-1 object-contain pointer-events-none" src="assets/anim/${_animDir(m.n)}/${MOB_ANIM_8DIR.has(m.n) ? 'd6/' : ''}idle_s_0.png" alt="" aria-hidden="true" onload="this.style.display='';this.style.visibility=''" onerror="this.style.visibility='hidden'">` : '';
+            let _spriteShadow = MOB_ANIM_NAMES.has(_mobAnimName(m.n)) && (typeof MOB_ANIM_SPRITE_SHADOW !== 'undefined') && MOB_ANIM_SPRITE_SHADOW.has(_mobAnimName(m.n));
+            let _innerAnimCls = MOB_ANIM_NAMES.has(_mobAnimName(m.n)) ? (' mob-anim' + ((MOB_ANIM_BAKED_SHADOW.has(_mobAnimName(m.n)) || _spriteShadow) ? ' mob-anim-shadowed' : '')) : '';
+            if (typeof MOB_SHADOW_TINT !== 'undefined' && MOB_SHADOW_TINT.has(_mobAnimName(m.n))) _innerAnimCls += ' mob-shadow-tint';   // 🌑 灰白剪影怪→半透明黑影
+            if (typeof MOB_ANIM_BIG !== 'undefined' && MOB_ANIM_BIG.has(_mobAnimName(m.n))) _innerAnimCls += ' mob-anim-big';   // 🐉 大畫布非頭目怪→頭目級 185px 高度上限（v3.0.37）
+            if (typeof MOB_ANIM_SMALL !== 'undefined' && MOB_ANIM_SMALL.has(_mobAnimName(m.n))) _innerAnimCls += ' mob-anim-small';   // 🔻 v3.1.65 過大/攻擊死亡溢框怪→整體等比縮小（max-height 降至 85%·本體+_s+_w+技能特效同縮同步）
+            let _shadowLayer = _spriteShadow ? `<img class="mob-anim-shadow w-24 h-24 p-1 object-contain pointer-events-none" src="assets/anim/${_animDir(m.n)}/${MOB_ANIM_8DIR.has(_mobAnimName(m.n)) ? 'd6/' : ''}idle_s_0.png" alt="" aria-hidden="true" onload="this.style.display='';this.style.visibility=''" onerror="this.style.visibility='hidden'">` : '';
             // ⚔️ v2.7.22 武器揮動特效層(疊本體「前」·screen)：同影子機制·排在本體 img 之後
-            let _weaponFx = MOB_ANIM_NAMES.has(m.n) && (typeof MOB_ANIM_WEAPON_FX !== 'undefined') && MOB_ANIM_WEAPON_FX.has(m.n);
+            let _weaponFx = MOB_ANIM_NAMES.has(_mobAnimName(m.n)) && (typeof MOB_ANIM_WEAPON_FX !== 'undefined') && MOB_ANIM_WEAPON_FX.has(_mobAnimName(m.n));
             let _weaponLayer = _weaponFx ? `<img class="mob-anim-weapon w-24 h-24 p-1 object-contain pointer-events-none" ${_mobIdleLayerAttr(m.n, 'idle_w_')} alt="" aria-hidden="true" onload="this.style.display='';this.style.visibility=''" onerror="this.style.visibility='hidden'">` : '';
             // ⚔️ v2.7.40 第二武器層(_w2·如伊弗利特雙武器/雙火焰)：與 _w 同機制·再疊一層 .mob-anim-weapon2
-            let _weaponFx2 = MOB_ANIM_NAMES.has(m.n) && (typeof MOB_ANIM_WEAPON_FX2 !== 'undefined') && MOB_ANIM_WEAPON_FX2.has(m.n);
+            let _weaponFx2 = MOB_ANIM_NAMES.has(_mobAnimName(m.n)) && (typeof MOB_ANIM_WEAPON_FX2 !== 'undefined') && MOB_ANIM_WEAPON_FX2.has(_mobAnimName(m.n));
             let _weaponLayer2 = _weaponFx2 ? `<img class="mob-anim-weapon2 w-24 h-24 p-1 object-contain pointer-events-none" ${_mobIdleLayerAttr(m.n, 'idle_w2_')} alt="" aria-hidden="true" onload="this.style.display='';this.style.visibility=''" onerror="this.style.visibility='hidden'">` : '';
             let _npcClanCrown = '';
             if (m._npcClanLeader && m._npcClanConflict && m._npcClanHasCastle && !m._dead && m.curHp > 0) {
@@ -1554,9 +1554,9 @@ let _mobAnimTrimAt = 0;
 function _trimMobAnimCaches(now) {
     if (now < _mobAnimTrimAt) return;
     _mobAnimTrimAt = now + 10000;
-    let keep = new Set(((typeof mapState !== 'undefined' && mapState.mobs) || []).filter(Boolean).map(m => m.n));
+    let keep = new Set(((typeof mapState !== 'undefined' && mapState.mobs) || []).filter(Boolean).map(m => _mobAnimName(m.n)));
     if (typeof BOSS_BIG_MAPS !== 'undefined' && BOSS_BIG_MAPS.includes(mapState.current) && typeof DB !== 'undefined') {
-        for (const id of DB.maps[mapState.current] || []) keep.add(DB.mobs[id]?.n);
+        for (const id of DB.maps[mapState.current] || []) keep.add(_mobAnimName(DB.mobs[id]?.n));
     }
     let trim = (cache, limit, nameOf) => {
         let keys = Object.keys(cache); if (keys.length <= limit) return;
@@ -1699,7 +1699,12 @@ const MOB_ANIM_SKILL_FX = {
     '底比斯 斯芬克斯(黑)': { startPfx: 'skill_effect', anchored: { ox: 23, oy: 48, bw: 133, bh: 117 } },  // 彩虹波動(黑)：7幀藍色爆發(前5幀原始即空幀·尾段才顯)·eff 55x52
 };
 // 怪物「靜態顯示圖」候選：有動畫→戰鬥優先 spawn_0、圖鑑優先 idle_0，退回舊靜態 PNG；無動畫→直接舊靜態。回傳 {src, fb:[後備...]}（fb 走 onerror 逐張退·各呼叫點自行在末端補佔位符）。
+// 改名怪(菁英/試煉塔/支配的)圖檔以原名查表
+function _mobAnimName(name) {
+    return String(name || '').replace(/^【[^】]*】/, '').replace(/^支配的/, '');
+}
 function mobStillImg(name, staticUrl, preferSpawn) {
+    name = _mobAnimName(name);
     let base = staticUrl || `assets/icons/monsters/${name}.png`;
     if (!MOB_ANIM_NAMES.has(name)) return { src: base, fb: [] };
     let dir = _animDir(name);   // 🔗 v3.0.7 共用怪→幀 URL 走目標資料夾
@@ -1737,7 +1742,7 @@ const MOB_ANIM_ALIAS = { '老虎': '虎男',   // 🔗 動畫資料夾共用 ali
     '朱利安': '玩家男妖精', '月光朱利安': '玩家男妖精', '歐薇': '玩家女妖精', '月之精靈歐薇': '玩家女妖精',
     '喬': '玩家男法師', '魔法師喬': '玩家男法師', '賽尼斯': '玩家女法師', '魔女賽尼斯': '玩家女法師',
     '闇影格立特': '玩家男黑暗妖精' };
-function _animDir(name) { return (typeof MOB_ANIM_ALIAS !== 'undefined' && MOB_ANIM_ALIAS[name]) ? MOB_ANIM_ALIAS[name] : name; }
+function _animDir(name) { name = _mobAnimName(name); return (typeof MOB_ANIM_ALIAS !== 'undefined' && MOB_ANIM_ALIAS[name]) ? MOB_ANIM_ALIAS[name] : name; }
 // 🚀 v3.4.37 幀探測平行化（滑動窗口）：取代「載完第 N 張才載第 N+1 張」的串行鏈——一次最多 6 張在途，
 //   高延遲環境（GitHub Pages RTT ~100ms）首次動畫就緒時間 ≈ 原本 1/6（法利昂 death 27 幀：27 次往返→5 次）。
 //   語意不變：幀必須從 0 連續、遇缺號即止；缺號當下已在途的最多多載 5 個 404（無害·不進結果）。
@@ -1872,14 +1877,14 @@ function _prefetchEncounter(map) {
     const current = () => stills === _encounterStills && mapState.current === map;
     const dragon = typeof BOSS_BIG_MAPS !== 'undefined' && BOSS_BIG_MAPS.includes(map) && pool.length === 1;
     const boss = dragon && DB.mobs[pool[0]];
-    if (boss && MOB_ANIM_NAMES.has(boss.n)) {
+    if (boss && MOB_ANIM_NAMES.has(_mobAnimName(boss.n))) {
         // 龍窟只會生成指定頭目。利用倒數先載登場和待機，背景批次從攻擊開始。
-        _loadMobActions(boss.n, boss, null);
+        _loadMobActions(_mobAnimName(boss.n), boss, null);
         return;
     }
     for (const id of pool) {
         const m = DB.mobs[id];
-        if (!m || !MOB_ANIM_NAMES.has(m.n)) continue;
+        if (!m || !MOB_ANIM_NAMES.has(_mobAnimName(m.n))) continue;
         const url = mobStillImg(m.n, m.img, true).src;
         if (stills.has(url) || !(_manifestCount(url) > 0)) continue;
         // 只預取清單已確認存在的首圖。保留參照至離開地圖，避免瀏覽器提早回收。
@@ -1895,6 +1900,7 @@ function _prefetchEncounter(map) {
 
 // 每個動作整組提交，本體、影子、武器、技能特效不會讀到半套圖層。
 function _loadMobActions(name, m, dir) {
+    name = _mobAnimName(name);
     const eight = dir != null, key = eight ? name + '#' + dir : name;
     const cache = eight ? _mob8Cache : _mobAnimCache;
     if (cache[key] !== undefined) return;
@@ -1915,7 +1921,7 @@ function _loadMobActions(name, m, dir) {
     function current() {
         // 同名 NPC 切換外觀、快取淘汰或換地圖時，排隊中的舊任務不能覆蓋新結果。
         if (cache[key] !== out) return false;
-        if (_animDir(name) !== alias || (watchMap && map !== mapState.current && !mapState.mobs?.some(x => x && x.n === name))) {
+        if (_animDir(name) !== alias || (watchMap && map !== mapState.current && !mapState.mobs?.some(x => x && _mobAnimName(x.n) === name))) {
             delete cache[key];
             return false;
         }
@@ -1984,17 +1990,17 @@ function _mobAnimTrigger(m, k) {
     if (typeof state !== 'undefined' && state.ff) return;   // 🎬 v3.2.72 背景補跑期間不觸發怪物動作動畫/技能特效登記→切分頁回來不會全場怪物同步爆播攻擊/技能（比照 v3.2.65 _vfxMute 對特效的處理·此為 sprite 幀動畫路徑）
     let cur = m._animAct;
     if (cur && cur.lock) {   // 鎖定動作播放中？（以快取序列長度判斷是否還沒播完）
-        let a = _mobAnimCache[m.n];
+        let a = _mobAnimCache[_mobAnimName(m.n)];
         let seq = (a && !a._loading) ? a[cur.k] : null;
         if (seq && (Date.now() - cur.t) < seq.length * (1000 / MOB_ANIM_FPS)) return;   // 還在播→不打斷、不排隊
     }
     // 當前尚未載入的動作優先排在下一組，不搶占登場和待機。
-    const directional = MOB_ANIM_8DIR.has(m.n);
-    const cache = directional ? _mob8Cache[m.n + '#' + (m._face8Loaded ?? 6)] : _mobAnimCache[m.n];
+    const directional = MOB_ANIM_8DIR.has(_mobAnimName(m.n));
+    const cache = directional ? _mob8Cache[_mobAnimName(m.n) + '#' + (m._face8Loaded ?? 6)] : _mobAnimCache[_mobAnimName(m.n)];
     const wanted = directional && k === 'skill' ? 'attack' : k;
     if (cache?._pending?.has(wanted)) cache._wanted = wanted;
     m._animAct = { k: k, t: Date.now(), lock: (k === 'spawn' || k === 'skill') };
-    if (k === 'skill' && (typeof MOB_ANIM_SKILL_FX !== 'undefined') && MOB_ANIM_SKILL_FX[m.n]) {   // 🔥 技能觸發同時登記技能特效(start→end·_updateMobSkillFx 推進)
+    if (k === 'skill' && (typeof MOB_ANIM_SKILL_FX !== 'undefined') && MOB_ANIM_SKILL_FX[_mobAnimName(m.n)]) {   // 🔥 技能觸發同時登記技能特效(start→end·_updateMobSkillFx 推進)
         if (_mobSkillFx[m.uid] && _mobSkillFx[m.uid].el) _mobSkillFx[m.uid].el.remove();
         if (_mobSkillFx[m.uid] && _mobSkillFx[m.uid].el2) _mobSkillFx[m.uid].el2.remove();   // 🔥 v2.7.41 重觸發也移除第二特效層(不死鳥)·防 DOM 洩漏(審查發現的第4個 cleanup 點)
         if (_mobSkillFx[m.uid]?.el3) _mobSkillFx[m.uid].el3.remove();
@@ -2042,17 +2048,17 @@ function _mob8Apply(c, m, uid, now) {
     now = now || Date.now();
     let box = c.querySelector('.mob-img-inner') || c.querySelector('.mob-img-wrap') || c;
     let dir = _mob8FaceDir(m, box);
-    let a = _mob8Cache[m.n + '#' + dir];
+    let a = _mob8Cache[_mobAnimName(m.n) + '#' + dir];
     if (a === undefined) {
-        _mob8Probe(m.n, dir, m);
-        a = _mob8Cache[m.n + '#' + dir];
+        _mob8Probe(_mobAnimName(m.n), dir, m);
+        a = _mob8Cache[_mobAnimName(m.n) + '#' + dir];
     }
     // 首次轉向時 d6 靜態首圖已在畫面上。實際方向載入中不必再排一套備用方向動畫。
     if (a?._loading && m._face8Loaded == null) return;
     if (!a || a._loading) {   // 該方向未載好→退上次成功方向／預設 d6
         let fb = (m._face8Loaded != null) ? m._face8Loaded : 6;
-        a = _mob8Cache[m.n + '#' + fb];
-        if (a === undefined) { _mob8Probe(m.n, fb, m); }
+        a = _mob8Cache[_mobAnimName(m.n) + '#' + fb];
+        if (a === undefined) { _mob8Probe(_mobAnimName(m.n), fb, m); }
         if (!a || a._loading) return;   // 連退路都還沒好→本幀維持靜態圖
     } else { m._face8Loaded = dir; }
     m._animSpawned = true;   // 8 方向怪無 spawn 動作·標記免走 spawn 觸發
@@ -2088,10 +2094,10 @@ function _mobAnimApply() {
         let uid = c.getAttribute('data-uid');
         let m = mobByUid.get(String(uid));
         if (!m) continue;
-        if (!MOB_ANIM_NAMES.has(m.n)) continue;   // 🎬 非動畫名單→維持靜態圖·不探測（免對 1000+ 無動畫怪發 404）
-        if (MOB_ANIM_8DIR.has(m.n)) { _mob8Apply(c, m, uid, now); continue; }   // 🧭 v3.2.11 八方向怪：依攻擊目標選向（不走通用單方向路徑）
-        let a = _mobAnimCache[m.n];
-        if (a === undefined) { _mobAnimProbe(m.n, m); continue; }   // 首次遇到→背景探測幀檔（探測完成前維持靜態圖）
+        if (!MOB_ANIM_NAMES.has(_mobAnimName(m.n))) continue;   // 🎬 非動畫名單→維持靜態圖·不探測（免對 1000+ 無動畫怪發 404）
+        if (MOB_ANIM_8DIR.has(_mobAnimName(m.n))) { _mob8Apply(c, m, uid, now); continue; }   // 🧭 v3.2.11 八方向怪：依攻擊目標選向（不走通用單方向路徑）
+        let a = _mobAnimCache[_mobAnimName(m.n)];
+        if (a === undefined) { _mobAnimProbe(_mobAnimName(m.n), m); continue; }   // 首次遇到→背景探測幀檔（探測完成前維持靜態圖）
         if (!a || a._loading) continue;
         if (!m._animSpawned) { m._animSpawned = true; if (a.spawn) _mobAnimTrigger(m, 'spawn'); }   // 🎬 登場：該怪物物件首次被動畫系統看到→播登場一輪（每隻一次）
         let img = c.querySelector('.mob-img-wrap .mob-img-inner img:not(.mob-anim-shadow):not(.mob-anim-weapon):not(.mob-anim-weapon2)') || c.querySelector('.mob-img-wrap img:not(.mob-anim-shadow):not(.mob-anim-weapon):not(.mob-anim-weapon2)'); if (!img) continue;
