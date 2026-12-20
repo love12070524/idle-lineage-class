@@ -118,19 +118,7 @@ window.__afkDailyState = function () { return ensure(); };
 
 // ---------- 入口 ----------
 function addEntries() {
-try {
-// 入口改放遊戲內冒險地圖列（黑市按鈕旁），主頁不再放（小帆 2026-12-20）；總覽頁每日區也可進入
-var anchor = document.getElementById('btn-pandora-shortcut');
-if (anchor && anchor.parentNode && !document.getElementById('afk-daily-ingame-btn')) {
-var b = document.createElement('button');
-b.id = 'afk-daily-ingame-btn';
-b.type = 'button';
-b.textContent = '每日任務';
-b.className = 'bg-cyan-950 hover:bg-cyan-900 px-3 py-1 text-cyan-200 font-bold border border-cyan-700 rounded text-sm shadow-md whitespace-nowrap min-w-[3.25rem] text-center';
-b.addEventListener('click', function () { window.__afkDailyOpen(); });
-anchor.parentNode.insertBefore(b, anchor);
-}
-} catch (e) {}
+// 入口統一收進「新功能」總覽頁（每日區），不再散放按鈕（小帆 2026-12-20）
 }
 
 function init() {

@@ -207,25 +207,15 @@ return r;
 };
 window.interactNPC.__afkExtras2 = true;
 }
-// 每日世界王討伐入口：地圖列左邊按鈕（不設 NPC）
-setInterval(function () {
-try {
-var sel = document.getElementById('map-category');
-if (!sel || document.getElementById('afk-worldboss-btn')) return;
-var b = document.createElement('button');
-b.id = 'afk-worldboss-btn'; b.type = 'button'; b.textContent = '每日世界王討伐';
-b.className = 'bg-red-950 hover:bg-red-900 px-3 py-1 text-red-200 font-bold border border-red-700 rounded text-sm shadow-md whitespace-nowrap';
-b.onclick = function () {
+// 每日世界王討伐入口統一收進「新功能」總覽頁（每日區）
+window.__afkWorldBossOpen = function () {
 var ov = document.createElement('div');
 ov.id = 'afk-worldboss-ov';
-ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center';
+ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10060;display:flex;align-items:center;justify-content:center';
 ov.innerHTML = '<div style="background:#0f172a;border:1px solid #7f1d1d;border-radius:12px;max-width:420px;width:92%">' + bossHTML() +
 '<button type="button" class="btn" style="display:block;width:92%;margin:0 auto 1em" onclick="document.getElementById(\'afk-worldboss-ov\').remove()">關閉</button></div>';
 document.body.appendChild(ov);
 };
-sel.parentNode.insertBefore(b, sel);
-} catch (e) {}
-}, 1500);
 console.log(TAG + ' hooks OK');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

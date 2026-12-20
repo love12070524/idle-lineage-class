@@ -179,20 +179,8 @@
     // 強制清除舊的頭上顯示關閉狀態(名稱/稱號/血條),避免 localStorage 卡住不見
     try { localStorage.setItem('afkOhTitle', '1'); localStorage.setItem('afkOhName', '1'); localStorage.setItem('afkOhBars', '1'); } catch (e) {}
     render();
+    window.__afkTitleOpen = openPicker; // 入口統一收進「新功能」總覽頁（其他區）
     setInterval(function () {
-      // 自訂封號入口歸類到血盟分頁（小帆 2026-12-20）
-      var clan = document.getElementById('tab-clan');
-      if (clan) {
-        var btn = document.getElementById('afk-title-entry');
-        if (!btn) {
-          btn = document.createElement('button');
-          btn.id = 'afk-title-entry'; btn.type = 'button';
-          btn.textContent = '自訂封號';
-          btn.addEventListener('click', openPicker);
-        }
-        btn.style.cssText = 'width:100%;margin:0 0 6px;padding:.6em;border-radius:10px;border:1px solid #b8860b;background:linear-gradient(180deg,#3a2c1e,#211a12);color:#ffe27a;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
-        if (btn.parentNode !== clan || clan.firstChild !== btn) clan.insertBefore(btn, clan.firstChild);
-      }
       injectToggles();
     }, 800);
     setInterval(render, 200);

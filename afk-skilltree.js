@@ -132,25 +132,7 @@ window.__afkSkillOpen = function () { buildOverlay(); overlay.style.display = 'f
 window.__afkSkillClose = function () { if (overlay) overlay.style.display = 'none'; };
 
 function addEntry() {
-try {
-var panel = document.getElementById('tab-content-panel');
-if (!panel || !panel.parentNode) return;
-if (document.getElementById('afk-skilltree-entry')) return;
-var row = document.getElementById('afk-daily-row');
-if (!row) {
-row = document.createElement('div');
-row.id = 'afk-daily-row';
-row.style.cssText = 'display:flex;gap:6px;margin:6px 0';
-panel.parentNode.insertBefore(row, panel);
-}
-var b = document.createElement('button');
-b.id = 'afk-skilltree-entry';
-b.type = 'button';
-b.textContent = '技能樹';
-b.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding:.6em;border-radius:10px;border:1px solid #166534;background:linear-gradient(180deg,#052e16,#14532d);color:#bbf7d0;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap';
-b.addEventListener('click', function () { window.__afkSkillOpen(); });
-row.appendChild(b);
-} catch (e) {}
+// 入口統一收進「新功能」總覽頁（轉生區），不再散放按鈕（小帆 2026-12-20）
 }
 
 function init() {

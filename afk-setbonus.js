@@ -125,24 +125,7 @@ if (el) el.innerHTML = panelHTML();
 window.__afkSetBonusClose = function () { if (overlay) overlay.style.display = 'none'; };
 
 function addEntry() {
-try {
-// 入口歸類在「收藏」面板內（小帆 2026-12-20）；總覽頁收集區也可進入
-var panel = document.getElementById('collection-panel');
-if (!panel || document.getElementById('afk-setbonus-entry')) return;
-var col = panel.querySelector('.flex.flex-col.gap-3');
-if (!col) return;
-var b = document.createElement('button');
-b.id = 'afk-setbonus-entry';
-b.type = 'button';
-b.className = 'btn py-5 text-xl font-bold';
-b.style.cssText = 'background:linear-gradient(135deg,#3b0764,#7c3aed);color:#ddd6fe;border-color:#8b5cf6';
-b.textContent = '🧩 套裝收集';
-b.addEventListener('click', function () {
-try { if (typeof closeCollectionPanel === 'function') closeCollectionPanel(); } catch (e) {}
-window.__afkSetBonusOpen();
-});
-col.appendChild(b);
-} catch (e) {}
+// 入口統一收進「新功能」總覽頁（收集區），不再散放按鈕（小帆 2026-12-20）
 }
 
 function init() {

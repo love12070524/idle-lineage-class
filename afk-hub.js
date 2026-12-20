@@ -9,23 +9,56 @@
 'use strict';
 function enabled() { return true; }
 
+function npc(id) {
+try {
+if (typeof interactNPC !== 'function') return;
+var townId = null;
+if (typeof DB !== 'undefined' && DB.towns) {
+Object.keys(DB.towns).forEach(function (tid) {
+var t = DB.towns[tid];
+if (t && Array.isArray(t.npcs) && t.npcs.some(function (n) { return n.id === id; })) townId = tid;
+});
+}
+interactNPC(id, townId || 'town_sherine');
+} catch (e) {}
+}
 var CATS = [
 { n: '📅 每日', items: [
-{ n: '📋 每日任務', d: '殺怪/強化/頭目，每日領惡搞幣', go: function () { if (window.__afkDailyOpen) window.__afkDailyOpen(); } }
+{ n: '📋 每日任務', d: '殺怪/強化/頭目，每日領惡搞幣', go: function () { if (window.__afkDailyOpen) window.__afkDailyOpen(); } },
+{ n: '📜 懸賞委託', d: '米拉：每日三件懸賞，領金幣與卷軸', go: function () { npc('npc_bounty'); } },
+{ n: '🔥 今日熱點', d: '前往今日熱點地圖', go: function () { if (window.__afkHotspotGo) window.__afkHotspotGo(); } },
+{ n: '👹 每日世界王討伐', d: '每日挑戰一次，獎勵惡搞幣＋遺物卷軸', go: function () { if (window.__afkWorldBossOpen) window.__afkWorldBossOpen(); } }
 ] },
 { n: '🛒 黑市', items: [
+{ n: '🛍 潘朵拉黑市', d: '惡搞幣商店、遺物販售', go: function () { openMarket(); } },
 { n: '🎰 惡搞幣轉蛋', d: '100 惡搞幣抽遺物/賦予卷/強化石', go: function () { if (window.__afkGachaOpen) window.__afkGachaOpen(); } },
-{ n: '⏳ 離線沙漏', d: '黑市販售，離線收益時間 ×2', go: function () { openMarket(); } }
+{ n: '⏳ 離線沙漏', d: '黑市販售，離線收益時間 ×2', go: function () { openMarket(); } },
+{ n: '🪙 惡搞幣商店', d: '用惡搞幣買道具', go: function () { npc('npc_coinshop'); } }
+] },
+{ n: '🧑 NPC', items: [
+{ n: '魯比・強化石鑲嵌', d: '把強化石鑲進裝備，也能拆下返還', go: function () { npc('npc_gems'); } },
+{ n: '熔爐婆婆・強化石合成', d: '低階強化石合成高階', go: function () { npc('npc_gemfuse'); } },
+{ n: '賽拉・成就紀錄', d: '領取成就點數與稱號', go: function () { npc('npc_achieve'); } },
+{ n: '凱恩・菁英獵手', d: '販售菁英誘餌，記錄菁英討伐戰績', go: function () { npc('npc_elite'); } },
+{ n: '艾蕾娜・轉生', d: '100 級轉生，上限 10 轉', go: function () { npc('npc_rebirth'); } },
+{ n: '寵物傭兵強化', d: '強化寵物與傭兵', go: function () { npc('npc_petenh'); } },
+{ n: '冒險紀錄', d: '查看冒險紀錄', go: function () { npc('npc_records'); } }
 ] },
 { n: '🗺 地圖', items: [
 { n: '🏟 競技場', d: '連戰 10 隻頭目，通關領 500 惡搞幣＋稱號', go: function () { goMap('afk_arena'); } },
-{ n: '🌊 深海遺跡', d: '65 級新地圖，新怪與新遺物', go: function () { goMap('afk_deepsea'); } }
+{ n: '🌊 深海遺跡', d: '65 級新地圖，新怪與新遺物', go: function () { goMap('afk_deepsea'); } },
+{ n: '🗼 無盡試煉塔', d: '層層挑戰，紀錄最高層', go: function () { goMap('afk_tower'); } }
 ] },
 { n: '🧩 收集', items: [
 { n: '🧩 套裝收集', d: '集齊套裝給永久加成', go: function () { if (window.__afkSetBonusOpen) window.__afkSetBonusOpen(); } }
 ] },
 { n: '轉生', items: [
-{ n: '技能樹', d: '1 轉後每升 1 級 1 點，10 系自由配', go: function () { if (window.__afkSkillOpen) window.__afkSkillOpen(); } }
+{ n: '技能樹', d: '1 轉後每升 1 級 1 點，10 系自由配', go: function () { if (window.__afkSkillOpen) window.__afkSkillOpen(); } },
+{ n: '轉生', d: '找艾蕾娜轉生（100 級，上限 10 轉）', go: function () { npc('npc_rebirth'); } }
+] },
+{ n: '其他', items: [
+{ n: '自訂封號', d: '設定頭上顯示的封號', go: function () { if (window.__afkTitleOpen) window.__afkTitleOpen(); } },
+{ n: '管理員面板', d: '改金幣/惡搞幣/等級/技能樹點數等', go: function () { if (window.__afkAdminOpen) window.__afkAdminOpen(); } }
 ] }
 ];
 
