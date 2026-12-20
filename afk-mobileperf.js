@@ -65,8 +65,17 @@
     setInterval(function () {
       if (document.hidden) return;
       var log = document.getElementById('combat-log');
-      if (log) while (log.children.length > 80) log.removeChild(log.firstChild);
+      if (log) while (log.children.length > 50) log.removeChild(log.firstChild);
     }, 5000);
+    // 怪物圖片預載：目前地圖怪圖先載入，減少出怪卡頓
+    setInterval(function () {
+      try {
+        if (document.hidden || typeof mapState === 'undefined' || !mapState.mobs) return;
+        mapState.mobs.forEach(function (m) {
+          if (m && m.n && !m._afkPreloaded) { m._afkPreloaded = true; var im = new Image(); im.src = 'assets/anim/' + m.n + '/idle_0.png'; }
+        });
+      } catch (e) {}
+    }, 3000);
     console.log(TAG + ' hooks OK — 手機效能優化已套用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
