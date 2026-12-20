@@ -210,7 +210,15 @@
   }
 
   // ----- 新版偵測:APP 不重載就永遠舊版,故主動比對 version.json 的 code -----------
-  var baseCode = null;       // 本頁載入時的版本 code(第一次抓到的當基準)
+  // 基準＝本頁 index.html 內嵌的 afk-code meta（stamp 寫入，代表「正在跑的這版」）。
+  // 舊作法拿第一次抓到的線上 code 當基準：舊頁面從快取載入時第一次抓到的就是新版 code，
+  // 基準被污染、永遠比不出落後 → 桌面 APP 永遠不跳更新橫幅（3.4.25 修）。
+  var baseCode = (function () {
+    try {
+      var m = document.querySelector('meta[name="afk-code"]');
+      return m ? m.getAttribute('content') : null;
+    } catch (e) { return null; }
+  })();
   var updateSnoozeUntil = 0; // 按「稍後」後暫停提醒到這個時間
   function showUpdateBanner() {
     if (document.getElementById('afk-pwa-update')) return;

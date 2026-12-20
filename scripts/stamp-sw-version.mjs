@@ -42,7 +42,8 @@ export function stampSwVersion() {
   //   是 CRLF、CI 是 LF,直接對位元組算會讓同一 commit 在兩邊得出不同 CODE_VERSION。
   const norm = (p) => Buffer.from(readFileSync(p, 'utf8').replace(/\r\n/g, '\n'));
   const parts = [];
-  if (existsSync('index.html')) parts.push(norm('index.html'));
+  // index.html 的 afk-code meta 是本腳本寫入的版本標記，雜湊前先正規化掉，避免「寫入版本→hash 變→版本又變」的循環
+  if (existsSync('index.html')) parts.push(Buffer.from(readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n').replace(/<meta name="afk-code" content="[^"]*">/, '<meta name="afk-code" content="__CODE__">')));
   if (existsSync('manifest.webmanifest')) parts.push(norm('manifest.webmanifest'));
   for (const f of readdirSync('.').filter((n) => /^afk-.*\.js$/.test(n)).sort()) parts.push(norm(f));
   // 作者外部遊戲程式碼/樣式 js/*.js 與 css/*.css 也納入:作者改任何一支 → hash 變 → CODE_VERSION 變 → PWA 偵測得到更新(不會只更新外掛、漏掉遊戲本體/樣式)
@@ -67,6 +68,16 @@ export function stampSwVersion() {
 
   if (next !== sw) { writeFileSync(SW_FILE, next); console.log('[stamp] CODE_VERSION →', version); }
   else console.log('[stamp] CODE_VERSION 不變（內容相同）:', version);
+
+  // 把本版 code 寫進 index.html 的 meta，頁面端（afk-pwa）用它當「我正在跑的版本」基準：
+  // 舊版頁面從快取載入時，拿它和線上 version.json 比對才比得出落後（舊作法拿第一次抓到的線上 code 當基準，永遠比不出來）。
+  if (existsSync('index.html')) {
+    let idx = readFileSync('index.html', 'utf8');
+    const metaTag = `<meta name="afk-code" content="${version}">`;
+    if (/<meta name="afk-code" content="[^"]*">/.test(idx)) idx = idx.replace(/<meta name="afk-code" content="[^"]*">/, metaTag);
+    else idx = idx.replace(/(<meta name="viewport"[^>]*>)/, '$1\n    ' + metaTag);
+    if (idx !== readFileSync('index.html', 'utf8')) { writeFileSync('index.html', idx); console.log('[stamp] index.html afk-code →', version); }
+  }
 
   // version.json:給頁面端「獨立於 SW 機制」判斷有沒有落後線上最新版用。
   //   走網路、永遠最新、不進任何快取(見 sw.js fetch handler 不攔截 .json);內容與 CODE_VERSION/BUILD_ID 同源。
