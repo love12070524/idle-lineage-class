@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-e197860e5567">
+    <meta name="afk-code" content="code-e949c9bbf931">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -635,6 +635,7 @@
     <script src="afk-synccompress.js?v=00db459cfa"></script>
     <!-- afk-clanroster：血盟名冊瘦身——名冊只增不減（上限一萬筆），而野外 PVP 每生一個對手就整包讀改寫一次，越玩越慢。排在 synccompress 之後（它包 _lzSet，我們包 _clanWriteState，互不干擾） -->
     <script src="afk-clanroster.js?v=7d1358ef78"></script>
+    <script src="afk-clancommon.js?v=5442e4574b"></script>
     <!-- afk-allyslim：傭兵快照瘦身——傭兵是來源角色的深拷貝，隊長存檔裡每個傭兵都各帶一份廢品標記等用不到的資料（實測佔存檔三成）。包 saveGame，存檔前清空 -->
     <script src="afk-allyslim.js?v=6b4a8e1e98"></script>
     <!-- 共用基礎：自製彈窗/確認、dex/wiki 共用資料表（其他外掛依賴，排前面） -->
@@ -785,6 +786,8 @@
     <script src="afk-polyimg.js?v=62dac92d70"></script>
 <script src="afk-polydex.js?v=f9c612d1fc"></script>
 <script src="afk-polyextra.js?v=f375c3a1a2"></script>
+<script src="afk-bossmorph2.js?v=39c2683a3d"></script>
+<script src="afk-polynolimit.js?v=539def133a"></script>
     <script src="afk-summonsize.js?v=4ca8f38396"></script>
     <!-- afk-hastepot：二段紫+66%／三段金+100%加速藥水（雜貨商人販售） -->
     <script src="afk-hastepot.js?v=c185c0cdea"></script>
@@ -793,6 +796,7 @@
     <script src="afk-title.js?v=de13ad6776"></script>
     <script src="afk-mobimgfix.js?v=a3979cad96"></script>
     <script src="afk-admin.js?v=1ce93c6e0f"></script>
+    <script src="afk-framesize.js?v=205f3df5ca"></script>
 <script src="afk-statcap.js?v=1e08f9788e"></script>
 <script src="afk-allypoly.js?v=a3ca52e065"></script>
     <!-- 迷你遊戲（我方自製） -->
@@ -823,6 +827,7 @@
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
     <script src="afk-pwa.js?v=7c99ff1108"></script>
+    <script src="afk-settingsui.js?v=967ad2a20e"></script>
     <script src="afk-sw.js?v=0c1440decf"></script>
     <script src="afk-syncinfo.js?v=ddc2b20afe"></script>
     <script src="afk-analytics.js?v=25e209371f"></script>
