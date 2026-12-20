@@ -21,6 +21,16 @@
     '';
   (document.head || document.documentElement).appendChild(style);
 
+
+  /* 正面夾對照表（3.4.20 實圖比對）：清單圖一律用正面圖 */
+  var FRONT_SFX = {
+    '人形殭屍': '2', '反王肯恩': '2', '史巴托': '2', '多羅': '2', '妖魔巡守': '2', '小惡魔': '2', '巨人': '2',
+    '巴列斯': '2', '格利芬': '2', '歐姆民兵': '2', '死亡': '2', '死亡騎士': '2', '炎魔': '2', '獨眼巨人': '2',
+    '白金騎士': '2', '羅孚妖魔': '2', '賽尼斯': '2', '重裝歐姆': '2', '阿吐巴妖魔': '2', '食屍鬼': '2',
+    '骷髏': '2', '骷髏弓箭手': '2', '骷髏斧手': '2', '黑暗妖精刺客': '2', '黑暗精靈': '2', '黑暗騎士': '2', '黑騎士': '2',
+    '巴風特': 'F', '惡魔': 'F', '狼人': 'F', '石頭高崙': 'F', '紙人': 'F', '萊肯': 'F'
+  };
+
   function formFolder(name) {
     try {
       var f = (typeof findPolyForm === 'function') ? findPolyForm(name) : null;
@@ -104,7 +114,7 @@
       var lv2 = lvM ? parseInt(lvM[1], 10) : 0;
       btn.setAttribute('data-afk-filter', armorFilter(name, lv2));
       var folder = formFolder(name);
-      var img = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_0.png';
+      var img = 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
       btn.innerHTML =
         '<span class="afk-poly-imgwrap"><img src="' + img + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'assets/classanim/royal_m/idle_0.png\';}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +

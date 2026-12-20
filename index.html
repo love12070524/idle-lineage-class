@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-66fef3698f3f">
+    <meta name="afk-code" content="code-aedb5bf6de24">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -581,9 +581,9 @@
     </script>
 
     <script src="js/anim-manifest.js?v=ecc70f43fc.8.12-necro-relics"></script>
-    <script src="js/00-data.js?v=d6bc7eb358.0-1"></script>
+    <script src="js/00-data.js?v=626cb08108.0-1"></script>
 <script src="js/01-drops-config.js?v=01c84d4a3e.9-relic-stats-1"></script>
-<script src="js/02-stats-recompute.js?v=c0fcdb260d.9-inferno-2"></script>
+<script src="js/02-stats-recompute.js?v=2a1b9f523e.9-inferno-2"></script>
     <script src="js/03-combat-core.js?v=99f79860ff.9-inferno-2"></script>
     <script src="js/04-combat-attack.js?v=779a18a69d.9-inferno-2"></script>
 <script src="js/05-kill-progression.js?v=ea697f5f62.9-inferno-2"></script>
@@ -594,7 +594,7 @@
     <script src="js/10-ui-tabs.js?v=197caa1ea1.9-inferno-2"></script>
 <script src="js/11-world-map.js?v=0639568467.9-inferno-2"></script>
 <script src="js/12-npc-quests.js?v=ee9d3da58b.8.36-save-integrity"></script>
-<script src="js/13-shop-save.js?v=2dcbc02529.9-inferno-2"></script>
+<script src="js/13-shop-save.js?v=3cf42826db.9-inferno-2"></script>
 <script src="js/14-craft-pandora.js?v=9698c2c389.9-pirate-lizard-2"></script>
 <script src="js/15-cards.js?v=0c6f17786d.8.37-item-transactions"></script>
 <script src="js/16-equip-book.js?v=3a08b88232.9-demon-wand-1"></script>
@@ -624,7 +624,7 @@
          無開關：這是顯示正確性，不是功能。實測 forceDarkModeEnabled+darkModeImagePolicy=smart 可重現、加這行即解。 -->
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
-    <script src="afk-toggles.js?v=c7f1eb94ca"></script>
+    <script src="afk-toggles.js?v=0b9ca04670"></script>
     <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
     <script src="afk-banner.js?v=29fa2d5746"></script>
     <!-- afk-nobanner：隱藏非官方橫幅（預設關；只藏不刪＝不跟 gameLoop 的重掛打架，確認過才生效） -->
@@ -645,18 +645,18 @@
     <!-- 手機版面 / 返回鍵 -->
     <script src="afk-mobile.js?v=3aa8ba2ece"></script>
     <script src="afk-backnav.js?v=a02389afc7"></script>
-    <script src="afk-battlehud.js?v=0505f507a2"></script>
+    <script src="afk-battlehud.js?v=c1821b0dc0"></script>
     <script src="afk-mapbar.js?v=048a44152b"></script>
     <script src="afk-nozoom.js?v=cf5af6ecd5"></script>
     <!-- afk-statusicon：手機狀態圖示縮小一半（純 CSS，只在窄畫面生效） -->
-    <script src="afk-statusicon.js?v=4212230d90"></script>
+    <script src="afk-statusicon.js?v=c5f84fb6c2"></script>
     <!-- afk-petui：手機寵物保管面板改兩排（純 CSS，只在窄畫面生效） -->
     <script src="afk-petui.js?v=8ecc6dfd96"></script>
     <!-- 資訊頁 / 查詢頁 -->
     <script src="afk-slotinfo.js?v=903bcf7681"></script>
     <script src="afk-loadslots.js?v=a43834b125"></script>
     <script src="afk-dex.js?v=f2bdcd0b93"></script>
-    <script src="afk-wiki.js?v=f2eb15e4b0"></script>
+    <script src="afk-wiki.js?v=07c262627c"></script>
     <!-- 設定選單 / 存檔 / 診斷 / 離線紀錄 -->
     <script src="afk-storage.js?v=302890a0df"></script>
     <!-- 整包備份／還原（本機檔案）：入口掛在 afk-storage 的設定選單裡，必須排在它之後 -->
@@ -718,7 +718,7 @@
     <!-- 手機戰鬥框下方鏡射整條狀態欄：必須排在 afk-trackinfo 之後（要含它補的追蹤／龍裔／血盟／套裝那幾格） -->
     <script src="afk-battlebuffs.js?v=35a733966e"></script>
     <!-- 手機戰鬥框下方的主動技能列：排在 afk-battlebuffs 之後 → 插入時看得到 #m-battle-buffs，才排得到它上面（那支關掉就直接接戰鬥框） -->
-    <script src="afk-skillbar.js?v=496ea95617"></script>
+    <script src="afk-skillbar.js?v=aa0629b301"></script>
     <script src="afk-toast.js?v=f6bc41ad16"></script>
     <!-- 手機長按 .tip-host 顯示原版資料框（倉庫清單由 afk-warehouse 自理，故排在它之前無妨） -->
     <script src="afk-touchtip.js?v=e26211cc66"></script>
@@ -742,7 +742,7 @@
     <!-- afk-enhdesc：裝備說明顯示強化後目前總值（包 buildItemDescHTML） -->
     <script src="afk-enhdesc.js?v=6d47457958"></script>
     <!-- afk-rebirth：100級轉生系統（上限10轉） -->
-    <script src="afk-rebirth.js?v=288e93f887"></script>
+    <script src="afk-rebirth.js?v=955707fa38"></script>
     <!-- afk-ancscroll：賦予武器強化卷軸（遠古/太初/永恆/不朽/祝福/詛咒，全怪物1%掉落） -->
     <script src="afk-ancscroll.js?v=1098086d97"></script>
     <!-- afk-inferno：煉獄助手（v4.0 煉獄 HUD 效率估計/低血撤退/兌換提醒）——包 infernoWorldKill/infernoUpdateHUD -->
@@ -756,7 +756,7 @@
     <script src="afk-domtower.js?v=f27ffed58f"></script>
     <script src="afk-gems.js?v=cf7e9160ad"></script>
     <!-- afk-remup：遺骸升級（伊奧入口，上限+20） -->
-    <script src="afk-remup.js?v=0f1f3fd518"></script>
+    <script src="afk-remup.js?v=646fa14340"></script>
     <script src="afk-allsell.js?v=52061a02e0"></script>
     <!-- afk-partyshare：所有補助技能隊伍共享＋生命的祝福補全隊 -->
     <script src="afk-partyshare.js?v=a1345c604e"></script>
@@ -769,7 +769,7 @@
     <!-- afk-clannpc：血盟NPC常駐顯示 -->
     <script src="afk-clannpc.js?v=a170e92d52"></script>
     <script src="afk-summoncap.js?v=1c322ee071"></script>
-    <script src="afk-relics2.js?v=2290e2a459"></script>
+    <script src="afk-relics2.js?v=efa31ce005"></script>
 <script src="afk-relics3.js?v=11b98bf85b"></script>
     <!-- afk-relicrate：全區遺物掉落機率 ×5 -->
     <script src="afk-relicrate.js?v=c70331daa3"></script>
@@ -782,7 +782,8 @@
     <!-- afk-nogoldicon：戰鬥畫面掉落金幣黃點不顯示 -->
     <script src="afk-nogoldicon.js?v=2045aa3cb2"></script>
     <script src="afk-battleframe.js?v=2a1edffca1"></script>
-    <script src="afk-polyimg.js?v=6e36f38baf"></script>
+    <script src="afk-polyimg.js?v=886565e562"></script>
+<script src="afk-polydex.js?v=2ec157d349"></script>
     <script src="afk-summonsize.js?v=4ca8f38396"></script>
     <!-- afk-hastepot：二段紫+66%／三段金+100%加速藥水（雜貨商人販售） -->
     <script src="afk-hastepot.js?v=c185c0cdea"></script>
@@ -790,7 +791,7 @@
     <script src="afk-hpbar.js?v=db48528581"></script>
     <script src="afk-title.js?v=de13ad6776"></script>
     <script src="afk-mobimgfix.js?v=a3979cad96"></script>
-    <script src="afk-admin.js?v=48e628f8b8"></script>
+    <script src="afk-admin.js?v=1ce93c6e0f"></script>
 <script src="afk-statcap.js?v=1e08f9788e"></script>
 <script src="afk-allypoly.js?v=a3ca52e065"></script>
     <!-- 迷你遊戲（我方自製） -->
@@ -817,7 +818,7 @@
 <script src="afk-expboost.js?v=5489f1ea6a"></script>
 <script src="afk-hourglass.js?v=77ff900a68"></script>
 <script src="afk-skilltree.js?v=9cce1293fa"></script>
-<script src="afk-hub.js?v=e4d32a12b7"></script>
+<script src="afk-hub.js?v=796fb35721"></script>
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
     <script src="afk-pwa.js?v=7c99ff1108"></script>
@@ -825,8 +826,8 @@
     <script src="afk-syncinfo.js?v=ddc2b20afe"></script>
     <script src="afk-analytics.js?v=25e209371f"></script>
     <!-- afk-castles：四城開放+統一城堡 -->
-    <script src="afk-castles.js?v=c73fdec4e3"></script>
-    <script src="afk-skin.js?v=977f717897"></script>
+    <script src="afk-castles.js?v=b7fc3773df"></script>
+    <script src="afk-skin.js?v=c11a34bfb9"></script>
 <script src="afk-mainframe.js?v=6c97a48dfa"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
 </body>
