@@ -32,7 +32,7 @@ var EXTRA_FORMS = [
 ['德雷克',72,'黑騎士'],['辛克萊',72,'黑暗騎士'],['黑暗刺客',75,'黑暗妖精刺客'],['冥法軍王海露拜',75,'黑暗法師'],
 ['深淵死亡騎士',78,'abyssdk'],['劍聖甘特',80,'銀光騎士'],['布魯迪卡',80,'艾莉絲'],['大魔導師宙斯',80,'銀光法師'],
 ['絲莉安',80,'莉絲安'],['烈焰不死鳥',82,'炎魔'],['深淵惡魔',84,'惡魔'],['真死亡騎士 冥皇丹特斯',85,'dantesdk'],
-['飛龍',88,'格利芬'],['變形怪首領',90,'果凍怪'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'thunderdk']
+['飛龍',88,'格利芬'],['變形怪首領',90,'變形怪首領'],['法利昂',93,'思克巴女皇'],['巴拉卡斯',95,'惡魔'],['雷霆死亡騎士',98,'thunderdk']
 ];
 var EXTRA_IMG = {}; EXTRA_FORMS.forEach(function (e) { EXTRA_IMG[e[0]] = e[2]; });
 function injectExtraForms() {
@@ -105,6 +105,7 @@ f._afkHpPct = st.hpPct;
 }
 
 function formImg(name) {
+if (name === '變形怪首領') return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png'; // 無 morphanim 資料夾，用怪物原圖
 return 'assets/morphanim/' + encodeURIComponent(EXTRA_IMG[name] || name) + '/idle_0.png';
 }
 function formTip(f, st) {
@@ -289,10 +290,10 @@ try { if (localStorage.getItem('afk_ps_noanim') === '1') localStorage.setItem('a
 injectExtraForms();
 var name = null, folder = null;
 if (typeof player !== 'undefined' && player) {
-var cands = [player._setPoly, (player.buffs && player.buffs.poly > 0) ? player.poly : null];
-for (var i = 0; i < cands.length; i++) {
-if (cands[i] && cands[i].n && !cands[i].keepClassAppearance) { name = cands[i].n; break; }
-}
+// 卷軸變身優先顯示（套裝數值保留）；卷軸是夏納(keepClassAppearance)時維持職業外觀，不退套裝圖
+var scrollPoly = (player.buffs && player.buffs.poly > 0) ? player.poly : null;
+if (scrollPoly && scrollPoly.n) { if (!scrollPoly.keepClassAppearance) name = scrollPoly.n; }
+else if (player._setPoly && player._setPoly.n && !player._setPoly.keepClassAppearance) name = player._setPoly.n;
 }
 if (name) {
 folder = DK_FALLBACK[name] || EXTRA_IMG[name] ||
@@ -311,7 +312,7 @@ try {
 var br = bd && bd.getBoundingClientRect(), vr = bv.getBoundingClientRect();
 var cs = bd && window.getComputedStyle ? getComputedStyle(bd) : null;
 var scs = sp && window.getComputedStyle ? getComputedStyle(sp) : null;
-bodyOk = !!(sp && bd && bd.getAttribute('src') && bd.complete && bd.naturalWidth > 0 &&
+bodyOk = !!(sp && bd && bd.getAttribute('src') && bd.getAttribute('src').indexOf(encodeURIComponent(folder)) >= 0 && bd.complete && bd.naturalWidth > 0 &&   // src 必須是目前應顯示形態（卷軸優先），顯示套裝舊圖也算異常要強制換
 br && br.width > 10 && br.height > 10 && vr && br.right > vr.left && br.left < vr.right &&
 br.bottom > vr.top && br.top < vr.bottom &&
 (!cs || (cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0)) &&
@@ -322,11 +323,12 @@ if (!blocked && bodyOk) { if (old) old.remove(); return; } // 核心已登記三
 if (isDK) dkSeedCache(folder);
 var idleN = 6;
 try {
-var ent = (typeof ANIM_MANIFEST !== 'undefined') && ANIM_MANIFEST['assets/morphanim/' + folder];
+var tree = folder === '變形怪首領' ? 'anim' : 'morphanim';
+var ent = (typeof ANIM_MANIFEST !== 'undefined') && ANIM_MANIFEST['assets/' + tree + '/' + folder];
 if (ent && ent.idle_) idleN = ent.idle_;
 } catch (e) {}
 _dkFrame = (_dkFrame + 1) % Math.max(1, idleN);
-var src = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_' + _dkFrame + '.png?afkshow=1220';
+var src = 'assets/' + tree + '/' + encodeURIComponent(folder) + '/idle_' + _dkFrame + '.png?afkshow=1220';
 if (!sp) {
 sp = document.createElement('div');
 sp.id = 'player-morph-sprite';
