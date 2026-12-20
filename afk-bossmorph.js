@@ -106,10 +106,48 @@ if (mu.type === 'attributes' && mu.target.tagName === 'IMG' && !mu.target.datase
 });
 }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 }
+/* 尺寸校正（3.4.22 小帆指定）：內嵌幀畫布 196x187、人物高約 170px，一般變身人物高
+ * 約 65–75px，戰場上大一倍。依人物高 70px 基準縮放三形態的戰場 sprite（玩家＋傭兵）。 */
+var SPRITE_SCALE = { '殭屍王': 0.405, '夢幻死亡騎士': 0.412, '辛克萊': 0.409 };
+function scaleSprite(el, scale) {
+if (!el) return;
+el.querySelectorAll('img.pm-body,img.pm-shadow,img.pm-weapon').forEach(function (im) {
+if (!im.naturalWidth) return;
+var w = Math.round(im.naturalWidth * scale);
+if (im.style.width !== w + 'px') { im.style.width = w + 'px'; im.style.height = 'auto'; }
+});
+var bd = el.querySelector('img.pm-body');
+if (bd && bd.naturalWidth) {
+var w2 = Math.round(bd.naturalWidth * scale);
+if (el.style.width !== w2 + 'px') el.style.width = w2 + 'px';
+var left = el.style.left || '';
+var nl = left.replace(/- \d+px/, '- ' + Math.round(w2 / 2) + 'px');
+if (nl !== left) el.style.left = nl;
+}
+}
+function spriteScaleTick() {
+try {
+if (document.hidden || typeof player === 'undefined' || !player) return;
+if (typeof _pmState !== 'undefined' && _pmState && _pmState.el && typeof _playerMorphName === 'function') {
+var pn = _playerMorphName();
+if (pn && SPRITE_SCALE[pn]) scaleSprite(_pmState.el, SPRITE_SCALE[pn]);
+}
+if (typeof _allySpriteStates !== 'undefined' && _allySpriteStates && typeof _actorMorphName === 'function') {
+(player.allies || []).forEach(function (ally) {
+if (!ally || ally._slot == null) return;
+var st = _allySpriteStates[String(ally._slot)];
+if (!st || !st.el) return;
+var an = _actorMorphName(ally);
+if (an && SPRITE_SCALE[an]) scaleSprite(st.el, SPRITE_SCALE[an]);
+});
+}
+} catch (e) {}
+}
 function init() {
 addForms();
 patchProbe();
 watchImgs();
+setInterval(spriteScaleTick, 150);
 console.log('[AFK-bossmorph] hooks OK — 殭屍王66/夢幻死亡騎士70/辛克萊72/德雷克72/大魔導師宙斯80/聖劍甘特80/黃金騎士首領90/巴拉卡斯95＋圖鑑正面。');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
