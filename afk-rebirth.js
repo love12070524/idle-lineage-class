@@ -18,6 +18,10 @@ var TITLES = [[10, '超越者'], [7, '永劫者'], [5, '不滅者'], [3, '輪迴
 function rb() { try { return Math.min(MAX_REBIRTH, Math.max(0, (player && player.rebirth) | 0));} catch (e) { return 0;}}
 function title(n) { for (var i = 0; i < TITLES.length; i++) if (n >= TITLES[i][0]) return TITLES[i][1]; return '';}
 function enabled() { return true; } // 永久生效，不設開關
+// 轉生降級存檔旗標：角色受僱當傭兵時，核心 _mercMonotonicExpGuard 會在 saveGame
+// 序列化前把磁碟較高等級吸回（經驗只增不減防護），使轉生 lv=1 被還原成 100。
+// 轉生是合法降級，存檔當下暫時繞過該防護，磁碟寫入 lv=1 後後續存檔即正常。
+var _rebirthSaving = false;
 
 
 // 傭兵同步轉生：隊長轉生後，傭兵跟著轉生（等級回到 1、轉生次數與加成同步），
@@ -46,6 +50,7 @@ if (!player || player.lv < 100 || rb() >= MAX_REBIRTH) return;
 player.rebirth = rb() + 1;
 player.lv = 1;
 player.exp = 0;
+player._expGained = 0;
 player.bonus = (player.bonus || 0) + BONUS_PTS;
 if (typeof calcStats === 'function') calcStats();
 player.hp = player.mhp; player.mp = player.mmp;
@@ -55,7 +60,17 @@ logSys('<span class="text-slate-300">等級回到 1，獲得永久 +' + BONUS_PT
 '%、HP/MP+' + player.rebirth * 3 + '%、傷害/命中+' + player.rebirth + '、掉寶+' + player.rebirth * 2 + '%。</span>');
 try { if (typeof vfxLevelUp === 'function') vfxLevelUp();} catch (e) {}
 try { renderTabs(true);} catch (e) {}
-try { saveGame();} catch (e) {}
+_rebirthSaving = true;
+try { saveGame();} catch (e) {} finally { _rebirthSaving = false; }
+// 防護或其他掛點若仍把等級吸回，強制回 1 並再存一次（此時磁碟已是 lv=1，不會再被吸回）
+if (player.lv !== 1 || player.exp !== 0) {
+player.lv = 1; player.exp = 0;
+if (typeof calcStats === 'function') calcStats();
+player.hp = player.mhp; player.mp = player.mmp;
+_rebirthSaving = true;
+try { saveGame();} catch (e) {} finally { _rebirthSaving = false; }
+}
+try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
 var el = document.getElementById('interaction-content');
 if (el) el.innerHTML = npcHTML();
 }
@@ -167,6 +182,14 @@ if (el) el.innerHTML = npcHTML();
 return r;
 };
 window.interactNPC.__afkRebirth = true;
+}
+if (typeof window._mercMonotonicExpGuard === 'function' && !window._mercMonotonicExpGuard.__afkRebirth) {
+var origGuard = window._mercMonotonicExpGuard;
+window._mercMonotonicExpGuard = function () {
+if (_rebirthSaving) return;
+return origGuard.apply(this, arguments);
+};
+window._mercMonotonicExpGuard.__afkRebirth = true;
 }
 console.log('[AFK-rebirth] hooks OK — 100 級轉生（上限 ' + MAX_REBIRTH + ' 轉）。');
 }

@@ -18,7 +18,93 @@
     try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
     if (typeof logSys === 'function') logSys('<span class="text-fuchsia-300 font-bold">🛠 ' + msg + '</span>');
   }
-  function fullSkills(p) { p = p || player; p.skills = p.skills || []; Object.keys(DB.skills || {}).forEach(function (id) { if (p.skills.indexOf(id) < 0) p.skills.push(id); }); return p.skills.length; }
+  /* 技能職業過濾：比照核心 skillReqLv（js/01）但以目標角色 p 的職業/精通判定，
+     全角色模式套用到其他存檔角色時才不會用目前角色的職業誤判。
+     forClean=true 時精通特例一律視為合法（換過精通的舊技能不誤刪）。 */
+  function skillReqLvFor(p, sk, id, forClean) {
+    if (!p || !sk) return undefined;
+    if (p.cls === 'dark') {
+      if (sk.reqD !== undefined) return sk.reqD;
+      if (sk.reqM !== undefined && (sk.tier === 1 || sk.tier === 2)) return sk.tier === 1 ? 12 : 24;
+      return undefined;
+    }
+    if (p.cls === 'illusion') return sk.reqI;
+    if (p.cls === 'dragon') return sk.reqDk;
+    if (p.cls === 'warrior') {
+      if (sk.reqW !== undefined) return sk.reqW;
+      if (sk.reqM !== undefined && sk.tier === 1) return 15;
+      return undefined;
+    }
+    if (p.cls === 'royal') {
+      if (sk.reqRoy !== undefined) return sk.reqRoy;
+      if (sk.reqM !== undefined && sk.tier === 1) return 10;
+      if (sk.reqM !== undefined && sk.tier === 2) return 20;
+      if ((forClean || p.mastery === 'k_royal_magic') && sk.reqM !== undefined && sk.tier >= 3 && sk.tier <= 5) return sk.reqM;
+      return undefined;
+    }
+    var lv = p.cls === 'mage' ? sk.reqM : (p.cls === 'knight' ? sk.reqK : sk.reqE);
+    if (lv === undefined && p.cls === 'elf' && (forClean || p.mastery === 'e_magic')) {
+      var mm = (typeof MAGIC_MASTERY_SKILLS !== 'undefined') ? MAGIC_MASTERY_SKILLS : ['sk_blizzard', 'sk_tornado', 'sk_quake', 'sk_fire_storm'];
+      if (mm.indexOf(id) >= 0) lv = sk.reqM;
+    }
+    return lv;
+  }
+  /* 本職業可學技能清單（技能全滿用）：排除 procOnly 遺物觸發技與 sk_helm_* 頭盔授予技；
+     妖精屬性技比照核心學習規則，只給目前屬性（未選屬性不給 reqEleAny）。 */
+  function classSkillIds(p) {
+    return Object.keys(DB.skills || {}).filter(function (id) {
+      var sk = DB.skills[id];
+      if (!sk || sk.procOnly || id.indexOf('sk_helm_') === 0) return false;
+      if (skillReqLvFor(p, sk, id, false) === undefined) return false;
+      if (sk.reqEle && p.elfEle !== sk.reqEle) return false;
+      if (sk.reqEleAny && !p.elfEle) return false;
+      return true;
+    });
+  }
+  /* 清除誤學的非本職業技能（舊版技能全滿把全表 200 招塞進去，法師等會故障）。
+     裝備授予技（grantedSkills）與換屬性/換精通前的合法舊技能保留；回傳清除數量。 */
+  function cleanSkills(p) {
+    if (!p || !p.cls || !Array.isArray(p.skills)) return 0;
+    var granted = {};
+    (p.grantedSkills || []).forEach(function (id) { granted[id] = 1; });
+    var before = p.skills.length;
+    p.skills = p.skills.filter(function (id) {
+      if (granted[id]) return true;
+      var sk = (DB.skills || {})[id];
+      if (!sk || sk.procOnly || id.indexOf('sk_helm_') === 0) return false;
+      return skillReqLvFor(p, sk, id, true) !== undefined;
+    });
+    var removed = before - p.skills.length;
+    if (removed > 0 && p.buffs) {
+      Object.keys(p.buffs).forEach(function (id) {
+        var sk = (DB.skills || {})[id];
+        if (sk && !granted[id] && skillReqLvFor(p, sk, id, true) === undefined) delete p.buffs[id];
+      });
+    }
+    return removed;
+  }
+  function fullSkills(p) {
+    p = p || player;
+    p.skills = p.skills || [];
+    cleanSkills(p);
+    classSkillIds(p).forEach(function (id) { if (p.skills.indexOf(id) < 0) p.skills.push(id); });
+    return p.skills.length;
+  }
+  /* 讀檔/換角色後自動清理目前角色與傭兵的誤學技能，避免故障存檔繼續壞 */
+  function cleanCurrentSkills() {
+    try {
+      if (typeof player === 'undefined' || !player || !player.cls) return;
+      var removed = cleanSkills(player);
+      (player.allies || []).forEach(function (a) { removed += cleanSkills(a); });
+      if (removed > 0) {
+        try { if (typeof calcStats === 'function') calcStats(); } catch (e) {}
+        try { if (typeof renderSkillSelects === 'function') renderSkillSelects(); } catch (e) {}
+        try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
+        try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
+        if (typeof logSys === 'function') logSys('<span class="text-fuchsia-300 font-bold">🛠 已清除 ' + removed + ' 招非本職業技能（管理員技能全滿舊版誤學修正）</span>');
+      }
+    } catch (e) {}
+  }
   function fullAttrs(p) { p = p || player; p.alloc = p.alloc || {}; ['str','dex','con','int','wis','cha'].forEach(function (k) { p.alloc[k] = 100; }); }
   function fullEnhance(p) { p = p || player; var c = 0; function up(it) { if (!it) return; var d = DB.items[it.id]; if (d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc' || d.slot)) { it.en = d.type === 'acc' ? 10 : 20; c++; } } (p.inv || []).forEach(up); Object.values(p.eq || {}).forEach(up); return c; }
   function fullPets() {
@@ -106,6 +192,7 @@ return '<div class="aa-row"><div class="aa-lab">' + label + '<span class="aa-cur
 var SETTERS = {};
 function openAdmin() {
 if (typeof player === 'undefined' ||!player ||!player.cls) { alert('請先進入遊戲角色。'); return;}
+cleanCurrentSkills();
 closeAdmin();
 var ov = document.createElement('div');
 ov.id = 'afk-admin-ov';
@@ -242,7 +329,7 @@ b.addEventListener('click', function () { oneAction(b.getAttribute('data-one'));
 function oneAction(k) {
 if (k === 'heal') act('HP/MP 已回滿', function () { return apply(function (p) { if (p === player) { p.hp = p.mhp; p.mp = p.mmp;} else { p.hp = 999999999; p.mp = 999999999;}});});
 else if (k === 'both100m') act('金幣與惡搞幣各 +1億', function () { var c = apply(function (p) { p.gold = (p.gold || 0) + 100000000;}); coins(100000000); return c;});
-else if (k === 'skills') { var before = (player.skills || []).length; act('技能全滿（共 ' + '招）', function () { return apply(function (p) { fullSkills(p);});});}
+else if (k === 'skills') { act('技能全滿（本職業共 ' + classSkillIds(player).length + ' 招）', function () { return apply(function (p) { fullSkills(p);});});}
 else if (k === 'attrs') act('六屬性已全滿（各100）', function () { return apply(function (p) { fullAttrs(p);});});
 else if (k === 'max1') { act('一鍵全滿完成', function () { return apply(function (p) { p.lv = 100; fullSkills(p); fullAttrs(p); if (p!== player) { p.hp = 999999999; p.mp = 999999999;}});}); player.hp = player.mhp; player.mp = player.mmp; renderAdmin();}
 else if (k === 'enhance') act('裝備強化全滿', function () { return apply(function (p) { fullEnhance(p);});});
@@ -332,7 +419,8 @@ player.hp = player.mhp; player.mp = player.mmp; renderAdmin();
       else bar.appendChild(btn);
     }
     addAdminTab();
-    setInterval(addAdminTab, 1500); // 入口統一收進「新功能」總覽頁（其他區）
+    cleanCurrentSkills();
+    setInterval(function () { addAdminTab(); cleanCurrentSkills(); }, 1500); // 入口統一收進「新功能」總覽頁（其他區）
     window.__afkAdminApplyAll = applyAll; window.__afkAdminSetAllMode = function (v) { allMode = !!v; };
     console.log('[AFK-admin] hooks OK — 管理員面板已啟用。');
   }
