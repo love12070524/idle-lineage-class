@@ -25,9 +25,10 @@
     var wrappedKill = function (idx, opts) {
       var m = null;
       try { m = (typeof mapState !== 'undefined' && mapState.mobs) ? mapState.mobs[idx] : null; } catch (e) {}
+      var wasDead = !m || !!m._dead;
       var r = origKill(idx, opts);
       try {
-        if (m && m.n && player && player.cls && m.race !== '建築') {
+        if (m && !wasDead && m._dead && m.n && player && player.cls && m.race !== '建築') { // 只記真的擊殺，舊版無死亡檢查會虛增
           var d = dex();
           var before = bonus();
           d[m.n] = (d[m.n] || 0) + 1;

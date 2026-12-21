@@ -189,7 +189,7 @@ else init();
 /* 掉金率:一般40% 頭目60% 煉獄15%(核心70%/100%,以 noGold 預擋換算) */
 (function(){function init(){if(typeof killMob!=='function'||window.__afkGoldRate)return;window.__afkGoldRate=true;
 var _k=window.killMob;
-window.killMob=function(mob){var prev=mob?mob.noGold:undefined,blocked=false;
+window.killMob=function(idx){var mob=(idx&&typeof idx==='object')?idx:((typeof mapState!=='undefined'&&mapState.mobs)?mapState.mobs[idx]:null); /* killMob 傳 idx 不是 mob（舊寫法把 idx 當 mob，掉金率 15/40/60% 從未生效） */ var prev=mob?mob.noGold:undefined,blocked=false;
 try{if(mob&&!mob.noGold){var inferno=(typeof infernoActive==='function'&&infernoActive())||mob._infernoNatural;
 var target=inferno?0.15:(mob.boss?0.60:0.40);var core=mob.boss?1:0.7;
 if(Math.random()>=target/core){mob.noGold=true;blocked=true;}}}catch(e){}

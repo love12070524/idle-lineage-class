@@ -109,7 +109,21 @@ function apply() {
 }
 
 var count = apply();
-// 後載入外掛若再新增遺物，延遲補掃一次（冪等，不重複放大）
-if (typeof setTimeout === 'function') setTimeout(apply, 0);
-if (typeof console !== 'undefined') console.log('[AFK-relicstat] 遺物屬性×2：' + count + ' 件');
+// 確定化時序（2026-12-21 C組）：多數遺物由後載入外掛在 DOMContentLoaded 才註冊
+// （afk-relics2 深海9件、afk-deepsea 潮汐/深海T恤、熔岩/冰封/風暴/墓穴/沙漠等），
+// 舊版只靠 setTimeout(0) 補掃——timer 與 DOMContentLoaded 先後不保證，可能整批沒 ×2。
+// 改為 DOMContentLoaded＋window load 各補掃一次：load 必在所有 DOMContentLoaded
+// 註冊之後，全部遺物必被掃到；apply 以 __afkRelicStat 冪等，每件只 ×2 一次、不會 ×4。
+// 註：潮汐頭盔/深海T恤定義已還原基礎值（afk-deepsea），由本檔統一 ×2，勿再預先寫 ×2 數值。
+if (typeof document !== 'undefined' && document.readyState === 'loading') {
+  // DOM handler 內排的 timer 必在本次 DOMContentLoaded 派發（含所有外掛註冊）結束後才跑，
+  // 比等 window load（等圖片）早、且時序確定。
+  document.addEventListener('DOMContentLoaded', function () { apply(); if (typeof setTimeout === 'function') setTimeout(apply, 0); });
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  if (typeof document !== 'undefined' && document.readyState === 'complete') apply();
+  else window.addEventListener('load', apply);
+}
+if (typeof setTimeout === 'function') setTimeout(apply, 0); // 早掃：已註冊者先 ×2，晚註冊者靠上面兩道
+if (typeof console !== 'undefined') console.log('[AFK-relicstat] 遺物屬性×2：' + count + ' 件（DOM/load 補掃晚註冊遺物）');
 })();

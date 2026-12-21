@@ -4,6 +4,7 @@
 var TAG = '[AFK-extras2]';
 function coins() {
 try {
+if (typeof pandoraGetSharedDiamonds === 'function') return pandoraGetSharedDiamonds() || 0;
 var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
 var st = raw ? JSON.parse((typeof _saveUnwrap === 'function' ? (_saveUnwrap(raw).payload || '{}') : raw)) : { diamonds: 0 };
 return st.diamonds || 0;
@@ -11,11 +12,29 @@ return st.diamonds || 0;
 }
 function addCoins(n) {
 try {
+if (typeof pandoraAdjustSharedDiamonds === 'function') {
+var r = pandoraAdjustSharedDiamonds(n);
+return !!(r && r.ok);
+}
 var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
 var st = raw ? JSON.parse((typeof _saveUnwrap === 'function' ? (_saveUnwrap(raw).payload || '{}') : raw)) : { diamonds: 0 };
 st.diamonds = (st.diamonds || 0) + n;
 if (st.diamonds < 0) return false;
-if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
+if (typeof _lzSet !== 'function') return false;
+return !!_lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
+} catch (e) { return false; }
+}
+// 世界王獎勵入帳失敗的待補發：成功才清除（含遺物卷軸一併補），定時/開面板/再挑戰時重試。
+function retryWorldBossReward() {
+try {
+var p = (typeof player !== 'undefined' && player) ? player.afkWorldBossPending : null;
+if (!p || !(p.reward > 0)) return true;
+if (!addCoins(p.reward)) return false;
+player.afkWorldBossPending = null;
+var ids = ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc'];
+if (typeof gainItem === 'function') gainItem(ids[Math.floor(Math.random() * 3)], 1);
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">討伐世界王獎勵補發成功！惡搞幣 +' + p.reward.toLocaleString() + '（目前 ' + coins().toLocaleString() + '）＋遺物卷軸一張</span>');
+if (typeof saveGame === 'function') saveGame();
 return true;
 } catch (e) { return false; }
 }
@@ -85,34 +104,35 @@ if (typeof saveGame === 'function') saveGame();
 if (typeof updateUI === 'function') updateUI();
 };
 function bossHTML() {
+retryWorldBossReward();
 var done = player && player.afkWeeklyBoss === weekKey();
 return '<div style="padding:1em;line-height:1.9"><h3>每日世界王討伐</h3>' +
-'<p>每日可挑戰一次強化頭目，勝利獎勵惡搞幣 150,000～300,000（依當日世界王種類）＋遺物卷軸隨機一張，每日更新種類與獎勵、每日重置挑戰次數。</p>' +
+'<p>每日可挑戰一次強化頭目（世界王成功生成才計算今日次數，生成失敗不扣次數），勝利獎勵惡搞幣 150,000～300,000（依當日世界王種類）＋遺物卷軸隨機一張，每日更新種類與獎勵、每日重置挑戰次數。</p>' +
 (done ? '<p class="text-slate-400">今日已挑戰，明天再來。</p>' :
 '<button type="button" class="btn" onclick="window.__afkWeeklyBoss()">挑戰世界王</button>') + '</div>';
 }
 window.__afkWeeklyBoss = function () {
 try {
 if (!player || player.afkWeeklyBoss === weekKey()) return;
-player.afkWeeklyBoss = weekKey();
-if (typeof changeMap === 'function') changeMap('training');
-setTimeout(function () {
-try {
-if (typeof mapState !== 'undefined' && mapState.mobs && typeof spawnMob === 'function') {
+retryWorldBossReward();
+var fail = function () { if (typeof logSys === 'function') logSys('<span class="text-red-400">世界王生成失敗，今日次數未扣除，可再試一次。</span>'); };
+// 先正確切到新兵修練場（changeMap 只吃 force 布林、目標讀選單，舊寫法 changeMap('training')
+// 等於 force='training'、根本沒換圖，600ms 後還會覆寫當前地圖的怪）；生怪成功才扣今日次數。
+if (typeof setMapSelectors === 'function') setMapSelectors('training');
+if (typeof changeMap === 'function') changeMap(true);
+if (typeof mapState === 'undefined' || mapState.current !== 'training' || !mapState.mobs || typeof spawnMob !== 'function') { fail(); return;}
 for (var i = 0; i < mapState.mobs.length; i++) spawnMob(i);
 var mob = mapState.mobs[0];
-if (mob) {
+if (!mob || mob._dead || !(mob.curHp > 0)) { fail(); return;}
 var variants = ['惡搞魔龍','煉獄炎魔','深淵海妖','亡靈君王','雷霆巨獸','暗影刺客','冰霜女王']; var vi = new Date().getDate() % variants.length; mob.n = '世界王・' + variants[vi]; mob._afkBossReward = 150000 + vi * 25000; mob._afkWeeklyBoss = true; mob.boss = true;
-mob.hp = mob.mhp = Math.floor((mob.mhp || mob.hp || 1000) * 20);
-if (mob.dmg) mob.dmg = Math.floor(mob.dmg * 2);
-}
+mob.hp = mob.mhp = mob.curHp = Math.floor((mob.mhp || mob.hp || mob.curHp || 1000) * 20);
+if (Array.isArray(mob.dmg)) mob.dmg = [Math.max(1, Math.floor(mob.dmg[0] * 2)), Math.max(1, Math.floor(mob.dmg[1] * 2))];
+else if (mob.dmg) mob.dmg = Math.floor(mob.dmg * 2);
 if (typeof renderMobs === 'function') renderMobs();
-}
-} catch (e) {}
-}, 600);
+player.afkWeeklyBoss = weekKey(); // 生怪成功才扣今日次數（重整/失敗不吃次數）
 if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">每日世界王討伐出現了！</span>');
 if (typeof saveGame === 'function') saveGame();
-} catch (e) {}
+} catch (e) { if (typeof logSys === 'function') logSys('<span class="text-red-400">世界王生成失敗，今日次數未扣除，可再試一次。</span>');}
 };
 function init() {
 // 0 缺圖修補：無專屬圖示的技能借用相近既有圖示（2026-12-20 圖檔稽核）
@@ -171,12 +191,18 @@ var wasDead = !mob || !!mob._dead;
 var r = origKill.apply(this, arguments);
 // 真死亡才發獎（已死重複呼叫／變身復活未死都不發），發獎前先清旗標防重複領取
 if (isBoss && !wasDead && mob._dead) {
-mob._afkWeeklyBoss = false;
 var reward = mob._afkBossReward ? mob._afkBossReward : 200000;
-addCoins(reward);
+if (addCoins(reward)) {
+mob._afkWeeklyBoss = false; // 入帳成功才清旗標
 var ids = ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc'];
 if (typeof gainItem === 'function') gainItem(ids[Math.floor(Math.random() * 3)], 1);
-if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">討伐世界王！惡搞幣 +' + reward.toLocaleString() + '（目前 ' + coins().toLocaleString() + '）</span>');
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">討伐世界王！惡搞幣 +' + reward.toLocaleString() + '（目前 ' + coins().toLocaleString() + '）＋遺物卷軸一張</span>');
+} else {
+// 入帳失敗：不假裝成功，獎勵存待補發（旗標轉移到 pending 防重複領），定時自動重試補發
+mob._afkWeeklyBoss = false;
+if (typeof player !== 'undefined' && player) player.afkWorldBossPending = { reward: reward, day: weekKey() };
+if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">討伐世界王！但惡搞幣 +' + reward.toLocaleString() + ' 入帳失敗，已記錄待補發，將自動重試。</span>');
+}
 if (typeof saveGame === 'function') saveGame();
 }
 return r;
@@ -220,6 +246,8 @@ ov.innerHTML = '<div style="background:#0f172a;border:1px solid #7f1d1d;border-r
 '<button type="button" class="btn" style="display:block;width:92%;margin:0 auto 1em" onclick="document.getElementById(\'afk-worldboss-ov\').remove()">關閉</button></div>';
 document.body.appendChild(ov);
 };
+retryWorldBossReward();
+setInterval(retryWorldBossReward, 10000);
 console.log(TAG + ' hooks OK');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

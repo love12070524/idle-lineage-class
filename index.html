@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-54b820dccd50">
+    <meta name="afk-code" content="code-accc54416717">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -586,16 +586,16 @@
 <script src="js/02-stats-recompute.js?v=0b36df7c47.9-inferno-2"></script>
     <script src="js/03-combat-core.js?v=99f79860ff.9-inferno-2"></script>
     <script src="js/04-combat-attack.js?v=779a18a69d.9-inferno-2"></script>
-<script src="js/05-kill-progression.js?v=ea697f5f62.9-inferno-2"></script>
+<script src="js/05-kill-progression.js?v=bcceb2605f.9-inferno-2"></script>
     <script src="js/06-status-allies.js?v=2f63a492f2.9-inferno-2"></script>
     <script src="js/07-skills-cast.js?v=26153e8b81.9-inferno-2"></script>
 <script src="js/08-items-equip.js?v=367621afc5.9-inferno-2"></script>
 <script src="js/09-vfx-render.js?v=90ba2e5318.9-inferno-1"></script>
-    <script src="js/10-ui-tabs.js?v=52ea247fb7.9-inferno-2"></script>
-<script src="js/11-world-map.js?v=a49629680f.9-inferno-2"></script>
+    <script src="js/10-ui-tabs.js?v=5f9606c1df.9-inferno-2"></script>
+<script src="js/11-world-map.js?v=56ff3d6df0.9-inferno-2"></script>
 <script src="js/12-npc-quests.js?v=b7faa3f9f5.8.36-save-integrity"></script>
-<script src="js/13-shop-save.js?v=9ca80affc9.9-inferno-2"></script>
-<script src="js/14-craft-pandora.js?v=9698c2c389.9-pirate-lizard-2"></script>
+<script src="js/13-shop-save.js?v=588ba45f8d.9-inferno-2"></script>
+<script src="js/14-craft-pandora.js?v=b3a68c3d12.9-pirate-lizard-2"></script>
 <script src="js/15-cards.js?v=0c6f17786d.8.37-item-transactions"></script>
 <script src="js/16-equip-book.js?v=3a08b88232.9-demon-wand-1"></script>
 <script src="js/18-misc-book.js?v=efb9d0a866.8.15-legacy-import-smooth"></script>
@@ -604,13 +604,13 @@
 <script src="js/20-warehouse-window.js?v=f0ce1aeb02.5.100-audit-tail"></script>
 <script src="js/21-relic-book.js?v=7d118874fb.8.15-legacy-import-smooth"></script>
     <script src="js/23-summons.js?v=d0928afa0a.9-inferno-2"></script>
-    <script src="js/22-pets.js?v=62bbc1b12c.9-inferno-2"></script>
+    <script src="js/22-pets.js?v=18224cae12.9-inferno-2"></script>
     <script src="js/24-pandora-relic-market.js?v=86fa1204d0.8.35-runtime-cleanup"></script>
     <script src="js/25-clan-system.js?v=c78fb35df2.8.7-social-private"></script>
     <script src="js/26-world-channel.js?v=bd4b144537.9-pirate-lizard-2"></script>
 <script src="js/28-pvp-arena.js?v=94ae1fc3f2.9-dual-dagger-1"></script>
 <script src="js/29-siege-v2-data.js?v=eae6887df7.7.63-siege-v2"></script>
-<script src="js/30-siege-v2.js?v=e6da7f3d1f.7.89-castle-ring-layout"></script>
+<script src="js/30-siege-v2.js?v=20775c467c.7.89-castle-ring-layout"></script>
 <script src="js/31-castle-guards.js?v=856b97deca.9-inferno-2"></script>
 <script src="js/32-threat.js?v=f69d270503.9-inferno-1"></script>
 <script src="js/33-inferno.js?v=348e1ec608.9-inferno-2"></script>
@@ -642,7 +642,7 @@
     <script src="afk-ui.js?v=b90f95d216"></script>
     <script src="afk-extradata.js?v=0d4508266e"></script>
     <!-- 離線快速結算（自己 monkey-patch 包核心 saveGame/loadGame/changeMap/killMob/gainItem；搭配 maybeSpawnMobs 補丁） -->
-    <script src="afk-offline.js?v=9ecbe9d4a6"></script>
+    <script src="afk-offline.js?v=936554aa7e"></script>
     <!-- 手機版面 / 返回鍵 -->
     <script src="afk-mobile.js?v=3aa8ba2ece"></script>
     <script src="afk-backnav.js?v=a02389afc7"></script>
@@ -657,11 +657,11 @@
     <script src="afk-slotinfo.js?v=903bcf7681"></script>
     <script src="afk-loadslots.js?v=a43834b125"></script>
     <script src="afk-dex.js?v=f2bdcd0b93"></script>
-    <script src="afk-wiki.js?v=c479a08d45"></script>
+    <script src="afk-wiki.js?v=d29112afaf"></script>
     <!-- 設定選單 / 存檔 / 診斷 / 離線紀錄 -->
     <script src="afk-storage.js?v=302890a0df"></script>
     <!-- 整包備份／還原（本機檔案）：入口掛在 afk-storage 的設定選單裡，必須排在它之後 -->
-    <script src="afk-fullsave.js?v=e58b7414b4"></script>
+    <script src="afk-fullsave.js?v=b96a7e350a"></script>
     <!-- 存檔空間警告：localStorage 用量 >80% 時首頁紅色警告(唯讀;與 afk-storage 同一套估算) -->
     <script src="afk-quotawarn.js?v=18a1cae9ee"></script>
     <!-- 首頁公告卡（通用框架：檔頭 NOTICE 設成 null 就不顯示，要發公告時填一組設定即可） -->
@@ -720,7 +720,7 @@
     <script src="afk-battlebuffs.js?v=35a733966e"></script>
     <!-- 手機戰鬥框下方的主動技能列：排在 afk-battlebuffs 之後 → 插入時看得到 #m-battle-buffs，才排得到它上面（那支關掉就直接接戰鬥框） -->
     <script src="afk-skillbar.js?v=aa0629b301"></script>
-    <script src="afk-toast.js?v=f6bc41ad16"></script>
+    <script src="afk-toast.js?v=a99286988f"></script>
     <!-- 手機長按 .tip-host 顯示原版資料框（倉庫清單由 afk-warehouse 自理，故排在它之前無妨） -->
     <script src="afk-touchtip.js?v=e26211cc66"></script>
     <!-- 關閉物品懸停資訊框（預設關;嫌 hover 擋路的人自行開啟;不印 hooks OK 故不在 smoke need 內） -->
@@ -747,17 +747,17 @@
     <!-- afk-ancscroll：賦予武器強化卷軸（遠古/太初/永恆/不朽/祝福/詛咒，全怪物1%掉落） -->
     <script src="afk-ancscroll.js?v=1098086d97"></script>
     <!-- afk-inferno：煉獄助手（v4.0 煉獄 HUD 效率估計/低血撤退/兌換提醒）——包 infernoWorldKill/infernoUpdateHUD -->
-    <script src="afk-inferno.js?v=abe28f9257"></script>
+    <script src="afk-inferno.js?v=d99d9698d7"></script>
     <!-- 活動系統（入口全在席琳神殿）：菁英變異怪/每日懸賞/熱點週末/成就稱號/無盡試煉塔/寶石鑲嵌 -->
     <script src="afk-elite.js?v=4aafd1b0cd"></script>
     <script src="afk-bounty.js?v=472f21473f"></script>
     <script src="afk-hotspot.js?v=a750591045"></script>
     <script src="afk-achieve.js?v=790866f2ff"></script>
     <script src="afk-tower.js?v=ee6d43cacf"></script>
-    <script src="afk-domtower.js?v=5811d29d9a"></script>
+    <script src="afk-domtower.js?v=d3c1348b2f"></script>
     <script src="afk-gems.js?v=3d12d48907"></script>
     <!-- afk-remup：遺骸升級（伊奧入口，上限+20） -->
-    <script src="afk-remup.js?v=646fa14340"></script>
+    <script src="afk-remup.js?v=ad25a01381"></script>
     <script src="afk-allsell.js?v=52061a02e0"></script>
     <!-- afk-partyshare：所有補助技能隊伍共享＋生命的祝福補全隊 -->
     <script src="afk-partyshare.js?v=a1345c604e"></script>
@@ -775,11 +775,11 @@
     <!-- afk-relicrate：全區遺物掉落機率 ×5 -->
     <script src="afk-relicrate.js?v=d5706ca4e2"></script>
     <!-- afk-relicstat：全部遺物屬性 ×2（顯示文字同步） -->
-    <script src="afk-relicstat.js?v=1b41534dc1"></script>
+    <script src="afk-relicstat.js?v=640ab3deea"></script>
     <script src="afk-mobileperf.js?v=4aa4274aa0"></script>
     <script src="afk-mobileux.js?v=f7d39d510f"></script>
     <script src="afk-extras.js?v=e45c632c52"></script>
-    <script src="afk-battlefx.js?v=d297198678"></script>
+    <script src="afk-battlefx.js?v=57b93a921f"></script>
     <!-- afk-nogoldicon：戰鬥畫面掉落金幣黃點不顯示 -->
     <script src="afk-nogoldicon.js?v=2045aa3cb2"></script>
     <script src="afk-battleframe.js?v=2a1edffca1"></script>
@@ -793,18 +793,18 @@
     <script src="afk-allycap.js?v=b7cd82735b"></script>
     <script src="afk-hpbar.js?v=db48528581"></script>
     <script src="afk-title.js?v=de13ad6776"></script>
-    <script src="afk-mobimgfix.js?v=cf7551314e"></script>
+    <script src="afk-mobimgfix.js?v=f3f173f937"></script>
     <script src="afk-admin.js?v=1ce93c6e0f"></script>
     <script src="afk-framesize.js?v=205f3df5ca"></script>
 <script src="afk-statcap.js?v=1e08f9788e"></script>
 <script src="afk-allypoly.js?v=f754cbdfa1"></script>
     <!-- 迷你遊戲（我方自製） -->
-<script src="afk-extras2.js?v=7ca2d388a0"></script>
-<script src="afk-daily.js?v=8a165a7071"></script>
+<script src="afk-extras2.js?v=8429af41f7"></script>
+<script src="afk-daily.js?v=4f08ccebfc"></script>
 <script src="afk-gacha.js?v=563ea3b4b6"></script>
 <script src="afk-setbonus.js?v=bfc2d07256"></script>
-<script src="afk-arena.js?v=defeec290f"></script>
-<script src="afk-deepsea.js?v=d4a1edb7e2"></script>
+<script src="afk-arena.js?v=a79a2bd397"></script>
+<script src="afk-deepsea.js?v=6c7a421b22"></script>
 <script src="afk-lava.js?v=1aef2cdc7e"></script>
 <script src="afk-ice.js?v=4aa1b0b59f"></script>
 <script src="afk-storm.js?v=25a8ef672f"></script>
@@ -812,7 +812,7 @@
 <script src="afk-desert.js?v=51a3715836"></script>
 <script src="afk-monskin.js?v=b81620a6b2"></script>
 <script src="afk-bossfx.js?v=70e7719f99"></script>
-<script src="afk-mobdex.js?v=8e2f9cbf61"></script>
+<script src="afk-mobdex.js?v=11703b8581"></script>
 <script src="afk-wbskin.js?v=60cbfa9b4e"></script>
 <script src="afk-townbg.js?v=45ebbc07d8"></script>
 <script src="afk-skillskin.js?v=25a30779fa"></script>
@@ -821,7 +821,7 @@
 <script src="afk-mercs2.js?v=7d12ababfd"></script>
 <script src="afk-expboost.js?v=5489f1ea6a"></script>
 <script src="afk-hourglass.js?v=77ff900a68"></script>
-<script src="afk-skilltree.js?v=9cce1293fa"></script>
+<script src="afk-skilltree.js?v=0954ee96ed"></script>
 <script src="afk-hub.js?v=796fb35721"></script>
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->

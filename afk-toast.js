@@ -84,14 +84,53 @@
       return r;
     };
 
+
+    // 🛡️ logSys 訊息會夾帶玩家可控字串（角色名/寵物名/封號等）：原文 innerHTML
+    //    等於自我 XSS（toast 與日誌同源）。只放行遊戲配色用的 span/b/strong/i/em/br/small
+    //    與安全的 class/style(color/font-weight)，其餘標籤丟棄、文字跳脫。
+    function sanitizeToastHTML(msg) {
+      var ALLOWED = { span: 1, b: 1, strong: 1, i: 1, em: 1, br: 1, small: 1 };
+      var escText = function (t) {
+        return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      };
+      var escAttr = function (t) { return escText(t).replace(/"/g, '&quot;'); };
+      return String(msg == null ? '' : msg).replace(/<[^>]*>|[^<]+|</g, function (tok) {
+        if (tok.charAt(0) !== '<' || tok === '<') return escText(tok);
+        var m = /^<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9]*)([\s\S]*?)\/?>$/.exec(tok);
+        if (!m) return escText(tok);
+        var tag = m[2].toLowerCase();
+        if (!ALLOWED[tag]) return '';   // img/script/a/on* 等一律丟棄標籤（內文仍以跳脫文字呈現）
+        if (m[1]) return tag === 'br' ? '' : '</' + tag + '>';
+        if (tag === 'br') return '<br>';
+        var attrs = m[3] || '', out = '';
+        var cm = /\bclass\s*=\s*"([^"]*)"|\bclass\s*=\s*'([^']*)'/.exec(attrs);
+        var cls = cm ? (cm[1] != null ? cm[1] : cm[2]) : '';
+        if (cls && /^[A-Za-z0-9 _\-:\/\[\].%]+$/.test(cls)) out += ' class="' + escAttr(cls) + '"';
+        var sm = /\bstyle\s*=\s*"([^"]*)"|\bstyle\s*=\s*'([^']*)'/.exec(attrs);
+        var sty = sm ? (sm[1] != null ? sm[1] : sm[2]) : '';
+        if (sty) {
+          var keep = [];
+          sty.split(';').forEach(function (decl) {
+            var kv = decl.split(':');
+            if (kv.length !== 2) return;
+            var prop = kv[0].trim().toLowerCase(), val = kv[1].trim();
+            if (prop === 'color' && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)$/.test(val)) keep.push('color:' + val);
+            else if (prop === 'font-weight' && /^(bold|normal|[1-9]00)$/.test(val)) keep.push('font-weight:' + val);
+          });
+          if (keep.length) out += ' style="' + escAttr(keep.join(';')) + '"';
+        }
+        return '<' + tag + out + '>';
+      });
+    }
+
     function showToast(msgs) {
       var wrap = ensureContainer();
       var card = document.createElement('div');
       card.className = 'm-toast';
       var shown = msgs.slice(-MAX_LINES_PER_CLICK);
-      // logSys 訊息本身帶顏色 span,直接以 innerHTML 呈現保留配色(遊戲自家內容,可信)。
+      // logSys 訊息帶顏色 span，但也夾帶玩家可控字串 → 先消毒再 innerHTML，保留配色不留注入。
       card.innerHTML = shown.map(function (m) {
-        return '<div class="m-toast-line">' + m + '</div>';
+        return '<div class="m-toast-line">' + sanitizeToastHTML(m) + '</div>';
       }).join('');
       if (msgs.length > shown.length) {
         card.insertAdjacentHTML('afterbegin',

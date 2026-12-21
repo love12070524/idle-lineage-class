@@ -80,10 +80,45 @@
   var FORMAT = 'idle-lineage-full';
   var SCHEMA = 1;
 
+  // 🖥️ 桌面版資料在 FS（window.fableStore / _FS），不在 localStorage：快照/打包只讀
+  //    localStorage 會漏掉桌面存檔，還原失敗時回滾也救不回來。列舉 FS 全部鍵
+  //    （支援 keys/list/all/entries/getAll/dump 任一列舉介面）與 localStorage 取聯集，
+  //    值一律經 _lsGet 讀（FS 優先），確保桌面與網頁版快照都是完整一份。
+  function fsStore() {
+    try { if (typeof window !== 'undefined' && window.fableStore) return window.fableStore; } catch (e) {}
+    try { if (typeof _FS !== 'undefined' && _FS) return _FS; } catch (e) {}
+    return null;
+  }
+  function fsKeys() {
+    var fs = fsStore(), out = [];
+    if (!fs) return out;
+    var add = function (k) { if (typeof k === 'string' && k && out.indexOf(k) < 0) out.push(k); };
+    try {
+      var raw = null;
+      if (typeof fs.keys === 'function') raw = fs.keys();
+      else if (typeof fs.list === 'function') raw = fs.list();
+      else if (typeof fs.all === 'function') raw = fs.all();
+      else if (typeof fs.getAll === 'function') raw = fs.getAll();
+      else if (typeof fs.dump === 'function') raw = fs.dump();
+      else if (typeof fs.entries === 'function') raw = fs.entries();
+      if (raw) {
+        if (Array.isArray(raw)) raw.forEach(function (e) { add(Array.isArray(e) ? e[0] : e); });
+        else if (typeof raw === 'object') Object.keys(raw).forEach(add);
+      }
+    } catch (e) {}
+    return out;
+  }
   function lsKeys() {
     var out = [];
-    for (var k in localStorage) { if (Object.prototype.hasOwnProperty.call(localStorage, k)) out.push(k); }
+    try {
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && out.indexOf(k) < 0) out.push(k); }
+    } catch (e) {}
+    fsKeys().forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
     return out;
+  }
+  function readStored(k) {
+    try { return typeof window._lsGet === 'function' ? window._lsGet(k) : localStorage.getItem(k); }
+    catch (e) { return null; }
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
   function stamp() {
@@ -98,7 +133,10 @@
   function installSaveGuard() {
     if (window.__afkFullsaveGuard) return;
     window.__afkFullsaveGuard = true;
-    ['saveGame', 'petRosterSave', '_flushSaveNow', '_lsSet', '_lzSet'].forEach(function (name) {
+    // _lsRemove/_lzRemoveStored/_lzSetStoredRaw 也要包：只擋寫入不擋移除時，
+    // 還原期間的刪角/清桶/墓碑移除仍可把剛還原的資料刪掉。
+    ['saveGame', 'petRosterSave', '_flushSaveNow', '_lsSet', '_lzSet',
+     '_lsRemove', '_lzRemoveStored', '_lzSetStoredRaw'].forEach(function (name) {
       var orig = window[name];
       if (typeof orig !== 'function' || orig.__afkFullsaveWrapped) return;
       var wrapped = function () {
@@ -108,6 +146,22 @@
       wrapped.__afkFullsaveWrapped = true;
       try { window[name] = wrapped; } catch (e) {}
     });
+    // 直寫 localStorage 的路徑（如 afk-offline 的離線時間戳 stamp）不經 _lsSet，
+    // 還原期間照樣能覆寫還原錨點（afk_ts_*）→ 下次登入離線結算對著舊錨點重算/蒸發。
+    // 包 Storage.prototype 的 setItem/removeItem/clear，還原中一律擋下（本檔寫入走 _applying 放行）。
+    try {
+      if (typeof Storage !== 'undefined' && Storage.prototype && !Storage.prototype.__afkFullsaveWrapped) {
+        ['setItem', 'removeItem', 'clear'].forEach(function (m) {
+          var origM = Storage.prototype[m];
+          if (typeof origM !== 'function') return;
+          Storage.prototype[m] = function () {
+            if (_restoring && !_applying) return undefined;
+            return origM.apply(this, arguments);
+          };
+        });
+        Storage.prototype.__afkFullsaveWrapped = true;
+      }
+    } catch (e) {}
   }
   installSaveGuard();
 
@@ -115,7 +169,7 @@
   // keyCount(檔案有沒有被截斷)。keys 內容一律原封不動,不解析、不認識、不判斷。
   function buildPack() {
     var keys = {}, n = 0;
-    lsKeys().forEach(function (k) { var v = localStorage.getItem(k); if (v != null) { keys[k] = v; n++; } });
+    lsKeys().forEach(function (k) { var v = readStored(k); if (v != null) { keys[k] = String(v); n++; } });
     return { format: FORMAT, schema: SCHEMA, exportedAt: new Date().toISOString(), keyCount: n, keys: keys };
   }
 
@@ -228,7 +282,7 @@
 
   function snapshotAll() {
     var keys = {}, n = 0;
-    lsKeys().forEach(function (k) { var v = localStorage.getItem(k); if (v != null) { keys[k] = v; n++; } });
+    lsKeys().forEach(function (k) { var v = readStored(k); if (v != null) { keys[k] = String(v); n++; } });
     return { keys: keys, keyCount: n };
   }
   function readRaw(k) {

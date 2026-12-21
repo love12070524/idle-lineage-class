@@ -54,9 +54,11 @@
       var origKill = window.killMob;
       window.killMob = function (idx) {
         var mob = null;
-        try { mob = (typeof mobs !== 'undefined' && mobs[idx]) || null; } catch (e) {}
+        try { mob = (typeof mapState !== 'undefined' && mapState.mobs && mapState.mobs[idx]) || null; } catch (e) {} // ⚠ 怪在 mapState.mobs（舊寫法 mobs 未定義，頭目橫幅/震動永不觸發）
+        var wasDead = !mob || !!mob._dead;
         var r = origKill.apply(this, arguments);
         try {
+          if (!mob || wasDead || !mob._dead) return r; // 沒真的死（變身/復活/重複呼叫）不計連擊、不放粒子
           combo += 1;
           showCombo();
           clearTimeout(comboTimer);

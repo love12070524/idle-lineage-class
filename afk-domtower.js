@@ -9,12 +9,12 @@ var LABELS = ['支配傲慢之塔10樓','支配傲慢之塔20樓','支配傲慢�
 var SEG_BG = ['傲慢之塔2~10樓','傲慢之塔11~20樓','傲慢之塔21~30樓','傲慢之塔31~40樓','傲慢之塔41~50樓','傲慢之塔51~60樓','傲慢之塔61~70樓','傲慢之塔71~80樓','傲慢之塔81~90樓','傲慢之塔91~100樓'];
 /* ===== 🗼 傲慢之塔 101~200 樓（照既有樓層怪表遞增生成）=====
 * 以 91~100 樓怪表（7 一般怪＋邪惡的鐮刀死神）為基準，每 10 樓一階共 10 階（101/111/.../191）：
-* 一般怪 Lv+3/階、HP×1.30^階、傷害（骰面/db/技能）×1.18^階、經驗金幣×1.35^階、AC-2/階、MR+3/階、命中+4/階；
+* 一般怪 Lv+3/階、HP×1.30^階、傷害（骰面/db/技能）×1.18^階、經驗金幣×1.18^階（與傷害同速、慢於 HP，避免 191~200 定點刷經驗金幣暴衝；191~200 頭目約經驗 3.35 萬、金幣 5.2~10.5 萬）、AC-2/階、MR+3/階、命中+4/階；
 * 階頭目 Lv=80+3×階（83~110）、HP=同級頭目 HP 下限曲線×(1+0.15×(階-1))、傷害×1.15^階，其餘同上。
 * 入口：地圖「傲慢之塔」地區新增 101~110... 191~200 樓（prideReq 對應傳送符/支配符/移動卷軸，照既有門檻）；
 * 攀登 pride_f101~f200（每層 4 隻輪替＋樓梯，整十樓為階頭目）；背景借 91~100 樓圖登記 SPECIAL_AREA_BG；
 * 傳送符/支配符/移動卷軸/封印傳送符 101F~191F 同步產生（圖示借 91F），支配符製作（烏普尼）、倉庫禁存同步；
-* 掉落：100 樓死神新增 101F 卷軸30%/封印1%，各階頭目掉下一階（照既有階頭目規則），200 樓頭目掉全部封印 101~191F。
+* 掉落：100 樓死神新增 101F 卷軸30%/封印1%，各階頭目掉下一階（照既有階頭目規則），200 樓頭目掉全部封印 101~191F（各 0.5%）。
 * 怪名加前綴（動畫查表自動剝前綴借原怪圖），專屬掉落表複製原怪。 */
 var PRIDE_TIERS = [101, 111, 121, 131, 141, 151, 161, 171, 181, 191];
 var prideDone = false;
@@ -39,7 +39,7 @@ return Math.round(raw / 500) * 500;
 function prideCopyDrops(baseName, newName) {
 try {
 if (typeof MOB_DROPS === 'undefined' || MOB_DROPS[newName]) return;
-MOB_DROPS[newName] = (MOB_DROPS[baseName] || []).slice();
+MOB_DROPS[newName] = (MOB_DROPS[baseName] || []).filter(function (r) { return !/^item_pride_(scroll|sealed)_/.test(r[0]); }).slice(); // 不繼承原頭目的101F卷軸/封印，各階只掉下一階（200樓掉全部封印）
 } catch (e) {}
 }
 function prideAddDrop(mobName, itemId, rate) {
@@ -61,7 +61,7 @@ prideAddDrop(bossBaseName, 'item_pride_scroll_101', 30);
 prideAddDrop(bossBaseName, 'item_pride_sealed_101', 1);
 PRIDE_TIERS.forEach(function (N, idx) {
 var t = idx + 1;
-var hpMult = Math.pow(1.30, t), dmgMult = Math.pow(1.18, t), rewardMult = Math.pow(1.35, t);
+var hpMult = Math.pow(1.30, t), dmgMult = Math.pow(1.18, t), rewardMult = Math.pow(1.18, t); // 經驗金幣與傷害同速遞增（原 ×1.35^階第10階約20.1倍，191~200頭目經驗12.8萬/金20~40萬過高）
 var prefix = '\u3010\u50b2\u6162' + N + '~' + (N + 9) + '\u3011';
 function makeMob(baseId, isBoss) {
 var base = DB.mobs[baseId];
@@ -132,7 +132,7 @@ if (N + 10 <= 191) {
 prideAddDrop(bossName, 'item_pride_scroll_' + (N + 10), 30);
 prideAddDrop(bossName, 'item_pride_sealed_' + (N + 10), 1);
 } else {
-PRIDE_TIERS.forEach(function (M) { prideAddDrop(bossName, 'item_pride_sealed_' + M, 1);});
+PRIDE_TIERS.forEach(function (M) { prideAddDrop(bossName, 'item_pride_sealed_' + M, 0.5);}); // 200樓全封印各0.5%（原各1%，定點刷約9.6%任一封印過高）
 }
 });
 prideDone = true;

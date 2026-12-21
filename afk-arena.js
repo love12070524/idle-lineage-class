@@ -6,6 +6,8 @@
 *   黃金 Lv.70~89：頭目等級帶 Lv-5~+12、強度×2.2、逐輪+18%、通關 2,000 惡搞幣＋稱號「競技場王者」
 *   王者 Lv.90+  ：頭目等級帶 Lv-2~+15、強度×3.2、逐輪+22%、通關 4,000 惡搞幣＋稱號「競技場霸主」
 * 強度倍率套用頭目 HP 與傷害；另命中/AC 依級別 +3/-3 遞增。各級最佳通關時間分開記錄。
+* 每級每日通關領獎 1 次：通關後當日該級不可再進（頭目掉落/經驗/遺物一併擋下，避免無限刷），
+*   每日重置；未通關（死亡/離開）可再挑戰。傲慢之塔101~200新頭目不進競技場池（避免倍率疊加）。
 * 入口：地圖區域列「🏟 競技場」。死亡或離開地圖即結束。沿用核心出怪/戰鬥流程。
 * ========================================================================== */
 (function () {
@@ -30,9 +32,10 @@ var idx = player && player.afkArena && typeof player.afkArena.tier === 'number' 
 return TIERS[Math.max(0, Math.min(TIERS.length - 1, idx))];
 }
 function tierText(idx) {
+idx = Math.max(0, Math.min(TIERS.length - 1, (typeof idx === 'number' && isFinite(idx)) ? idx : tierForLevel(player && player.lv)));
 var t = TIERS[idx];
 var next = TIERS[idx + 1];
-return t.name + '級（強度×' + t.mult + '、逐輪+' + Math.round(t.roundStep * 100) + '%、通關惡搞幣 +' + t.reward.toLocaleString() + '＋稱號「' + t.title + '」' + (next ? '；Lv.' + next.minLv + ' 升' + next.name + '級' : '；最高級別') + '）';
+return t.name + '級（強度×' + t.mult + '、逐輪+' + Math.round(t.roundStep * 100) + '%、通關惡搞幣 +' + t.reward.toLocaleString() + '＋稱號「' + t.title + '」；每級每日通關領獎1次、通關後當日該級不可再進，每日重置' + (next ? '；Lv.' + next.minLv + ' 升' + next.name + '級' : '；最高級別') + '）';
 }
 var bossPool = null;
 
@@ -58,11 +61,27 @@ var txt = (un && typeof un === 'object') ? un.payload : un;
 var st = txt ? JSON.parse(txt) : { diamonds: 0 };
 st.diamonds = (st.diamonds || 0) + n;
 if (st.diamonds < 0) return false;
-if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
-return true;
+if (typeof _lzSet !== 'function') return false;
+return !!_lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
 } catch (e) { return false; }
 }
 
+function dayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();}
+function claimedToday(tierIdx) { return !!(player && player.afkArenaRewardDay && typeof player.afkArenaRewardDay === 'object' && player.afkArenaRewardDay[tierIdx] === dayKey());}
+function markClaimed(tierIdx) {
+if (!player.afkArenaRewardDay || typeof player.afkArenaRewardDay !== 'object') player.afkArenaRewardDay = {};
+player.afkArenaRewardDay[tierIdx] = dayKey();
+}
+// 通關獎勵入帳失敗時存待補發，下次進場（或通關結算）前重試；成功才清除，不顯示假成功。
+function retryPendingReward() {
+var p = player && player.afkArenaPendingReward;
+if (!p || !(p.amount > 0)) return true;
+if (!addCoins(p.amount)) return false;
+player.afkArenaPendingReward = null;
+logSys('<span class="text-yellow-300 font-bold">🏟 競技場通關獎勵補發成功：惡搞幣 +' + p.amount.toLocaleString() + '。</span>');
+if (typeof saveGame === 'function') saveGame();
+return true;
+}
 function buildPool() {
 if (bossPool) return bossPool;
 bossPool = [];
@@ -71,6 +90,7 @@ Object.keys(DB.mobs).forEach(function (id) {
 var m = DB.mobs[id];
 if (!m ||!m.boss ||!m.n || (m.hp || 0) <= 0 || (m.exp || 0) <= 0) return;
 if (m.trollPlayer || m.siegeEnemy || m.pledgeEnemy || m.transformTo) return;
+if (/^【傲慢\d+~\d+】/.test(m.n)) return; // 傲慢之塔101~200新頭目經驗/金幣已放大，不進競技場池避免再疊競技場倍率
 if (['建築', '寶箱', '玩家', '血盟'].indexOf(m.race) >= 0) return;
 bossPool.push(m);
 });
@@ -125,13 +145,21 @@ var tier = runTier();
 var tierIdx = TIERS.indexOf(tier);
 player.afkArena = null;
 if (won) {
-addCoins(tier.reward);
+retryPendingReward();
+var rewardOk = false, rewardAlready = claimedToday(tierIdx);
+if (!rewardAlready) {
+rewardOk = addCoins(tier.reward);
+markClaimed(tierIdx); // 不論入帳成敗都記今日已通關（擋當日重刷）；失敗改存待補發、不遺失
+if (!rewardOk) player.afkArenaPendingReward = { tier: tierIdx, amount: tier.reward, day: dayKey() };
+}
 player.afkArenaTitle = true;
 if (tierIdx > (player.afkArenaTitleTier || 0)) player.afkArenaTitleTier = tierIdx;
 if (!player.afkArenaBest || t < player.afkArenaBest) player.afkArenaBest = t;
 if (!player.afkArenaBestByTier) player.afkArenaBestByTier = {};
 if (!player.afkArenaBestByTier[tierIdx] || t < player.afkArenaBestByTier[tierIdx]) player.afkArenaBestByTier[tierIdx] = t;
-logSys('<span class="text-yellow-300 font-bold">🏟 競技場' + tier.name + '級 10 連戰全通關！用時 ' + fmtTime(t) + '，惡搞幣 +' + tier.reward.toLocaleString() + '，獲得稱號「' + tier.title + '」！</span>');
+if (rewardAlready) logSys('<span class="text-yellow-300 font-bold">🏟 競技場' + tier.name + '級 10 連戰全通關！用時 ' + fmtTime(t) + '，今日該級通關獎勵已領取（每日重置），獲得稱號「' + tier.title + '」！</span>');
+else if (rewardOk) logSys('<span class="text-yellow-300 font-bold">🏟 競技場' + tier.name + '級 10 連戰全通關！用時 ' + fmtTime(t) + '，惡搞幣 +' + tier.reward.toLocaleString() + '，獲得稱號「' + tier.title + '」！今日該級已通關，明日重置後可再挑戰。</span>');
+else logSys('<span class="text-red-400 font-bold">🏟 競技場' + tier.name + '級 10 連戰全通關！用時 ' + fmtTime(t) + '，但惡搞幣 +' + tier.reward.toLocaleString() + ' 入帳失敗，已記錄待補發（下次進場自動重試），獲得稱號「' + tier.title + '」。</span>');
 } else {
 logSys('<span class="text-amber-300 font-bold">🏟 競技場' + tier.name + '級挑戰結束（' + reason + '），用時 ' + fmtTime(t) + '。</span>');
 }
@@ -146,12 +174,32 @@ for (var i = 0; i < mapState.mobs.length; i++) spawnMob(i);
 
 window.__afkArenaEnter = function () {
 if (!enabled() ||!player ||!player.cls || player.dead) return;
-if (!player.afkArena) player.afkArena = { round: 1, kills: 0, startTs: Date.now(), tier: tierForLevel(player.lv) };
+retryPendingReward();
+var resuming = !!player.afkArena;
+if (!player.afkArena) {
+var tierIdx = tierForLevel(player.lv);
+if (claimedToday(tierIdx)) { logSys('<span class="text-amber-300 font-bold">🏟 競技場' + TIERS[tierIdx].name + '級今日已通關領獎，當日該級不可再進，每日重置後再來。</span>'); return;}
+player.afkArena = { round: 1, kills: 0, startTs: Date.now(), tier: tierIdx };
+} else {
+// 舊存檔 afkArena 可能無 tier/round/kills/startTs：先補齊再進場，避免地圖已切卻誤報「進入失敗」
+if (typeof player.afkArena.tier !== 'number' || !isFinite(player.afkArena.tier)) player.afkArena.tier = tierForLevel(player.lv);
+player.afkArena.tier = Math.max(0, Math.min(TIERS.length - 1, player.afkArena.tier));
+if (!(player.afkArena.round >= 1)) player.afkArena.round = 1;
+if (!(player.afkArena.kills >= 0)) player.afkArena.kills = 0;
+if (!player.afkArena.startTs) player.afkArena.startTs = Date.now();
+if (typeof mapState !== 'undefined' && mapState.current === ARENA_MAP) player.afkArena._entered = true;
+}
 try {
 if (typeof setMapSelectors === 'function') setMapSelectors(ARENA_MAP);
 if (typeof changeMap === 'function') changeMap(true);
+if (typeof mapState === 'undefined' || mapState.current !== ARENA_MAP) {
+if (!resuming) player.afkArena = null; // 地圖沒切過去就不留進行中殘局（續戰存檔保留）
+logSys('<span class="text-red-400">進入競技場失敗。</span>');
+return;
+}
+player.afkArena._entered = true;
 respawnAll();
-logSys('<span class="text-amber-300 font-bold">🏟 競技場開戰！' + tierText(player.afkArena.tier) + '，連續討伐 ' + ROUNDS + ' 隻頭目，第 1 隻登場。</span>');
+logSys('<span class="text-amber-300 font-bold">🏟 競技場開戰！' + tierText(player.afkArena.tier) + '，連續討伐 ' + ROUNDS + ' 隻頭目，第 ' + (player.afkArena.round || 1) + ' 隻登場。</span>');
 if (typeof saveGame === 'function') saveGame();
 } catch (e) { logSys('<span class="text-red-400">進入競技場失敗。</span>');}
 };
@@ -252,7 +300,7 @@ return;
 } catch (e) {}
 var r = origChange.apply(this, arguments);
 try {
-if (enabled() && player && player.afkArena && typeof mapState!== 'undefined' && mapState.current!== ARENA_MAP) {
+if (enabled() && player && player.afkArena && player.afkArena._entered && typeof mapState!== 'undefined' && mapState.current!== ARENA_MAP) {
 endRun('離開競技場', false);
 }
 } catch (e) {}

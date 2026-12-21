@@ -954,7 +954,9 @@
       } catch (e) {}
       return ended;
     }
+    var _fastInfernoDebtTicks = 0;   // 🔥 煉獄死亡副作用結算扣減(見 fastKillMob):累積的時間債務,下一次 fastAdvance 一併推進
     function fastAdvance(adv) {   // 推進虛擬時間 adv 拍:done / state.ticks / 消耗品(每拍速率) / 自動賣廢品;回 false = 消耗品斷貨補不上
+      if (_fastInfernoDebtTicks > 0) { adv += _fastInfernoDebtTicks; _fastInfernoDebtTicks = 0; }
       done += adv; if (done > totalTicks) done = totalTicks;
       state.ticks += Math.round(adv);   // 絕對拍計數跟上(召喚/buff 的 endTick、賣廢品排程都依此)
       // ⏳ 玩家 buff 是「秒數」計時、只在 tick() 每秒遞減 → 快速段不跑 tick() 會凍結。
@@ -1027,9 +1029,30 @@
       }
       return best;
     }
-    function fastKillMob(idx) {   // 🔥 快速段擊殺標記:killMob 的煉獄死亡副作用(復仇即時反擊/死亡詛咒)不套用——快速段不模擬回血/喝水,照套會讓血量被單向磨死(實測煉獄快速結算中途被復仇打死,全模擬同情境存活);存活由取樣血量門檻+BOSS safe 把關,同自爆排空的道理。分裂/自爆佇列照常(候補補位/排空處理)
+    function fastKillMob(idx) {   // 🔥 快速段擊殺標記:killMob 的煉獄死亡副作用(復仇即時反擊/死亡詛咒)不直接套用——快速段不模擬回血/喝水,照套會讓血量被單向磨死(實測煉獄快速結算中途被復仇打死,全模擬同情境存活);存活由取樣血量門檻+BOSS safe 把關,同自爆排空的道理。
+      // 🔥 結算扣減(2026-12-21 C組):副作用不套用≠免費全額獎勵。改以「時間債務」扣減——
+      //   死亡詛咒(3秒緩速/疾病/沉默) +10拍、復仇(每隻存活復仇怪追加一擊) +5拍/隻、
+      //   自爆(全隊5%最大HP,排空不扣血) +20拍;債務在下一次 fastAdvance 一併推進虛擬時間,
+      //   等效降低快速段殺速/收益,不動血量、不改存活判定。取樣殺速雖已含平均影響,此為保守扣減。
+      var _fm = null, _fWasDead = true, _fRevenge = 0;
+      try {
+        _fm = mapState.mobs[idx]; _fWasDead = !_fm || !!_fm._dead;
+        if (_fm && player && player.sherineInferno) {
+          for (var _fi = 0; _fi < mapState.mobs.length; _fi++) {
+            var _fo = mapState.mobs[_fi];
+            if (_fo && _fo !== _fm && !_fo._dead && _fo.curHp > 0 && _fo._infernoTraits && _fo._infernoTraits.indexOf('revenge') >= 0) _fRevenge++;
+          }
+        }
+      } catch (e) {}
       window.__afkFastKill = true;
       try { killMob(idx); } finally { window.__afkFastKill = false; }
+      try {
+        if (_fm && !_fWasDead && _fm._dead && player && player.sherineInferno && _fm._infernoTraits) {
+          if (_fm._infernoTraits.indexOf('curse') >= 0) _fastInfernoDebtTicks += 10;
+          if (_fm._infernoTraits.indexOf('explode') >= 0) _fastInfernoDebtTicks += 20;
+          _fastInfernoDebtTicks += _fRevenge * 5;
+        }
+      } catch (e) {}
     }
     function fastKillMinors(n) {   // 🐲 BOSS 秒殺時,補回「對戰那段時間同場被 AOE/傭兵/寵物清掉的小怪」收益。
       //   事件驅動版:優先殺「真實場上」的小怪(騰出格位讓排程自然補怪),差額再找空格臨時 spawn 補殺。

@@ -32,8 +32,8 @@ var txt = (un && typeof un === 'object') ? un.payload : un;
 var st = txt ? JSON.parse(txt) : { diamonds: 0 };
 st.diamonds = (st.diamonds || 0) + n;
 if (st.diamonds < 0) return false;
-if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
-return true;
+if (typeof _lzSet !== 'function') return false;
+return _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st)) !== false;
 } catch (e) { return false; }
 }
 
@@ -102,13 +102,25 @@ refreshPanel();
 window.__afkDailyClose = function () { if (overlay) overlay.style.display = 'none'; };
 window.__afkDailyClaim = function (key) {
 var s = ensure(); if (!s) return;
-if (s.claimed[key] || (s[key] || 0) < NEED[key]) return;
+if (!NEED[key] || (s[key] || 0) < NEED[key]) return;
+// 發獎成功才標記已領：addCoins 失敗（儲存異常）時保持未領，可重按領取，不顯示假成功。
+if (!s.claimed[key]) {
+if (!addCoins(REWARD)) {
+logSys('<span class="text-red-400 font-bold">📋 每日任務獎勵發放失敗，尚未領取，請稍後再按一次領取。</span>');
+refreshPanel();
+return;
+}
 s.claimed[key] = true;
-addCoins(REWARD);
 logSys('<span class="text-cyan-300 font-bold">📋 每日任務完成，惡搞幣 +' + REWARD + '（目前 ' + coins().toLocaleString() + '）。</span>');
+}
 if (s.claimed.kills && s.claimed.enh && s.claimed.boss && !s.allClaimed) {
+if (!addCoins(ALL_BONUS)) {
+logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵發放失敗，尚未領取，請稍後再按一次領取。</span>');
+save();
+refreshPanel();
+return;
+}
 s.allClaimed = true;
-addCoins(ALL_BONUS);
 logSys('<span class="text-yellow-300 font-bold">📋 每日任務全清！額外惡搞幣 +' + ALL_BONUS + '。</span>');
 }
 save();

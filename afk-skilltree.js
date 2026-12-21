@@ -79,15 +79,16 @@ if (magic) d.magicDmg = Math.round((d.magicDmg || 0) * (1 + 0.005 * magic)) + Ma
 } catch (e) {}
 }
 
+function fieldMobs() { return (typeof mapState !== 'undefined' && mapState.mobs) || []; } // ⚠ 怪在 mapState.mobs，window.mobs 不存在（舊寫法吸血/吸魔/傭兵增傷從未生效）
 function mobHpSnapshot() {
 var m = new Map();
-try { (window.mobs || []).forEach(function (mob) { if (mob) m.set(mob, mob.curHp); }); } catch (e) {}
+try { fieldMobs().forEach(function (mob) { if (mob) m.set(mob, mob.curHp); }); } catch (e) {}
 return m;
 }
 function dealtSince(snap) {
 var total = 0, hitMob = null, best = 0;
 try {
-(window.mobs || []).forEach(function (mob) {
+fieldMobs().forEach(function (mob) {
 if (!mob || !snap.has(mob)) return;
 var delta = snap.get(mob) - mob.curHp;
 if (delta > 0) { total += delta; if (delta > best) { best = delta; hitMob = mob; } }
@@ -183,7 +184,7 @@ if (snap) {
 var res = dealtSince(snap);
 if (res.total > 0 && res.mob && res.mob.curHp > 0) {
 res.mob.curHp -= res.total * 0.01 * allyPts;
-if (res.mob.curHp <= 0 && typeof killMob === 'function') killMob(res.mob);
+if (res.mob.curHp <= 0 && !res.mob._dead && typeof killMob === 'function') { var kIdx = fieldMobs().indexOf(res.mob); if (kIdx >= 0) killMob(kIdx); } // killMob 吃 idx 不是 mob 物件
 }
 }
 } catch (e) {}

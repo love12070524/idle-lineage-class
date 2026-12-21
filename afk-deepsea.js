@@ -4,8 +4,8 @@
 * 遺物正式定義：9 件在 afk-relics2（本檔同名定義僅作後備，本檔較晚載入不覆蓋；
 *   裝備深海皇冠/長袍魔法傷害 +5%、深海耳環 +3% 由本檔 calcStats 套用，
 *   深海鑰匙裝備時掉寶率 +10% 由本檔 partyDropRate 套用）；
-*   潮汐頭盔/深海T恤 2 件定義在本檔（本檔在 afk-relicstat 之後載入，
-*   數值已直接寫 ×2 後尺度，與其他遺物一致）。
+*   潮汐頭盔/深海T恤 2 件定義在本檔，數值寫基礎值，由 afk-relicstat 在
+*   DOMContentLoaded/load 補掃統一 ×2 一次（勿預先寫 ×2，否則補掃後變 ×4）。
 * 遺物掉落：深海遺跡怪 3%、深海祭司（頭目）20%（11 件隨機）；
 *   深海 9 件另進一般掉落池（一般頭目 2%／菁英變異怪 1%，afk-relics2）；
 *   全部 relic:true 進黑市遺物布告搜尋與轉蛋遺物池。
@@ -78,8 +78,8 @@ relic_deepsea_earring: { n: '潮汐耳環', type: 'acc', slot: 'ear', relic: tru
 relic_deepsea_shield: { n: '珊瑚巨盾', type: 'arm', slot: 'shield', relic: true, noEnhance: true, ac: 8, block: 20, img: ICON_DATA.relic_deepsea_shield, req: 'all', d: '【遺物】千年珊瑚打磨的巨盾，格擋 +20%。'},
 relic_deepsea_boots: { n: '海溝之靴', type: 'arm', slot: 'boots', relic: true, noEnhance: true, ac: 5, atkSpdPct: 3, img: ICON_DATA.relic_deepsea_boots, req: 'all', d: '【遺物】踏浪而行的長靴，攻擊速度 +3%。'},
 relic_deepsea_robe: { n: '深海祭司袍', type: 'arm', slot: 'armor', relic: true, noEnhance: true, ac: 8, mmp: 200, img: ICON_DATA.relic_deepsea_robe, req: 'all', d: '【遺物】深海祭司的法袍，最大 MP +200、魔法傷害 +5%。'},
-relic_deepsea_helm: { n: '潮汐頭盔', type: 'arm', slot: 'helm', relic: true, noEnhance: true, ac: 16, mr: 40, mmp: 240, mdmg: 6, img: ICON_DATA.relic_deepsea_helm, req: 'all', d: '【遺物】潮汐凝成的頭盔，最大 MP +240、魔法防禦 +40、魔法傷害 +6。'},
-relic_deepsea_tshirt: { n: '深海T恤', type: 'arm', slot: 'tshirt', relic: true, noEnhance: true, ac: 12, mhp: 300, resWater: 20, img: ICON_DATA.relic_deepsea_tshirt, req: 'all', d: '【遺物】深海鱗紋織成的 T 恤，最大 HP +300、水屬性抗性 +20。'},
+relic_deepsea_helm: { n: '潮汐頭盔', type: 'arm', slot: 'helm', relic: true, noEnhance: true, ac: 8, mr: 20, mmp: 120, mdmg: 3, img: ICON_DATA.relic_deepsea_helm, req: 'all', d: '【遺物】潮汐凝成的頭盔，最大 MP +120、魔法防禦 +20、魔法傷害 +3。'}, // 基礎值，afk-relicstat ×2 後 ac16/mr40/mmp240/mdmg6
+relic_deepsea_tshirt: { n: '深海T恤', type: 'arm', slot: 'tshirt', relic: true, noEnhance: true, ac: 6, mhp: 150, resWater: 10, img: ICON_DATA.relic_deepsea_tshirt, req: 'all', d: '【遺物】深海鱗紋織成的 T 恤，最大 HP +150、水屬性抗性 +10。'}, // 基礎值，afk-relicstat ×2 後 ac12/mhp300/resWater20
 };
 Object.keys(items).forEach(function (id) {
 if (!DB.items[id]) {
