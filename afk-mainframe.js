@@ -5,10 +5,10 @@
   var st = document.createElement('style');
   st.textContent = [
     '#afk-main-panel{position:relative;top:38px;z-index:6;width:min(80vw,400px);margin:10px auto 44px;padding:16px 14px 12px;background:rgba(26,16,8,.9);border:18px solid transparent;border-image:url("' + FRAME + '") 140 round;text-align:center;box-sizing:border-box}',
-    // 主頁全部內容縮小 2 倍（小帆 2026-12-22 指定）
-    '#afk-main-panel{zoom:.5}',
-    '#creation-screen #main-menu{zoom:.5}',
-    '#afk-home-bottom{zoom:.5}',
+    // 主頁全部內容放大一倍、置中排列（小帆 2026-12-22 指定，取代先前縮小 2 倍）
+    '#afk-main-panel{zoom:1;margin-left:auto;margin-right:auto}',
+    '#creation-screen #main-menu{zoom:1;align-items:center;margin-left:auto;margin-right:auto}',
+    '#afk-home-bottom{zoom:1;margin-left:auto;margin-right:auto}',
     '#afk-main-panel #login-title-layer,#afk-main-panel #login-meta-layer{position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:auto!important;transform:none!important;margin:0!important}',
     '#afk-main-panel h1{color:#f5c542!important;font-size:19px!important;white-space:nowrap;font-weight:900;letter-spacing:.06em;text-shadow:0 2px 6px #000;margin:0 0 14px!important}',
     '#afk-main-panel #login-update-notes{display:block!important;list-style:decimal;text-align:left;color:#fde9c8;font-size:12px;line-height:1.6;margin:0 auto 16px;padding-left:26px;max-width:460px}',
