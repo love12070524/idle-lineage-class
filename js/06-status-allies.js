@@ -703,7 +703,7 @@ function _migrateMercPoly(ally) {
     return true;
 }
 // 傭兵可記憶的「喝水＋技能設定」欄位（跨解散/重新招募沿用；戰力快照仍每次重建，只有這些偏好還原）
-const MERC_PREF_FIELDS = ['_atkSkill', '_healSkill', '_convertSkill', '_healHpPct', '_potHpPct', '_hpSkillPct', '_castMpPct', '_hpSafePct'];
+const MERC_PREF_FIELDS = ['_atkSkill', '_healSkill', '_convertSkill', '_healHpPct', '_potHpPct', '_hpSkillPct', '_castMpPct', '_hpSafePct', '_mercPolyName'];
 // 解散/重新招募前呼叫：把該傭兵當前設定存入 player.mercPrefs（鍵＝enSeed·同一角色再次招募即還原）
 function snapshotMercPrefs(ally) {
     try {
@@ -723,6 +723,15 @@ function applyMercPrefs(ally) {
         if (!pref || typeof pref !== 'object') return;
         MERC_PREF_FIELDS.forEach(f => { if (pref[f] !== undefined) ally[f] = pref[f]; });
         if (pref._autoBuff && typeof pref._autoBuff === 'object') ally._autoBuff = JSON.parse(JSON.stringify(pref._autoBuff));
+        // 傭兵指定變身記憶：解散/重招後還原同一形態，到期自動買卷維持（剩餘時間沿用，未生效則1秒後由 allyMaintainPoly 買卷）
+        if (ally._mercPolyName && typeof getPolyStateByName === 'function' && typeof findPolyForm === 'function' && findPolyForm(ally._mercPolyName)) {
+            if (!ally.buffs) ally.buffs = {};
+            let _remain = (ally.poly && ally.poly.n === ally._mercPolyName && (ally.buffs.poly || 0) > 0) ? ally.buffs.poly : 1;
+            ally.poly = getPolyStateByName(ally._mercPolyName);
+            ally.poly._afkAllyPoly = true;
+            ally._mercPolyAuto = true;
+            ally.buffs.poly = _remain;
+        }
     } catch (e) {}
 }
 // 掃描出戰傭兵：來源存檔位已換成「不同 enSeed 的新角色」→ 自動解散（記憶舊設定·結算待領經驗）。
