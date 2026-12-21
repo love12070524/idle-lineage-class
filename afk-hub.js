@@ -40,7 +40,6 @@ var CATS = [
 { n: '魯比・強化石鑲嵌', d: '把強化石鑲進裝備，也能拆下返還', go: function () { npc('npc_gems'); } },
 { n: '熔爐婆婆・強化石合成', d: '低階強化石合成高階', go: function () { npc('npc_gemfuse'); } },
 { n: '賽拉・成就紀錄', d: '領取成就點數與稱號', go: function () { npc('npc_achieve'); } },
-{ n: '薇拉・變身圖鑑', d: '變身收藏與指定變身', go: function () { npc('npc_polydex'); } },
 { n: '凱恩・菁英獵手', d: '販售菁英誘餌，記錄菁英討伐戰績', go: function () { npc('npc_elite'); } },
 { n: '艾蕾娜・轉生', d: '100 級轉生，上限 10 轉', go: function () { npc('npc_rebirth'); } },
 { n: '寵物傭兵強化', d: '強化寵物與傭兵', go: function () { npc('npc_petenh'); } },
