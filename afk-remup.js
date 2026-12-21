@@ -182,6 +182,7 @@
  function coreNoReward(mob) {
  try {
  if (!mob) return false;
+ if (mob.noReward || mob._pvpDuelFoe || mob.siegeEnemy || mob.siegeV2 || mob._siegePlayer) return true; // 🚫 決鬥/攻城守軍零獎勵：外掛掉落/進度不發
  var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
  if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
  var name = mob._afkOrigName || mob.n;

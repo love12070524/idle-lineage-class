@@ -256,7 +256,7 @@
     if (!gs || gs.classList.contains('hidden')) return;   // 不在遊戲畫面(首頁/選角):整段跳過
     // ⏩ 離線補跑期間畫面是凍結的,鏡射純屬白工(且每 300ms 都在讀寫 DOM)→ 直接跳過。
     //   小補跑(ffSmall)照跑,免得補完停在舊數字。
-    try { if (window.state && state.ff && !state.ffSmall) return; } catch (e) {}
+    try { if (typeof state !== 'undefined' && state && state.ff && !state.ffSmall) return; } catch (e) {} // state 是 let 全域、不是 window.state（舊寫法永遠 falsy，補跑期間照樣鏡射 DOM）
 
     setTxt(el.name, txt(SRC.name) || txt(SRC.nameFallback) || '--');
     // 名稱依性向變色:桌機 st-class 由 afk-hpbar 上色,但這裡只鏡射文字、顏色寫死白色,

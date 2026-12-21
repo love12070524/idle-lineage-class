@@ -156,13 +156,34 @@ function markClaimed(tierIdx) { markSharedDay('arenaRewardDay', tierIdx, 'afkAre
 // 通關獎勵入帳失敗時存待補發，下次進場（或通關結算）前重試；不顯示假成功。
 // 冪等:先清 pending 並存檔成功才入帳——舊順序(先入帳後清+存檔)在入帳後、存檔前
 // 當機/重整會讓 pending 復活重複補發。入帳失敗則還原 pending 並再存檔。
+// 耐久備份:pending 另存獨立鍵 afk_pending_arena_v1（不經 saveGame）。建立當下 saveGame
+// 若失敗（配額/blocked），player 內的 pending 重整即消失、但共用桶今日次數已記＝獎勵
+// 永久遺失；備份還在就能在下次載入/進場補發。備份帶 slot，只補給建立它的那隻角色。
+function pendingBackup() {
+try { return (typeof window !== 'undefined' && window.__afkPendingStore) ? window.__afkPendingStore('afk_pending_arena_v1') : null; } catch (e) { return null; }
+}
+function backupPending(p) {
+var st = pendingBackup();
+if (!st || !p) return false;
+if (!p.id) p.id = 'arena-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+try { if (typeof currentSlot !== 'undefined') p.slot = currentSlot; } catch (e) {}
+return st.set(p);
+}
 function retryPendingReward() {
-var p = player && player.afkArenaPendingReward;
-if (!p || !(p.amount > 0)) return true;
+if (!player || !player.cls) return false;
+var p = player.afkArenaPendingReward;
+if (!p || !(p.amount > 0)) {
+var st0 = pendingBackup(), bp = st0 ? st0.get() : null;
+if (!bp || !(bp.amount > 0)) return true;
+try { if (bp.slot != null && typeof currentSlot !== 'undefined' && +bp.slot !== +currentSlot) return true; } catch (e) {}
+p = bp; player.afkArenaPendingReward = p; // 存檔失敗遺失的 pending 從耐久備份還原
+}
 player.afkArenaPendingReward = null;
-if (typeof saveGame === 'function' && saveGame() !== true) { player.afkArenaPendingReward = p; return false; }
+if (typeof saveGame === 'function' && saveGame() !== true) { player.afkArenaPendingReward = p; return false; } // 備份未清，下次還能補
+var st = pendingBackup(); if (st) st.clear();
 if (!addCoins(p.amount)) {
 player.afkArenaPendingReward = p;
+backupPending(p);
 if (typeof saveGame === 'function') saveGame();
 return false;
 }
@@ -271,6 +292,7 @@ if (!rewardOk) { // 舊 pending 還沒補掉時累加,不可覆蓋遺失
 var _oldP = player.afkArenaPendingReward;
 if (_oldP && _oldP.amount > 0) _oldP.amount += tier.reward;
 else player.afkArenaPendingReward = { tier: tierIdx, amount: tier.reward, day: dayKey() };
+backupPending(player.afkArenaPendingReward); // 同步寫耐久備份:下方 saveGame 就算失敗,pending 也不遺失（次數已記在共用桶）
 }
 }
 player.afkArenaTitle = true;
@@ -293,7 +315,7 @@ for (var i = 0; i < mapState.mobs.length; i++) spawnMob(i);
 }
 }
 
-window.__afkArenaEnter = function () {
+function enterArena() {
 if (!enabled() ||!player ||!player.cls || player.dead) return;
 retryPendingReward();
 var resuming = !!player.afkArena;
@@ -334,6 +356,17 @@ if (typeof saveGame === 'function') saveGame();
 try { unmarkSharedDay('arenaAttemptDay', player.afkArena ? player.afkArena.tier : tierForLevel(player.lv), attemptPrev); if (!resuming) player.afkArena = null; } catch (e2) {}
 logSys('<span class="text-red-400">進入競技場失敗，今日挑戰次數未扣除。</span>');
 }
+}
+// 手動進場是共用桶 RMW（記今日次數）：blocked 分頁（另一分頁結算中）一律擋下，
+// 不用舊狀態改共用桶；正常分頁走 Web Locks 包住整個記次+進場，雙分頁同時按進場
+// 只會一邊先記次、另一邊進鎖後重讀到今日已用而被擋。不支援 locks 時 fallback 現行。
+window.__afkArenaEnter = function () {
+if (typeof window !== 'undefined' && window.__afkBlockedHere && window.__afkBlockedHere()) {
+logSys('<span class="text-amber-300 font-bold">🏟 另一分頁正在結算這隻角色，本分頁暫停操作（避免共用紀錄互相覆寫）；請關閉本分頁，等結算完成後重新載入再玩。</span>');
+return;
+}
+if (typeof window !== 'undefined' && window.__afkWithWebLock) return window.__afkWithWebLock(SHARED_KEY, enterArena);
+return enterArena();
 };
 window.__afkArenaState = function () { return player? player.afkArena: null;};
 window.__afkArenaTiers = TIERS;
@@ -373,6 +406,7 @@ MAP_REGIONS.push({ key: 'afk_arena_region', label: '競技場', maps: [{ v: AREN
 function init() {
 addEntrance();
 setInterval(ensureTitle, 1500);
+setInterval(function () { try { retryPendingReward(); } catch (e) {} }, 10000); // 待補發（含耐久備份還原）定時重試，不必等下次進場
 if (typeof window.spawnMob === 'function' &&!window.spawnMob.__afkArena) {
 var origSpawn = window.spawnMob;
 window.spawnMob = function (idx) {

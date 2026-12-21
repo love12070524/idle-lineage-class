@@ -2,12 +2,15 @@
 (function () {
 'use strict';
 var TAG = '[AFK-extras2]';
+// 🛡️ 存檔/共用桶數值一律轉型夾限再拼 innerHTML：字串原樣輸出即 XSS
+//    （String.prototype.toLocaleString 會原樣回傳字串，擋不住）。
+function num(v, max) { var n = Number(v); if (!isFinite(n) || n < 0) n = 0; return Math.min(Math.floor(n), max || 1e15); }
 function coins() {
 try {
-if (typeof pandoraGetSharedDiamonds === 'function') return pandoraGetSharedDiamonds() || 0;
+if (typeof pandoraGetSharedDiamonds === 'function') return num(pandoraGetSharedDiamonds());
 var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
 var st = raw ? JSON.parse((typeof _saveUnwrap === 'function' ? (_saveUnwrap(raw).payload || '{}') : raw)) : { diamonds: 0 };
-return st.diamonds || 0;
+return num(st && st.diamonds);
 } catch (e) { return 0; }
 }
 function addCoins(n) {
@@ -28,18 +31,39 @@ return !!_lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ?
 // 冪等:卷軸先入背包、清 pending、存檔成功(卷軸+清除同一次存檔原子落盤)才入帳惡搞幣——
 // 舊順序在入帳後、存檔前當機/重整會讓 pending 復活,幣與卷軸一起重複補發。
 // 入帳失敗還原 pending(scroll 已給的不重給,scrolls 計數)並再存檔。
+// 耐久備份:pending 另存獨立鍵 afk_pending_worldboss_v1（不經 saveGame）。建立當下
+// saveGame 若失敗（配額/blocked），player 內的 pending 重整即消失、但共用桶今日次數
+// 已記＝獎勵永久遺失；備份還在就能補發。備份帶 slot，只補給建立它的那隻角色。
+function pendingBackup() {
+try { return (typeof window !== 'undefined' && window.__afkPendingStore) ? window.__afkPendingStore('afk_pending_worldboss_v1') : null; } catch (e) { return null; }
+}
+function backupPending(p) {
+var st = pendingBackup();
+if (!st || !p) return false;
+if (!p.id) p.id = 'wboss-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+try { if (typeof currentSlot !== 'undefined') p.slot = currentSlot; } catch (e) {}
+return st.set(p);
+}
 function retryWorldBossReward() {
 try {
-var p = (typeof player !== 'undefined' && player) ? player.afkWorldBossPending : null;
-if (!p || !(p.reward > 0)) return true;
+if (typeof player === 'undefined' || !player || !player.cls) return false;
+var p = player.afkWorldBossPending;
+if (!p || !(p.reward > 0)) {
+var st0 = pendingBackup(), bp = st0 ? st0.get() : null;
+if (!bp || !(bp.reward > 0)) return true;
+try { if (bp.slot != null && typeof currentSlot !== 'undefined' && +bp.slot !== +currentSlot) return true; } catch (e) {}
+p = bp; player.afkWorldBossPending = p; // 存檔失敗遺失的 pending 從耐久備份還原
+}
 var scrolls = (typeof p.scrolls === 'number') ? p.scrolls : (p.scrollDone ? 0 : 1);
 var ids = ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc'];
 if (typeof gainItem === 'function') for (var i = 0; i < scrolls; i++) gainItem(ids[Math.floor(Math.random() * 3)], 1);
 p.scrolls = 0; delete p.scrollDone;
 player.afkWorldBossPending = null;
-if (typeof saveGame === 'function' && saveGame() !== true) { player.afkWorldBossPending = p; return false; }
+if (typeof saveGame === 'function' && saveGame() !== true) { player.afkWorldBossPending = p; return false; } // 備份未清（scrolls 原值還在），下次還能補
+var st = pendingBackup(); if (st) st.clear();
 if (!addCoins(p.reward)) {
 player.afkWorldBossPending = p;
+backupPending(p);
 if (typeof saveGame === 'function') saveGame();
 return false;
 }
@@ -140,7 +164,7 @@ h += '<button type="button" class="btn" style="display:block;width:100%;margin:.
 });
 return h + '</div>';
 }
-window.__afkCoinShop = function (i) {
+function coinShopBuy(i) {
 var s = SHOP[i]; if (!s) return;
 if (coins() < s.price) { if (typeof logSys === 'function') logSys('<span class="text-red-400">惡搞幣不足。</span>'); return; }
 if (!addCoins(-s.price)) return;
@@ -148,29 +172,40 @@ if (typeof gainItem === 'function') gainItem(s.id, 1);
 if (typeof logSys === 'function') logSys('<span class="text-cyan-300">購買 ' + (DB.items[s.id] ? DB.items[s.id].n : s.id) + '，剩餘惡搞幣 ' + coins().toLocaleString() + '</span>');
 var el = document.getElementById('interaction-content'); if (el) el.innerHTML = shopHTML();
 if (typeof saveGame === 'function') saveGame();
+}
+// 手動購買是惡搞幣桶 RMW：blocked 分頁擋下；正常走 Web Locks 包住扣幣+入包，
+// 不支援 locks 時 fallback 現行（pandora stamp 鎖仍在）。
+window.__afkCoinShop = function (i) {
+if (window.__afkBlockedHere && window.__afkBlockedHere()) {
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">另一分頁正在結算這隻角色，本分頁暫停操作；請關閉本分頁，等結算完成後重新載入再玩。</span>');
+return;
+}
+if (window.__afkWithWebLock) return window.__afkWithWebLock('fb5_pandora_relic_market_v1', function () { coinShopBuy(i); });
+return coinShopBuy(i);
 };
 function recordsHTML() {
 var p = (typeof player !== 'undefined' && player) ? player : {};
 return '<div style="padding:1em;line-height:2"><h3>本機紀錄</h3>' +
-'<p>試煉塔最高層：' + (p.afkTowerBest || 0) + '</p>' +
-'<p>菁英討伐：' + (p.afkEliteKills || 0) + '</p>' +
+'<p>試煉塔最高層：' + num(p.afkTowerBest) + '</p>' +
+'<p>菁英討伐：' + num(p.afkEliteKills) + '</p>' +
 '<p>惡搞幣：' + coins().toLocaleString() + '</p>' +
-'<p>轉生次數：' + (p.rebirth || 0) + ' / 10</p>' +
-'<p>寵物強化 Lv.' + (p.afkPetEnh || 0) + '／傭兵強化 Lv.' + (p.afkAllyEnh || 0) + '</p></div>';
+'<p>轉生次數：' + num(p.rebirth, 10) + ' / 10</p>' +
+'<p>寵物強化 Lv.' + num(p.afkPetEnh, 20) + '／傭兵強化 Lv.' + num(p.afkAllyEnh, 20) + '</p></div>';
 }
 function petHTML() {
 var p = player || {};
-var pc = 50000 * ((p.afkPetEnh || 0) + 1), ac = 50000 * ((p.afkAllyEnh || 0) + 1);
+var petLv = num(p.afkPetEnh, 20), allyLv = num(p.afkAllyEnh, 20);
+var pc = 50000 * (petLv + 1), ac = 50000 * (allyLv + 1);
 return '<div style="padding:1em;line-height:1.9"><h3>寵物／傭兵強化</h3>' +
-'<p>寵物強化 Lv.' + (p.afkPetEnh || 0) + '（每級傷害/命中 +1，上限 20）</p>' +
+'<p>寵物強化 Lv.' + petLv + '（每級傷害/命中 +1，上限 20）</p>' +
 '<button type="button" class="btn" onclick="window.__afkPetEnh(1)">強化寵物（' + pc.toLocaleString() + ' 金幣）</button>' +
-'<p>傭兵強化 Lv.' + (p.afkAllyEnh || 0) + '（每級傷害/命中 +1，上限 20）</p>' +
+'<p>傭兵強化 Lv.' + allyLv + '（每級傷害/命中 +1，上限 20）</p>' +
 '<button type="button" class="btn" onclick="window.__afkPetEnh(2)">強化傭兵（' + ac.toLocaleString() + ' 金幣）</button></div>';
 }
 window.__afkPetEnh = function (kind) {
 if (!player) return;
 var key = kind === 1 ? 'afkPetEnh' : 'afkAllyEnh';
-var lv = player[key] || 0;
+var lv = num(player[key], 20);
 if (lv >= 20) { if (typeof logSys === 'function') logSys('<span class="text-red-400">已達強化上限 20。</span>'); return; }
 var cost = 50000 * (lv + 1);
 if ((player.gold || 0) < cost) { if (typeof logSys === 'function') logSys('<span class="text-red-400">金幣不足。</span>'); return; }
@@ -189,7 +224,7 @@ return '<div style="padding:1em;line-height:1.9"><h3>每日世界王討伐</h3>'
 (done ? '<p class="text-slate-400">今日已挑戰（全角色共用），明天再來。</p>' :
 '<button type="button" class="btn" onclick="window.__afkWeeklyBoss()">挑戰世界王</button>') + '</div>';
 }
-window.__afkWeeklyBoss = function () {
+function weeklyBossChallenge() {
 var markPrev = weekKey();
 try {
 if (!player || worldBossDoneToday()) { if (player && typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">每日世界王今日已挑戰（全角色共用），明天再來。</span>'); return; }
@@ -214,6 +249,17 @@ if (typeof renderMobs === 'function') renderMobs();
 if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">每日世界王討伐出現了！</span>');
 if (typeof saveGame === 'function') saveGame();
 } catch (e) { unmarkWorldBoss(markPrev); if (typeof logSys === 'function') logSys('<span class="text-red-400">世界王生成失敗，今日次數未扣除，可再試一次。</span>');}
+}
+// 手動挑戰是共用桶 RMW（記今日次數）：blocked 分頁擋下；正常走 Web Locks 包住
+// 記次+生成，雙分頁同時按只會一邊記到次、另一邊進鎖後重讀到今日已挑戰而被擋。
+// 不支援 locks 時 fallback 現行（三方合併+回讀驗證仍在）。
+window.__afkWeeklyBoss = function () {
+if (window.__afkBlockedHere && window.__afkBlockedHere()) {
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">另一分頁正在結算這隻角色，本分頁暫停操作；請關閉本分頁，等結算完成後重新載入再玩。</span>');
+return;
+}
+if (window.__afkWithWebLock) return window.__afkWithWebLock(SHARED_KEY, weeklyBossChallenge);
+return weeklyBossChallenge();
 };
 function init() {
 // 0 缺圖修補：無專屬圖示的技能借用相近既有圖示（2026-12-20 圖檔稽核）
@@ -288,6 +334,7 @@ _oldP.reward += reward;
 _oldP.scrolls = ((typeof _oldP.scrolls === 'number') ? _oldP.scrolls : (_oldP.scrollDone ? 0 : 1)) + 1;
 delete _oldP.scrollDone;
 } else player.afkWorldBossPending = { reward: reward, scrolls: 1, day: weekKey() };
+backupPending(player.afkWorldBossPending); // 同步寫耐久備份:下方 saveGame 就算失敗,pending 也不遺失（次數已記在共用桶）
 }
 if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">討伐世界王！但惡搞幣 +' + reward.toLocaleString() + ' 入帳失敗，已記錄待補發，將自動重試。</span>');
 }

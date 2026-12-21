@@ -142,7 +142,7 @@ var mob = null, wasDead = true;
 try { mob = mapState.mobs[idx]; wasDead =!mob ||!!mob._dead;} catch (e) {}
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && mob &&!wasDead && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward &&
+if (enabled() && mob &&!wasDead && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward && !mob.noReward && !mob._pvpDuelFoe && !mob.siegeEnemy &&
 typeof mapState!== 'undefined' && mapState.current === MAP_ID) {
 var rate = mob.boss? 0.20: 0.03;
 if (Math.random() < rate) {

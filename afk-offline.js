@@ -114,15 +114,18 @@
   // 蓋時間戳(=現在),順手記下「即時所在地圖」(changeMap 不會存檔,光看存檔 blob 會誤判還在村莊)。
   // ⚠ 結算期間(catchingUp)一律跳過:錨點只能由檢查點以「已結算到的時間點」推進——
   //   否則心跳/存檔/落點 changeMap 把錨點蓋成「現在」,結算一被中斷整段離線時間就此蒸發(2026-07-10 修)。
+  var _saveFailed = false;   // 🚨 最近一次真存檔失敗(儲存寫入失敗)：錨點一律不推進，直到下一次存檔成功。否則心跳/關頁 stamp 把錨點蓋到現在，未落盤收益的時間被吃掉、重載也補不回來。
   function stamp() {
-    if (catchingUp) return;
-    if (_blockedSlot != null && validSlot() && +currentSlot === +_blockedSlot) return;   // 被 claim 鎖擋下的分頁不蓋錨點(不吃掉另一邊的剩餘離線時間)
-    stampCore(Date.now());
+    if (catchingUp) return false;
+    if (_saveFailed) return false;   // 存檔失敗不推進錨點(登出/關頁存檔同型:_flushSaveNow 失敗後 beforeunload 的 stamp 也被這道擋下)
+    if (_blockedSlot != null && validSlot() && +currentSlot === +_blockedSlot) return false;   // 被 claim 鎖擋下的分頁不蓋錨點(不吃掉另一邊的剩餘離線時間)
+    return stampCore(Date.now());
   }
   // ----- 結算 claim 鎖(per-slot,防同角色雙分頁重複結算共用惡搞幣)-----------
   var CLAIM_TTL_MS = 60 * 1000;      // 鎖效期:結算中每 CLAIM_RENEW_MS 續鎖;分頁被殺/關閉後最多等這麼久可接手
   var CLAIM_RENEW_MS = 10 * 1000;
   var _claimToken = null, _claimSlot = null, _claimRenewAt = 0;
+  var _claimWebRelease = null;   // Web Lock 釋放函式（結算全程持有，releaseClaim 時呼叫）
   var _blockedSlot = null;           // 本分頁被另一分頁的結算鎖擋下的 slot(該 slot 不存檔/不蓋錨點,重新載入才解除)
   function claimKey(slot) { return 'afk_offline_claim_' + slot; }
   // 本分頁目前角色是否被 claim 鎖擋下(blocked 分頁不存檔/不蓋錨點/不即時打怪)。
@@ -152,16 +155,45 @@
   function writeClaim(slot, rec) {
     try { localStorage.setItem(claimKey(slot), JSON.stringify(rec)); return true; } catch (e) { return false; }
   }
-  // 同步 claim(寫後回讀驗 token):已有未過期他鎖/寫入失敗/回讀不符一律不結算(fail-closed)。
-  function acquireClaim(closeTs) {
+  // claim 取得:先搶 Web Lock（同 slot exclusive、ifAvailable，結算全程持有到
+  // releaseClaim），再走既有 localStorage stamp claim（寫後回讀驗 token；舊版分頁/
+  // 沙漏/fullsave 的 claim 檢查都讀它，必須保留）。stamp 鎖本身有「同時讀到無鎖、
+  // 後寫蓋先寫」的競態窗，Web Lock 把取得動作序列化後該窗消失；搶不到 Web Lock
+  // ＝另一分頁正在結算，直接 blocked。不支援 navigator.locks 時 fallback 現行
+  // stamp 鎖邏輯。已有未過期他鎖/寫入失敗/回讀不符一律不結算(fail-closed)。
+  async function acquireClaim(closeTs) {
     if (!validSlot()) return true;
-    var slot = currentSlot, now = Date.now(), cur = readClaim(slot);
-    if (cur && !cur.corrupt && cur.token !== _claimToken && (+cur.expiresAt || 0) > now) { markBlocked(slot); return false; }
+    var slot = currentSlot;
+    var locks = null;
+    try { locks = (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') ? navigator.locks : null; } catch (e) {}
+    if (locks && !_claimWebRelease) {
+      var readyResolve = null;
+      var ready = new Promise(function (res) { readyResolve = res; });
+      var held = null;
+      try {
+        held = locks.request(claimKey(slot), { mode: 'exclusive', ifAvailable: true }, function (lock) {
+          if (!lock) { readyResolve(false); return; }
+          readyResolve(true);
+          return new Promise(function (res) { _claimWebRelease = res; });
+        });
+      } catch (e) { held = null; readyResolve('fallback'); }
+      if (held && typeof held.catch === 'function') held.catch(function () { readyResolve('fallback'); });
+      var gotWeb = false;
+      try { gotWeb = await ready; } catch (e) { gotWeb = 'fallback'; }
+      if (gotWeb === false) { markBlocked(slot); return false; }
+      // gotWeb==='fallback':Web Locks 本身出錯,退回 stamp 鎖邏輯,不讓結算卡死
+    }
+    var now = Date.now(), cur = readClaim(slot);
+    var fail = function () {
+      if (_claimWebRelease) { try { _claimWebRelease(); } catch (e) {} _claimWebRelease = null; }
+      markBlocked(slot); return false;
+    };
+    if (cur && !cur.corrupt && cur.token !== _claimToken && (+cur.expiresAt || 0) > now) return fail();
     var token = now.toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     var rec = { token: token, slot: slot, closeTs: closeTs || 0, startedAt: now, expiresAt: now + CLAIM_TTL_MS };
-    if (!writeClaim(slot, rec)) { markBlocked(slot); return false; }
+    if (!writeClaim(slot, rec)) return fail();
     var back = readClaim(slot);
-    if (!back || back.token !== token) { markBlocked(slot); return false; }
+    if (!back || back.token !== token) return fail();
     _claimToken = token; _claimSlot = slot; _claimRenewAt = now;
     if (_blockedSlot != null && +_blockedSlot === +slot) _blockedSlot = null;
     return true;
@@ -195,15 +227,16 @@
       }
     } catch (e) {}
     _claimToken = null; _claimSlot = null; _claimRenewAt = 0;
+    if (_claimWebRelease) { try { _claimWebRelease(); } catch (e) {} _claimWebRelease = null; }
   }
   function stampCore(ts) {
     try {
-      if (!validSlot()) return;
+      if (!validSlot()) return false;
       // 只在「真的進到遊戲畫面」時記錄。開始選單/創角/載入前 game-screen 是 hidden,此時
       // mapState 還是模組預設的 'training'、currentSlot 又預設 1 → 在這 stamp 會把「第一隻」的
       // afk_map 蓋成 training(且只波及 slot 1),害離線結算跑錯地圖。守在這裡根治。
       var gs = document.getElementById('game-screen');
-      if (!gs || gs.classList.contains('hidden')) return;
+      if (!gs || gs.classList.contains('hidden')) return false;
       localStorage.setItem(tsKey(), ts);
       if (typeof mapState !== 'undefined' && mapState && mapState.current) {
         // 🏟️ 競技場不作離線錨點地圖:錨點殘留 afk_arena 時,隔日離線結算 gotoMap 會經
@@ -225,7 +258,10 @@
       } else {
         localStorage.removeItem(oblKey());
       }
-    } catch (e) {}
+      // 🚨 錨點寫後回讀驗證:寫入被吞(配額/私密模式)卻假裝成功 → 收益已存檔、錨點停在舊值 → 重載重結算同一段=雙入帳。
+      //   回讀不符回 false,呼叫端靠存檔內的 _afkOfflineSettledTs 標記防重算(見 maybeCatchup),錨點下次心跳再補蓋。
+      return readTs() === +ts;
+    } catch (e) { return false; }
   }
   function raf() {
     return new Promise(function (resolve) {
@@ -653,7 +689,7 @@
       skipNote('上次在競技場中：競技場不結算離線收益，也不會自動消耗今日挑戰次數；想挑戰請自行進場。');
       return;
     }
-    if (!acquireClaim(timing && timing.closeTs)) {
+    if (!(await acquireClaim(timing && timing.closeTs))) {
       // 同角色另一分頁正在結算(或 claim 寫入失敗):本分頁不重複結算,避免共用惡搞幣重複入帳。
       skipNote('另一分頁正在結算這隻角色的離線收益，本分頁不重複結算（避免惡搞幣重複入帳）。請關閉本分頁，等結算完成後重新載入再玩；本分頁在此之前不會存檔或蓋離線錨點。');
       return;
@@ -667,6 +703,7 @@
     var prevFf0, prevInTick0;   // 先宣告在 try 外:例外時 finally 才有得還原
     var _perfT0 = performance.now(), _realSimTicks = 0, _fastEvents = 0;   // ⏱ 診斷:結算耗時與組成(玩家回報「結算慢」時看這行就知道卡在哪段)
     var _ckptMs = 0, _ckptN = 0;   // ⏱ 其中有多少真實時間是花在檢查點存檔(見 doCheckpoint)
+    var _ckptSaveFailed = false, _finalSaveOk = false;   // 🚨 檢查點/結算尾存檔結果:失敗不推進錨點(見 doCheckpoint 與 finally)
     // ⏱ 2026-07-30 追查「同一台裝置、同一晚,一隻角色結算 3.9 秒、另一隻 156.7 秒」時補的量測。
     //   平均值分不出「每次都貴一點」和「大部分很快但卡了幾次超大的」,而後者(記憶體壓力/垃圾回收/
     //   分頁被切到背景)在桌機上模擬不出來,只能在玩家那台記。全部都是讀一個變數或加一個計數器。
@@ -1395,8 +1432,17 @@
       try {
         var _sq = _saveSquelch; _saveSquelch = false;   // ⚡ 檢查點是「該存的存檔」:暫時放行 saveGame 擋板
         wallHoldsRestore();   // 💾 存檔前先把被撐長的效期(追蹤／追殺)還原,結算中途關頁也不會把假到期時間留在存檔裡
-        try { if (typeof saveGame === 'function') saveGame(); } finally { _saveSquelch = _sq; wallHoldsApply(); }   // ff 下 logSys 靜音,不會洗「進度已儲存」;saveGame 尾端的 offlineStamp 被 catchingUp 擋掉,不影響錨點
-        stampCore(timing.closeTs + done * TICK_MS);       // 錨點=已結算到的時間點(絕不用 now,剩餘離線時間才不會被吃掉)
+        // 🚨 已結算點寫進角色存檔本身:錨點(localStorage 另一把 key)寫失敗時,重載靠這個標記跳過已結算段,不雙入帳。
+        try { player._afkOfflineSettledTs = Math.max(+player._afkOfflineSettledTs || 0, timing.closeTs + done * TICK_MS); } catch (e) {}
+        var _ckSaveOk = false;
+        try { _ckSaveOk = (typeof saveGame === 'function') && saveGame() === true; } finally { _saveSquelch = _sq; wallHoldsApply(); }   // ff 下 logSys 靜音,不會洗「進度已儲存」;saveGame 尾端的 offlineStamp 被 catchingUp 擋掉,不影響錨點
+        if (!_ckSaveOk) {
+          // 🚨 存檔失敗不推進錨點,並中止結算:繼續算只會產生更多未落盤收益(共用幣卻已入帳),重載重算=雙入帳面擴大。
+          _abortCatchup = true; _ckptSaveFailed = true;
+          console.warn('[AFK] 離線檢查點存檔失敗:不推進錨點並中止結算,已結算段靠存檔標記/原錨點於重載時續算。');
+          _ckptLastMs = performance.now(); return;
+        }
+        stampCore(timing.closeTs + done * TICK_MS);       // 錨點=已結算到的時間點(絕不用 now,剩餘離線時間才不會被吃掉);寫失敗有存檔內標記兜底
         _ckptN++; _ckptMs += performance.now() - _ck0;    // 先累計再寫紀錄,這一次的成本才會進到這筆紀錄裡
         recordHistory(buildHistRec());                    // 已結算部分先寫進離線紀錄(同 closeTs 覆寫,不會多筆)
       } catch (eCk) {}
@@ -1610,7 +1656,13 @@
 
     // 持久化離線收益(否則玩家在下次自動存檔前重載會丟失);saveGame 同時會蓋上新時間戳。
     // 已被接手(_takenOver)不存:本分頁收益未落盤、錨點也不推進,接手分頁照原錨點續算。
-    try { if (!_takenOver && typeof saveGame === 'function') saveGame(); } catch (e) {}
+    // 🚨 存檔前把「整段離線窗已消費」標記寫進角色檔(loginTs,含撞死即停/放棄剩餘):錨點寫失敗時重載靠標記不重結算。
+    //    存檔失敗(_finalSaveOk=false)→ finally 不蓋錨點、心跳 stamp 也被 _saveFailed 擋下,直到下一次存檔成功。
+    try { if (!_takenOver && timing && timing.loginTs) player._afkOfflineSettledTs = Math.max(+player._afkOfflineSettledTs || 0, _ckptSaveFailed ? (timing.closeTs + done * TICK_MS) : timing.loginTs); } catch (e) {}   // 檢查點存檔失敗中止:只標已結算段,剩餘時間留待重載續算,不整段吞掉
+    try { _finalSaveOk = !_takenOver && typeof saveGame === 'function' && saveGame() === true; } catch (e) { _finalSaveOk = false; }
+    if (!_takenOver && !_finalSaveOk) {
+      try { if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">⚠ 離線收益存檔失敗，錨點未推進；請勿重新整理，先用「匯出進度」備份，存檔恢復後會自動補存。</span>'); } catch (e) {}
+    }
 
     var kingInfo = null;
     if (isKing) {
@@ -1687,7 +1739,13 @@
       catchingUp = false;   // 先解旗標再 stamp(stamp 在 catchingUp 期間一律跳過)
       // 蓋錨點前最後驗 claim 所有權(例外路徑沒走到落點檢查也涵蓋):已被接手就不蓋,
       // 未存收益的時間留給接手分頁照原錨點續算;仍持有才蓋新錨點再釋放 claim。
-      if (renewClaim(true)) stamp();
+      // 🚨 結算尾存檔沒成功(含例外路徑沒走到存檔)一律不蓋:收益未落盤就推進錨點=吃掉整段。
+      //    已檢查點存檔的部分由存檔內 _afkOfflineSettledTs 標記保護,重載只續算未結算段。
+      if (!_finalSaveOk && !_takenOver) _saveFailed = true;   // 結算尾存檔失敗/例外未存:鎖住心跳 stamp,存檔成功才解鎖推進
+      if (_finalSaveOk && renewClaim(true)) {
+        if (_ckptSaveFailed && timing && timing.closeTs) stampCore(timing.closeTs + done * TICK_MS);   // 中止結算:錨點只到已結算點,剩餘離線時間不吃掉
+        else stamp();
+      }
       releaseClaim();   // 只刪自己的 token,接手分頁的鎖不受影響
     }
   }
@@ -1710,6 +1768,8 @@
       try { if (typeof startGameTimers === 'function') startGameTimers(); } catch (e) {}
     }
     var last = preTs;
+    // 🚨 存檔內已結算標記 > 錨點 = 上次錨點寫失敗(收益已存、錨點沒跟上):以標記為準跳過已結算段,防雙入帳。
+    try { var _settledTs = Math.min(Date.now(), +player._afkOfflineSettledTs || 0); if (_settledTs > (last || 0)) last = _settledTs; } catch (e) {}
     var savedMap = preMap;   // afk_map 缺值的後備讀圖已在 offlinePreLoad 做掉(必須趁 blob 未被回村甦醒的存檔蓋掉前讀,這裡太晚)
     var isClimb = !!(prePride && prePride.climb && !prePride.ranked);   // 排名挑戰不自動續(防重載刷分/閃死),只續一般攀登
     var isObl = !!(preObl && preObl.phase && typeof enterOblivionMap === 'function');   // 🏝️ 上次在遺忘之島旅程中(島/途中):同攀登,還原旅程並接回島上續掛
@@ -1864,7 +1924,14 @@
       window.saveGame = function () {
         if (_saveSquelch) return;   // ⚡ 結算迴圈期間擋核心逐殺存檔(頭目擊殺後 saveGame 無 ff 守衛);檢查點/結算尾經 doCheckpoint 放行
         if (isBlockedHere()) return false;   // 被結算 claim 鎖擋下的分頁:不存檔,避免舊狀態蓋掉另一邊結算後的存檔(幣已入帳、角色回滾再重刷)
-        var r = _save.apply(this, arguments); try { stamp(); } catch (e) {} return r;
+        var r = _save.apply(this, arguments);
+        if (r === true) { _saveFailed = false; try { stamp(); } catch (e) {} }
+        else if (!catchingUp && !(typeof player !== 'undefined' && player && (player.dead || !player.cls))) {
+          // 🚨 真存檔失敗(儲存寫入失敗/角色已被取代):不蓋錨點並鎖住後續心跳/關頁 stamp,直到下一次存檔成功。
+          //    死亡/空殼/補跑延後的 false 不是儲存失敗,不鎖(死亡狀態本來就不寫檔,錨點照舊由心跳推進)。
+          _saveFailed = true;
+        }
+        return r;
       };
     }
     if (typeof startGameTimers === 'function' && !window.startGameTimers.__afkBlockedGuard) {

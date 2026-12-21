@@ -71,7 +71,19 @@ refresh();
 return;
 }
 var pick = POOL[Math.floor(Math.random() * POOL.length)];
+var prevAwaken = it.awaken;
 it.awaken = { id: pick.id, n: pick.n };
+// 🚨 扣幣(共用桶已落盤)後立即存檔:不存的話當機/回滾匯入舊檔=幣扣了、詞綴沒了(或舊詞綴回來免費重洗的對帳洞)。
+//    存檔失敗 → 詞綴退回原樣並退幣,退幣也查結果,不假裝已退。
+var saved = false;
+try { saved = (typeof saveGame === 'function') && saveGame() === true; } catch (e) { saved = false; }
+if (!saved) {
+if (prevAwaken) it.awaken = prevAwaken; else delete it.awaken;
+var refund = window.pandoraAdjustSharedDiamonds(COST);
+if (typeof logSys === 'function') logSys('<span class="text-red-400">覺醒失敗：進度存檔未成功，詞綴未變更' + ((refund && refund.ok) ? '，惡搞幣已退回。' : '，且惡搞幣退回失敗，請截圖回報。') + '</span>');
+refresh();
+return;
+}
 if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">⚔ 覺醒：' + esc(wpnName(it)) + ' +' + enNum(it) + ' 獲得「' + esc(pick.n) + '」</span>');
 if (typeof calcStats === 'function') calcStats();
 refresh();

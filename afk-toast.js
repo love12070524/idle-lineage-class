@@ -77,7 +77,7 @@
     var orig = window.logSys;
     window.logSys = function (msg) {
       var r = orig.apply(this, arguments);
-      if (inClick && typeof msg === 'string' && !(window.state && window.state.ff)) {
+      if (inClick && typeof msg === 'string' && !(typeof state !== 'undefined' && state && state.ff)) { // state 是 let 全域、不是 window.state（舊寫法永遠 falsy，補跑訊息被當點擊回饋收進 toast）
         if (buf.length >= FLOOD_CAP) flooded = true;   // 超量 → 標記整批洗版,停止累積
         else buf.push(msg);
       }

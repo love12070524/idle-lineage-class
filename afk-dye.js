@@ -71,9 +71,29 @@ if (typeof logSys === 'function') logSys('<span class="text-red-400">染色失�
 refresh();
 return;
 }
+var prevDye = it.dye;
 it.dye = c.id;
+// 🚨 扣幣(共用桶已落盤)後立即存檔:不存的話當機/回滾匯入舊檔=幣扣了、顏色沒了。存檔失敗 → 顏色退回並退幣(退幣查結果)。
+var saved = false;
+try { saved = (typeof saveGame === 'function') && saveGame() === true; } catch (e) { saved = false; }
+if (!saved) {
+if (prevDye) it.dye = prevDye; else delete it.dye;
+var refund = window.pandoraAdjustSharedDiamonds(COST);
+if (typeof logSys === 'function') logSys('<span class="text-red-400">染色失敗：進度存檔未成功，顏色未變更' + ((refund && refund.ok) ? '，惡搞幣已退回。' : '，且惡搞幣退回失敗，請截圖回報。') + '</span>');
+refresh();
+return;
+}
 } else {
+var prevDye0 = it.dye;
 delete it.dye;
+var saved0 = false;   // 原色免費也要立即存檔,否則回滾/當機後舊染色回來、狀態不一致
+try { saved0 = (typeof saveGame === 'function') && saveGame() === true; } catch (e) { saved0 = false; }
+if (!saved0) {
+if (prevDye0) it.dye = prevDye0;
+if (typeof logSys === 'function') logSys('<span class="text-red-400">還原原色失敗：進度存檔未成功，顏色未變更。</span>');
+refresh();
+return;
+}
 }
 applySprite();
 applyIcons();

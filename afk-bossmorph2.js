@@ -1,3 +1,5 @@
+/* ⛔ 停用中（2026-12-21 確認）：未載入 index.html／scripts/afk-plugin-block.html，這 13 隻形態目前不在變身清單。
+ * 該批形態已確認不採用（現行 139 隻走核心登記），勿重接，否則會把已移除的形態加回來。
 /* afk-bossmorph2.js — 自製變身形態第二批 13 隻（Lv74–92，名稱皆重新命名避開現有形態）
 * 圖片以 data URI 內嵌（assets/ 會被上游同步 rsync --delete，不可放自家圖）。
 * 形態 push 進 POLY_TIERS：同時出現在變形卷軸隨機池／圖鑑（薇拉）與變形戒指 acc_117 指定清單

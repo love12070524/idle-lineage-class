@@ -93,7 +93,7 @@
   // 🔒 暫時性鍵白名單排除:結算 claim 鎖/工作階段/交易鎖是「此刻誰在用」的即時狀態,
   //    不是進度。還原舊備份把它們原樣寫回會用過期鎖擋住結算/登入;還原時把它們當殘鍵
   //    刪掉又可能放行另一分頁重複結算。這類鍵一律不打包、不還原、不刪除,保留現況。
-  var TRANSIENT_KEY_RE = /(^afk_offline_claim_\d+$|^fb5_active_role_sessions_v1$|_lock$)/;
+  var TRANSIENT_KEY_RE = /(^afk_offline_claim_\d+$|^fb5_active_role_sessions_v1$|^afk_fullsave_epoch_v1$|_lock$)/;
   function isTransientKey(k) { return typeof k === 'string' && TRANSIENT_KEY_RE.test(k); }
 
   // ── 還原揭露:確認框要講清「將寫入/刪除哪些類別、各多少」 ──────────────
@@ -245,17 +245,51 @@
   //    _lsSet/_lzSet 寫入,防記憶體裡的舊角色(或心跳登錄)把剛還原的資料蓋回去。
   //    本檔自己的還原/回滾寫入走 _applying 放行。回滾成功才解除;成功還原則保持到 reload。
   var _restoring = false, _applying = false;
+  // 🌐 跨分頁覆寫守衛:還原只擋得住本分頁的舊角色,開著的另一分頁記憶體裡還是舊進度,
+  //    每 5 秒自動存檔就把還原結果蓋回去(確認框叫玩家關分頁只是提醒,擋不住忘記關的人)。
+  //    作法:還原開始先寫 epoch 標記鍵;每個分頁載入時記下當時 epoch,存檔前發現 epoch
+  //    變了(或收到 storage 事件)就認定「別的分頁還原過」,本分頁立刻停存檔+停計時器,
+  //    提示重新整理。epoch 鍵是暫時性鍵,不打包/不還原/不刪除(見 TRANSIENT_KEY_RE)。
+  var EPOCH_KEY = 'afk_fullsave_epoch_v1';
+  function epochNow() { try { return localStorage.getItem(EPOCH_KEY); } catch (e) { return null; } }
+  var _epochAtLoad = epochNow(), _epochNoted = false, _epochCheckAt = 0;
+  function epochChanged() {
+    if (_applying) return false;
+    var cur = epochNow();
+    return cur !== _epochAtLoad && cur !== null;
+  }
+  function blockForEpoch() {
+    if (_restoring && _epochNoted) return;
+    _restoring = true; window.__afkFullsaveRestoring = true;
+    try { if (typeof window.stopGameTimers === 'function') window.stopGameTimers(); } catch (e) {}
+    if (!_epochNoted) {
+      _epochNoted = true;
+      try { note('⚠️ 另一個分頁已還原完整備份，本分頁已停止存檔，避免舊進度覆寫還原結果。請重新整理本分頁後再玩。', true); } catch (e) {}
+      try { if (typeof window.logSys === 'function') window.logSys('<span class="text-red-400 font-bold">⚠️ 另一個分頁已還原完整備份，本分頁已停止存檔，避免舊進度覆寫還原結果。請重新整理本分頁後再玩。</span>'); } catch (e) {}
+    }
+  }
   function installSaveGuard() {
     if (window.__afkFullsaveGuard) return;
     window.__afkFullsaveGuard = true;
+    try {
+      window.addEventListener('storage', function (e) {
+        if (e && e.key === EPOCH_KEY && e.newValue !== _epochAtLoad && e.newValue !== null) blockForEpoch();
+      });
+    } catch (e) {}
     // _lsRemove/_lzRemoveStored/_lzSetStoredRaw 也要包：只擋寫入不擋移除時，
     // 還原期間的刪角/清桶/墓碑移除仍可把剛還原的資料刪掉。
     ['saveGame', 'petRosterSave', '_flushSaveNow', '_lsSet', '_lzSet',
      '_lsRemove', '_lzRemoveStored', '_lzSetStoredRaw'].forEach(function (name) {
       var orig = window[name];
       if (typeof orig !== 'function' || orig.__afkFullsaveWrapped) return;
+      var isSave = (name === 'saveGame' || name === 'petRosterSave' || name === '_flushSaveNow');
       var wrapped = function () {
         if (_restoring && !_applying) return false;
+        // epoch 檢查:存檔類每次查(storage 事件漏接也擋得住);一般寫入節流 1 秒查一次。
+        if (!_applying && (isSave || Date.now() - _epochCheckAt >= 1000)) {
+          _epochCheckAt = Date.now();
+          if (epochChanged()) { blockForEpoch(); return false; }
+        }
         return orig.apply(this, arguments);
       };
       wrapped.__afkFullsaveWrapped = true;
@@ -530,15 +564,59 @@
     catch (e) { note('❌ 無法列舉這台裝置現有的資料，未還原任何資料。（' + (e && e.message || e) + '）', true); return; }
     ask('備份檔：' + when + '\n\n備份檔中的角色：\n' + (chars.length ? chars.join('\n') : '（沒有角色存檔）')
       + '\n\n還原範圍：\n' + disclosure.lines.join('\n')
-      + '\n\n1. 請確認已關閉其他遊戲分頁。\n2. 這台裝置原本的紀錄將被覆蓋，上面列出的刪除鍵會被刪掉。\n3. 還原失敗會自動回滾到目前的資料。\n4. 不確定就先取消，用上面的「匯出備份」把目前資料存一份再還原。',
+      + '\n\n1. 請先關閉其他遊戲分頁（還原開始後，其他分頁會被自動停止存檔並要求重新整理，不會把舊進度蓋回來）。\n2. 這台裝置原本的紀錄將被覆蓋，上面列出的刪除鍵會被刪掉。\n3. 還原失敗會自動回滾到目前的資料。\n4. 不確定就先取消，用上面的「匯出備份」把目前資料存一份再還原。',
       function () { runApply(pack); });
   }
 
+  // 另一分頁正在離線結算（claim 未過期）時不還原:結算尾存檔會跟還原互蓋,
+  // epoch 守衛擋的是「還原後」的存檔,結算進行中先擋下還原本身更乾淨。
+  function activeClaimSlot() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        var m = k && k.match(/^afk_offline_claim_(\d+)$/);
+        if (!m) continue;
+        var o = JSON.parse(localStorage.getItem(k) || 'null');
+        if (o && (+o.expiresAt || 0) > Date.now()) return m[1];
+      }
+    } catch (e) {}
+    return null;
+  }
   function runApply(pack) {
+    if (_restoring) return;
+    var claimSlot = activeClaimSlot();
+    if (claimSlot !== null) {
+      note('❌ 另一個分頁正在結算存檔 ' + claimSlot + ' 的離線收益，未還原任何資料。請等結算完成、關閉其他遊戲分頁後再還原。', true);
+      return;
+    }
+    // 兩個分頁同時還原也互斥:Web Locks 搶不到就擋下;不支援 locks 時 fallback 現行
+    // (epoch 守衛仍會讓先還原的那邊把另一邊停存檔)。
+    if (window.__afkWithWebLock) {
+      window.__afkWithWebLock('afk_fullsave_restore', function () { applyRestore(pack); },
+        { ifAvailable: true, busyValue: 'busy' }).then(function (v) {
+        if (v === 'busy') note('❌ 另一個分頁正在還原完整備份，未還原任何資料。請等它完成後重新整理。', true);
+      });
+      return;
+    }
+    applyRestore(pack);
+  }
+  function applyRestore(pack) {
     if (_restoring) return;
     _restoring = true;   // 先停存檔再快照,快照與寫入之間不會被自動存檔/pagehide 插隊
     window.__afkFullsaveRestoring = true;
-    note('還原中…請不要關掉頁面。（還原期間已暫停自動存檔）');
+    // 先寫 epoch 讓其他分頁停存檔,再動任何資料;epoch 寫不進去就中止,不裸奔還原。
+    var epoch = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    var epochOk = false;
+    _applying = true;
+    try { localStorage.setItem(EPOCH_KEY, epoch); epochOk = (epochNow() === epoch); } catch (e) {}
+    _applying = false;
+    if (!epochOk) {
+      _restoring = false; window.__afkFullsaveRestoring = false;
+      note('❌ 無法建立跨分頁還原標記（儲存空間可能不足），未還原任何資料。請先關閉其他遊戲分頁、清出空間後再試。', true);
+      return;
+    }
+    _epochAtLoad = epoch;   // 本分頁認得自己寫的 epoch,不自我封鎖(回滾後解除存檔也靠這個)
+    note('還原中…請不要關掉頁面。（還原期間已暫停自動存檔，其他分頁也會被要求重新整理）');
     var snapshot;
     try { snapshot = snapshotAll(); }
     catch (e) {
@@ -738,7 +816,7 @@
     (document.head || document.documentElement).appendChild(s);
   }
 
-  window.AFK_FULLSAVE = { validate: validate, classifyKey: classifyKey, restoreDisclosure: restoreDisclosure, isTransientKey: isTransientKey };
+  window.AFK_FULLSAVE = { validate: validate, classifyKey: classifyKey, restoreDisclosure: restoreDisclosure, isTransientKey: isTransientKey, epochKey: EPOCH_KEY, activeClaimSlot: activeClaimSlot };
   function init() {
     window.AFK_SETTINGS = window.AFK_SETTINGS || { _items: [], add: function (it) { this._items.push(it); } };
     AFK_SETTINGS.add({ label: '💾 完整資料匯入／匯出（轉移碼）', onClick: openModal });

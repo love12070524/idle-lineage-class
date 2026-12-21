@@ -26,8 +26,9 @@
  *   批量整理統一每件 3 惡搞幣;getSellPrice 只用來排序決定「保留哪一件」,不作發放金額。
  *
  * 🚨 惡搞幣在潘朵拉那份**跨角色共用資料**(js/24,與角色存檔不同份)。動了就要對帳:
- *   加鑽 → 消耗物品 → 存檔;任何一步失敗就整串退回去(含把鑽石扣回來)。順序照 afk-dograce:
- *   **先加鑽**,萬一中途整個分頁掛掉,玩家是「拿了鑽石但東西還在」而不是「東西沒了什麼都沒拿」。
+ *   消耗物品 → 存檔落盤 → 已回收 uid 登記共用桶 → 才加鑽;任何一步失敗就整串退回去。
+ *   **先移除存檔、後入幣**:先加鑽的舊順序在存檔失敗/回滾匯入舊檔時,幣已入桶、遺物還在 → 可重複回收刷幣。
+ *   uid 登記(afk_relic_recycled_uids_v1)擋回滾:領前匯出、領後匯入舊檔,同一批遺物 uid 已登記 → 不可再回收。
  *
  * 不做逐件「換惡搞幣」按鈕:那顆會長在 js/10 openModal 的 `#modal-actions`,而那正是
  *   afk-sellguard 存在的理由(手機點兩下裝備、第二下落在販賣鈕上,實測賣掉過玩家的斗篷);
@@ -130,6 +131,55 @@
     catch (e) { console.warn('[AFK-relicbatch] saveGame failed', e); return false; }
   }
 
+  // ── 已回收 uid 登記(共用桶,防回滾匯入舊檔重複回收) ──────────
+  var RECYCLED_KEY = 'afk_relic_recycled_uids_v1';
+  var RECYCLED_CAP = 5000;   // FIFO 上限:超過最舊的先淘汰(淘汰後該 uid 回滾可再回收,屬可接受殘留;5000 件=15000 幣的量)
+  function recycledRead() {
+    try {
+      var raw = (typeof _lzGet === 'function') ? _lzGet(RECYCLED_KEY) : localStorage.getItem(RECYCLED_KEY);
+      if (!raw) return [];
+      var o = JSON.parse(raw);
+      return Array.isArray(o) ? o : null;   // 損壞回 null:fail-closed 不回收,不洗掉登記
+    } catch (e) { return null; }
+  }
+  function recycledSet() {
+    var list = recycledRead();
+    if (list === null) return null;
+    var set = Object.create(null);
+    list.forEach(function (u) { set[String(u)] = 1; });
+    return set;
+  }
+  function recycledWrite(list) {
+    try {
+      var txt = JSON.stringify(list.slice(-RECYCLED_CAP));
+      if (typeof _lzSet === 'function') return !!_lzSet(RECYCLED_KEY, txt);
+      localStorage.setItem(RECYCLED_KEY, txt); return true;
+    } catch (e) { return false; }
+  }
+  // 登記一批 uid(寫前重讀聯集,雙分頁不互洗);回讀驗證全數落桶才算成功。
+  function recycledMark(uids) {
+    var list = recycledRead(); if (list === null) return false;
+    var seen = Object.create(null);
+    list.forEach(function (u) { seen[String(u)] = 1; });
+    uids.forEach(function (u) { if (u && !seen[String(u)]) { seen[String(u)] = 1; list.push(String(u)); } });
+    if (!recycledWrite(list)) return false;
+    var back = recycledSet(); if (!back) return false;
+    return uids.every(function (u) { return !u || back[String(u)]; });
+  }
+  // 退登記(入幣失敗退回物品時):回傳是否退成功;退不掉=該批遺物之後不可再回收(fail-closed),呼叫端告知。
+  function recycledUnmark(uids) {
+    var list = recycledRead(); if (list === null) return false;
+    var drop = Object.create(null);
+    uids.forEach(function (u) { if (u) drop[String(u)] = 1; });
+    if (!recycledWrite(list.filter(function (u) { return !drop[String(u)]; }))) return false;
+    var back = recycledSet(); if (!back) return false;
+    return uids.every(function (u) { return !u || !back[String(u)]; });
+  }
+  function newUid() {
+    try { if (typeof uid === 'function') return uid(); } catch (e) {}
+    return 'rb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
   // ── 掃描:把背包＋倉庫的遺物依 id 分組、組內依詞綴分列 ──────
   var groups = [];      // [{ id, def, name, icon, total, locked, keepKey, variants:[...] , expanded }]
   var sel = Object.create(null);   // rowKey('id::variantKey') -> true
@@ -142,9 +192,10 @@
     if (!p || !items) return;
     var byId = Object.create(null);
 
+    var recycled = recycledSet();   // 已回收登記過的 uid(回滾匯入的舊遺物)視同上鎖:只計數、不可再回收
     function add(it, source) {
       if (!it || !it.id || !isRelicId(it.id)) return;
-      if (it.lock) { (byId[it.id] = byId[it.id] || newGroup(it.id)).locked += entryCnt(it); return; }   // 上鎖的只計數、不列入
+      if (it.lock || !recycled || (it.uid != null && recycled[String(it.uid)])) { (byId[it.id] = byId[it.id] || newGroup(it.id)).locked += entryCnt(it); return; }   // 上鎖/已回收的只計數、不列入;登記損壞(recycled=null)全視同上鎖,fail-closed
       var g = byId[it.id] = byId[it.id] || newGroup(it.id);
       var k = variantKey(it);
       var v = g.vmap[k];
@@ -379,6 +430,10 @@
 
     var invSnap = p.inv.map(function (it) { return it; });
     var invCnt = p.inv.map(entryCnt);
+    var invUid = p.inv.map(function (it) { return it && it.uid; });
+    var recycled = recycledSet();
+    if (recycled === null) return { ok: false, error: '已回收紀錄損壞，為避免重複回收已暫停整理。' };
+    var takenUids = [];
     var whBefore = null;
 
     // 背包
@@ -386,13 +441,16 @@
     for (var i = 0; i < p.inv.length; i++) {
       var it = p.inv[i];
       if (!it || it.lock || !isRelicId(it.id)) continue;
+      if (it.uid != null && recycled[String(it.uid)]) continue;   // 已回收登記:回滾回來的同一批不重複給幣
       var k = rowKey(it.id, variantKey(it));
       if (!want[k]) continue;
       var take = Math.min(entryCnt(it), want[k]);
       if (take <= 0) continue;
       want[k] -= take; takenTotal += take;
+      if (it.uid != null) takenUids.push(String(it.uid));
       var left = entryCnt(it) - take;
-      if (left <= 0) removeInv.push(it); else it.cnt = left;
+      // 部分取走:剩餘堆疊換新 uid——舊 uid 整批登記已回收,剩下的 legit 遺物不被登記誤擋;回滾的舊堆疊仍是舊 uid 被擋。
+      if (left <= 0) removeInv.push(it); else { it.cnt = left; it.uid = newUid(); }
     }
     if (removeInv.length) p.inv = p.inv.filter(function (x) { return removeInv.indexOf(x) < 0; });
 
@@ -408,13 +466,15 @@
       for (var j = 0; j < w.items.length; j++) {
         var wi = w.items[j];
         if (!wi || wi.lock || !isRelicId(wi.id)) continue;
+        if (wi.uid != null && recycled[String(wi.uid)]) continue;
         var wk = rowKey(wi.id, variantKey(wi));
         if (!want[wk]) continue;
         var wtake = Math.min(entryCnt(wi), want[wk]);
         if (wtake <= 0) continue;
         want[wk] -= wtake; takenTotal += wtake;
+        if (wi.uid != null) takenUids.push(String(wi.uid));
         var wleft = entryCnt(wi) - wtake;
-        if (wleft <= 0) removeWh.push(wi); else wi.cnt = wleft;
+        if (wleft <= 0) removeWh.push(wi); else { wi.cnt = wleft; wi.uid = newUid(); }
       }
       if (removeWh.length) w.items = w.items.filter(function (x) { return removeWh.indexOf(x) < 0; });
       var okw = false;
@@ -424,16 +484,17 @@
 
     function restoreInv() {
       p.inv = invSnap;
-      for (var z = 0; z < invSnap.length; z++) invSnap[z].cnt = invCnt[z];
+      for (var z = 0; z < invSnap.length; z++) { invSnap[z].cnt = invCnt[z]; invSnap[z].uid = invUid[z]; }
     }
-    function restoreAll() {
+    function restoreAll() {   // 回傳倉庫是否退回成功(背包在記憶體還原,靠呼叫端再存檔落盤)
       restoreInv();
       if (whBefore) {
         try { if (typeof loadWarehouse === 'function') loadWarehouse(); } catch (e) {}   // 先重讀,讓 js/12 的 uid 快照跟上(同 js/24 的回滾註解)
-        try { if (typeof saveWarehouse === 'function') saveWarehouse(whBefore); } catch (e) {}
+        try { return (typeof saveWarehouse === 'function') && saveWarehouse(whBefore) !== false; } catch (e) { return false; }
       }
+      return true;
     }
-    return { ok: true, taken: takenTotal, restore: restoreAll };
+    return { ok: true, taken: takenTotal, uids: takenUids, restore: restoreAll };
   }
 
   function runAction() {
@@ -455,29 +516,48 @@
     var p = P();
     if (!p || !t.n) return;
 
-    // 🚨 先加幣再消耗:萬一中途整個分頁掛掉,玩家是「拿了惡搞幣但東西還在」,而不是「東西沒了卻什麼都沒拿」。
-    var r = diaAdjust(t.dia);
-    if (!r.ok) { toast(r.error || '惡搞幣異動失敗。', true); return; }
-    var diaGiven = t.dia;
-
+    // 🚨 先移除遺物並存檔落盤、登記已回收 uid,最後才入幣(舊順序先入幣:存檔失敗/回滾匯入舊檔時
+    //    幣已入共用桶、遺物還在 → 重複回收刷幣)。入幣金額以實際取件計,嚴格每件 3 顆。
     var res = consumeSelected();
     if (!res.ok) {
-      if (diaGiven) diaAdjust(-diaGiven);
       toast(res.error || '整理失敗，什麼都沒有變動。', true);
       return;
     }
-
-    if (res.taken !== t.n) {   // 實際取件少於選取（資料已變動）：差額幣退回，嚴格每件 3 顆不多發
-      var refund = (t.n - res.taken) * DIA_PER_RELIC;
-      if (refund > 0 && diaAdjust(-refund).ok) diaGiven -= refund;
-    }
-
-    if (!persistOk()) {   // 存檔沒落盤 → 整串退回去(惡搞幣也要扣回來,否則兩份資料不同步)
+    if (!res.taken) {
       res.restore();
-      if (diaGiven) diaAdjust(-diaGiven);
-      toast('存檔失敗，什麼都沒有變動。', true);
+      toast('選取的遺物已不在背包／倉庫，或已回收過，什麼都沒有變動。', true);
+      scan(); render();
       return;
     }
+    var diaGiven = res.taken * DIA_PER_RELIC;
+
+    if (!persistOk()) {   // 存檔沒落盤 → 物品退回(幣還沒入,不用退幣)
+      var whBack = res.restore();
+      toast('存檔失敗，什麼都沒有變動。' + (whBack ? '' : '（倉庫退回也失敗，請重新整理確認倉庫內容。）'), true);
+      scan(); render();
+      return;
+    }
+
+    if (!recycledMark(res.uids)) {   // 登記寫不進去就不入幣:入了幣沒登記,回滾舊檔可重複回收
+      var whBack2 = res.restore();
+      var saveBack = persistOk();
+      toast('已回收紀錄寫入失敗，什麼都沒有變動。' + ((whBack2 && saveBack) ? '' : '（退回存檔未完全成功，請重新整理確認。）'), true);
+      scan(); render();
+      return;
+    }
+
+    var r = diaAdjust(diaGiven);
+    if (!r.ok) {   // 入幣失敗 → 物品退回＋退登記,每一步都查結果,不假裝已退
+      var whBack3 = res.restore();
+      var saveBack3 = persistOk();
+      var unmarked = (whBack3 && saveBack3) ? recycledUnmark(res.uids) : false;
+      toast((r.error || '惡搞幣異動失敗。') + ((whBack3 && saveBack3 && unmarked)
+        ? '遺物已退回，什麼都沒有變動。'
+        : '遺物退回未完全成功（' + (!saveBack3 ? '存檔失敗' : (!whBack3 ? '倉庫退回失敗' : '已回收紀錄退回失敗，該批遺物之後不可再回收')) + '），請重新整理確認。'), true);
+      scan(); render();
+      return;
+    }
+    if (res.taken !== t.n) toast('實際回收 ' + res.taken + ' 件（選取 ' + t.n + ' 件，差額未發幣）。', true);
 
     sel = Object.create(null);
     try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e) {}

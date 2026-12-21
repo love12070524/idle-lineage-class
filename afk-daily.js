@@ -45,10 +45,84 @@ var s = player.afkDaily;
 if (!s || s.date !== today) {
 player.afkDaily = { date: today, kills: 0, enh: 0, boss: 0, claimed: {}, allClaimed: false };
 }
+var marks = claimMarks();   // 回滾匯入的舊檔 claimed 是舊的,以共用桶標記為準補回已領狀態
+if (marks) {
+['kills', 'enh', 'boss'].forEach(function (k) { if (marks[k]) player.afkDaily.claimed[k] = true; });
+if (marks.all) player.afkDaily.allClaimed = true;
+}
 return player.afkDaily;
 }
 // 回傳是否真的落盤：saveGame 回非 true（死亡/補跑延後/寫入失敗）一律當沒存到，領獎交易靠它把關。
 function save() { try { return typeof saveGame === 'function' && !!(player && player.cls) && saveGame() === true; } catch (e) { return false; } }
+
+// 🚨 回滾防重領:領獎狀態在角色檔、惡搞幣在共用桶——領前匯出、領後匯入舊檔,claimed 跟著回滾、幣不回滾 → 可重領 140 幣。
+//   已領標記另寫跨角色共用桶(afk_shared_daily_v1,與競技場/世界王同桶),以角色 enSeed 為鍵:
+//   同一角色回滾/複製到別格都擋得住;不同角色各自一份——每日任務是否全角色共用未拍板,這裡不改成共用,只防回滾。
+var SHARED_KEY = 'afk_shared_daily_v1';
+function charMarkId() {
+try { return String((player && player.enSeed) || ((player && player.name || '') + '|' + (player && player.cls || ''))); } catch (e) { return ''; }
+}
+function sharedRead() {
+try {
+var raw = (typeof _lzGet === 'function') ? _lzGet(SHARED_KEY) : localStorage.getItem(SHARED_KEY);
+if (!raw) return {};
+var o = JSON.parse(raw);
+return (o && typeof o === 'object') ? o : {};
+} catch (e) { return null; } // 桶損壞回 null:領獎 fail-closed,不退回角色欄位重開重領
+}
+function sharedWrite(o, unmarkKey) {
+try {
+// 雙分頁合併:寫前重讀最新桶,其他功能欄位(競技場/世界王/攻城)以最新為準不洗掉;已領標記取聯集(只增不減,退標記被聯集救回=視為已領,fail-closed)。
+var cur = sharedRead();
+if (cur) {
+Object.keys(cur).forEach(function (k) { if (k !== 'dailyClaimMarks') o[k] = cur[k]; });
+var cb = cur.dailyClaimMarks;
+if (cb && typeof cb === 'object') {
+if (!o.dailyClaimMarks || typeof o.dailyClaimMarks !== 'object') o.dailyClaimMarks = {};
+Object.keys(cb).forEach(function (id) {
+if (!cb[id] || cb[id].date !== dayKey()) return;
+if (!o.dailyClaimMarks[id] || o.dailyClaimMarks[id].date !== dayKey()) o.dailyClaimMarks[id] = { date: dayKey() };
+Object.keys(cb[id]).forEach(function (k) { if (k !== 'date' && !(unmarkKey && id === charMarkId() && k === unmarkKey)) o.dailyClaimMarks[id][k] = cb[id][k]; });   // 退標記的指定鍵不被聯集救回,其餘標記只增不減
+});
+}
+}
+var txt = JSON.stringify(o);
+if (typeof _lzSet === 'function') return !!_lzSet(SHARED_KEY, txt);
+localStorage.setItem(SHARED_KEY, txt); return true;
+} catch (e) { return false; }
+}
+// 今日已領標記({kills:1,enh:1,boss:1,all:1});桶損壞回 null
+function claimMarks() {
+var o = sharedRead(); if (o === null) return null;
+var bag = o.dailyClaimMarks;
+var mine = (bag && typeof bag === 'object') ? bag[charMarkId()] : null;
+return (mine && mine.date === dayKey()) ? mine : {};
+}
+// 寫標記(領前):成功才准入帳。順手清掉非今日/過量舊標記,桶不無限長大。
+function markClaim(key) {
+var o = sharedRead(); if (o === null) return false;
+if (!o.dailyClaimMarks || typeof o.dailyClaimMarks !== 'object') o.dailyClaimMarks = {};
+var bag = o.dailyClaimMarks, today = dayKey();
+Object.keys(bag).forEach(function (id) { if (!bag[id] || bag[id].date !== today) delete bag[id]; });
+var ids = Object.keys(bag);
+while (ids.length > 64) { delete bag[ids.shift()]; }
+var id = charMarkId(); if (!id) return false;
+if (!bag[id] || bag[id].date !== today) bag[id] = { date: today };
+bag[id][key] = 1;
+if (!sharedWrite(o)) return false;
+var back = claimMarks();   // 寫後回讀驗證真的落在桶上
+return !!(back && back[key]);
+}
+// 退標記(入帳失敗時):回傳是否退成功;退不掉就保留標記(fail-closed,寧可少領不可重領),呼叫端要告知。
+function unmarkClaim(key) {
+var o = sharedRead(); if (o === null) return false;
+var bag = o.dailyClaimMarks, id = charMarkId();
+if (!bag || !bag[id]) return true;
+delete bag[id][key];
+if (!sharedWrite(o, key)) return false;
+var back = claimMarks();
+return !(back && back[key]);
+}
 
 function bump(kind, n) {
 var s = ensure(); if (!s) return;
@@ -114,10 +188,17 @@ logSys('<span class="text-red-400 font-bold">📋 每日任務獎勵尚未領取
 refreshPanel();
 return;
 }
-if (!addCoins(REWARD)) {
+if (!markClaim(key)) {   // 共用桶標記寫不進去就不發幣:發了幣、標記沒落桶,回滾舊檔就能重領
 s.claimed[key] = false;
 save();
-logSys('<span class="text-red-400 font-bold">📋 每日任務獎勵發放失敗，尚未領取，請稍後再按一次領取。</span>');
+logSys('<span class="text-red-400 font-bold">📋 每日任務獎勵尚未領取：領取紀錄寫入失敗，請稍後再按一次領取。</span>');
+refreshPanel();
+return;
+}
+if (!addCoins(REWARD)) {
+var unmarked = unmarkClaim(key);
+if (unmarked) { s.claimed[key] = false; save(); }
+logSys('<span class="text-red-400 font-bold">📋 每日任務獎勵發放失敗' + (unmarked ? '，尚未領取，請稍後再按一次領取。' : '，且領取紀錄退回失敗，本項視為已領取以防重複發放。') + '</span>');
 refreshPanel();
 return;
 }
@@ -131,10 +212,17 @@ logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵尚未
 refreshPanel();
 return;
 }
-if (!addCoins(ALL_BONUS)) {
+if (!markClaim('all')) {
 s.allClaimed = false;
 save();
-logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵發放失敗，尚未領取，請稍後再按一次領取。</span>');
+logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵尚未領取：領取紀錄寫入失敗，請稍後再按一次領取。</span>');
+refreshPanel();
+return;
+}
+if (!addCoins(ALL_BONUS)) {
+var unmarkedAll = unmarkClaim('all');
+if (unmarkedAll) { s.allClaimed = false; save(); }
+logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵發放失敗' + (unmarkedAll ? '，尚未領取，請稍後再按一次領取。' : '，且領取紀錄退回失敗，本項視為已領取以防重複發放。') + '</span>');
 refreshPanel();
 return;
 }
@@ -154,6 +242,7 @@ function addEntries() {
  function coreNoReward(mob) {
  try {
  if (!mob) return false;
+ if (mob.noReward || mob._pvpDuelFoe || mob.siegeEnemy || mob.siegeV2 || mob._siegePlayer) return true; // 🚫 決鬥/攻城守軍零獎勵：外掛掉落/進度不發
  var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
  if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
  var name = mob._afkOrigName || mob.n;

@@ -12,6 +12,9 @@ desc: '每天 3 件懸賞委託（種族討伐/頭目菁英/總討伐），領�
 });
 
 var RACES = ['妖魔', '哥布林', '不死', '動物', '蜥蜴人', '昆蟲', '惡魔', '龍族', '精靈', '人類', '巨人', '魔獸'];
+// 🛡️ 存檔欄位（label/got/need/streak/totalDone）拼進 innerHTML/logSys 前一律跳脫/轉型
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function num(v) { var n = Number(v); return (isFinite(n) && n > 0) ? Math.floor(n) : 0; }
 var SCROLLS = ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc', 'scroll_anc_weapon'];
 
 function dayKey(d) {
@@ -24,7 +27,11 @@ function ensure() {
 if (!player) return null;
 var today = dayKey();
 var b = player.afkBounty;
-if (b && b.date === today && Array.isArray(b.tasks)) return b;
+if (b && b.date === today && Array.isArray(b.tasks)) {
+b.streak = num(b.streak); b.totalDone = num(b.totalDone); b.allClaimed = !!b.allClaimed;
+b.tasks.forEach(function (t) { if (t && typeof t === 'object') { t.got = num(t.got); t.need = Math.max(1, num(t.need)); t.claimed = !!t.claimed; } });
+return b;
+}
 var lv = player.lv || 1;
 var seed = hash(today + ':' + (player.name || '') + ':' + (player.cls || ''));
 var race = RACES[seed % RACES.length];
@@ -34,11 +41,11 @@ var totalNeed = 150 + lv * 2;
 var streak = 0;
 if (b && b.allClaimed) {
 var y = new Date(); y.setDate(y.getDate() - 1);
-if (b.date === dayKey(y)) streak = b.streak || 0;
+if (b.date === dayKey(y)) streak = num(b.streak);
 }
 player.afkBounty = {
 date: today, streak: streak, allClaimed: false,
-totalDone: (b && b.totalDone) || 0,
+totalDone: num(b && b.totalDone),
 tasks: [
 { kind: 'race', target: race, label: '討伐「' + race + '」種族魔物', need: raceNeed, got: 0, claimed: false},
 { kind: 'boss', target: '', label: '討伐頭目或菁英變異怪', need: bossNeed, got: 0, claimed: false},
@@ -68,16 +75,18 @@ function npcHTML() {
 var b = ensure();
 if (!b) return '<div style="padding:.5em">尚無委託資料。</div>';
 var rows = b.tasks.map(function (t, i) {
-var done = t.got >= t.need;
+t = (t && typeof t === 'object') ? t : {};
+var got = num(t.got), need = Math.max(1, num(t.need));
+var done = got >= need;
 var btn = t.claimed? '<span class="text-slate-500">已領取</span>'
 : done? '<button type="button" class="btn" onclick="window.__afkBountyClaim(' + i + ')">領取獎勵</button>'
 : '<span class="text-slate-400">進行中</span>';
 return '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5em;padding:.35em 0;border-bottom:1px solid #1e293b">' +
-'<span>' + t.label + ' <b>' + Math.min(t.got, t.need) + '/' + t.need + '</b></span>' + btn + '</div>';
+'<span>' + esc(t.label) + ' <b>' + Math.min(got, need) + '/' + need + '</b></span>' + btn + '</div>';
 }).join('');
 return '<div style="padding:.5em;line-height:1.7">' +
 '<p class="text-slate-300">「今天的委託都在這裡了。全部完成的話，連續獎勵會越來越好喔。」</p>' +
-'<p>今日委託（每日重置）・連續全清 <b>' + (b.streak || 0) + '</b> 天・累計完成 <b>' + (b.totalDone || 0) + '</b> 件</p>' +
+'<p>今日委託（每日重置）・連續全清 <b>' + num(b.streak) + '</b> 天・累計完成 <b>' + num(b.totalDone) + '</b> 件</p>' +
 rows +
 '<p class="text-slate-400">每件獎勵：金幣 ' + rewardGold().toLocaleString() + '＋隨機卷軸 1 張（遺物武器/盔甲/飾品強化卷軸或賦予卷軸）。三件全清另有連續獎勵。</p></div>';
 }
@@ -88,15 +97,15 @@ var b = ensure(); if (!b) return;
 var t = b.tasks[i];
 if (!t || t.claimed || t.got < t.need) return;
 t.claimed = true;
-b.totalDone = (b.totalDone || 0) + 1;
+b.totalDone = num(b.totalDone) + 1;
 var gold = rewardGold();
 player.gold = (player.gold || 0) + gold;
 var scroll = SCROLLS[Math.floor(Math.random() * SCROLLS.length)];
 if (typeof gainItem === 'function' && DB.items[scroll]) gainItem(scroll, 1, true);
-logSys('<span class="text-amber-300 font-bold">✦ 懸賞委託完成：' + t.label + '，金幣 +' + gold.toLocaleString() + '、' + DB.items[scroll].n + ' ×1。</span>');
+logSys('<span class="text-amber-300 font-bold">✦ 懸賞委託完成：' + esc(t.label) + '，金幣 +' + gold.toLocaleString() + '、' + DB.items[scroll].n + ' ×1。</span>');
 if (b.tasks.every(function (x) { return x.claimed;}) &&!b.allClaimed) {
 b.allClaimed = true;
-b.streak = (b.streak || 0) + 1;
+b.streak = num(b.streak) + 1;
 var bonusGold = Math.floor(gold * (0.5 + Math.min(b.streak, 10) * 0.1));
 player.gold += bonusGold;
 var extra = SCROLLS[Math.floor(Math.random() * SCROLLS.length)];
@@ -114,6 +123,7 @@ if (el) el.innerHTML = npcHTML();
  function coreNoReward(mob) {
  try {
  if (!mob) return false;
+ if (mob.noReward || mob._pvpDuelFoe || mob.siegeEnemy || mob.siegeV2 || mob._siegePlayer) return true;
  var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
  if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
  var name = mob._afkOrigName || mob.n;
@@ -148,7 +158,7 @@ if (t.claimed || t.got >= t.need) return;
 var hit = t.kind === 'total' ||
 (t.kind === 'race' && mob.race === t.target) ||
 (t.kind === 'boss' && (mob.boss || mob._afkElite));
-if (hit) { t.got++; changed = true; if (t.got >= t.need) logSys('<span class="text-amber-300">✦ 懸賞委託達成：' + t.label + '，回席琳神殿找米拉領獎。</span>');}
+if (hit) { t.got = num(t.got) + 1; changed = true; if (t.got >= Math.max(1, num(t.need))) logSys('<span class="text-amber-300">✦ 懸賞委託達成：' + esc(t.label) + '，回席琳神殿找米拉領獎。</span>');}
 });
 if (changed && typeof saveGame === 'function') saveGame();
 }
