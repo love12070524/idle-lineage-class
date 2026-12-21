@@ -1,24 +1,11 @@
-/* afk-allypoly.js — 傭兵變身卷軸設定：在隊伍技能設定加入「變身」選項，可指定傭兵變身形態（到期自動買卷維持） */
+/* afk-allypoly.js — 傭兵變身清單：隊伍傭兵可選全部139隻變身（同變卷/變戒清單，不受等級/武器限制），到期自動買卷維持同形態 */
 (function () {
   'use strict';
-  function allyRanged(a) {
-    var w = a && a.eq && a.eq.wpn ? (DB.items[a.eq.wpn.id] || {}) : {};
-    return !!(w.isBow || w.ranged || w.wtype === 'bow' || w.wtype === 'crossbow');
-  }
   function formsFor(a) {
-    var out = [];
-    var ranged = allyRanged(a);
-    function ok(f) {
-      if (!f || (a.lv || 1) < f.lv) return false;
-      if (f.keepClassAppearance || f.classMorph) return true;
-      var fr = (typeof RANGED_POLY_FORMS !== 'undefined') && RANGED_POLY_FORMS.has(f.n);
-      return fr === ranged;
-    }
-    if (typeof POLY_TIERS !== 'undefined') POLY_TIERS.forEach(function (t) { (t.forms || []).forEach(function (f) { if (ok(f)) out.push(f); }); });
-    if (typeof hasPolyRing === 'function' && hasPolyRing() && typeof CONTROL_ONLY_POLY_FORMS !== 'undefined') {
-      CONTROL_ONLY_POLY_FORMS.forEach(function (f) { if (ok(f)) out.push(f); });
-    }
-    out.sort(function (x, y) { return (y.lv - x.lv) || ((x.atk || 0) - (y.atk || 0)); });
+    // 同變卷/變戒清單：POLY_TIERS 全部139隻，不受傭兵等級/武器限制
+    var out = [], seen = {};
+    if (typeof POLY_TIERS !== 'undefined') POLY_TIERS.forEach(function (t) { (t.forms || []).forEach(function (f) { if (f && f.n && !seen[f.n]) { seen[f.n] = 1; out.push(f); } }); });
+    out.sort(function (x, y) { return (y.lv - x.lv) || ((x.atk || 0) - (y.atk || 0)) || x.n.localeCompare(y.n, 'zh-Hant'); });
     return out;
   }
   window.__afkSetAllyPoly = function (slot, name) {
@@ -27,7 +14,7 @@
     if (!a.buffs) a.buffs = {};
     var an = a._allyName || (typeof allyName === 'function' ? allyName(a) : '傭兵');
     if (!name) {
-      a.poly = null; a._mercPolyAuto = false; a.buffs.poly = 0;
+      a.poly = null; a._mercPolyAuto = false; a._mercPolyName = ''; a.buffs.poly = 0;
       logSys('協力·' + an + ' 取消變身。');
     } else {
       var def = DB.items && DB.items.scroll_poly;
@@ -39,7 +26,7 @@
       }
       player.gold -= price;
       a.poly = (typeof getPolyStateByName === 'function') ? getPolyStateByName(name) : { n: name };
-      a._mercPolyAuto = true;
+      a._mercPolyAuto = true; a._mercPolyName = a.poly.n; a.poly._afkAllyPoly = true;
       a.buffs.poly = Math.max(1, Math.floor((def && def.dur) || 1800));
       logSys('花費 ' + price.toLocaleString() + ' 金幣購買變形卷軸，協力·' + an + ' 變身為 <span class="' + (a.poly.c || 'text-gray-300') + '">' + a.poly.n + '</span>（到期自動續買）。');
     }
