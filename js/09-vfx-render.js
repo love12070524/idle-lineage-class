@@ -1366,6 +1366,16 @@ function _mobIdleLayerAttr(name, prefix) {
 }
 function _renderMobsImpl() {
     if(state.ff) return; // 補跑期間不刷新畫面
+    // 😤 白目玩家動畫 alias 只在生成時註冊（js/03）：存檔還原/跨頁面後場上白目怪的 NPC 名不在名單，
+    //    會退回靜態後備圖且無動畫。渲染前依怪身上的 _pvpAvatar 補註冊（同名換頭像時清幀快取，比照 js/03）。
+    try {
+        for (const _tm of mapState.mobs) {
+            if (!_tm || !_tm.trollPlayer || !_tm._pvpAvatar) continue;
+            const _tn = _mobAnimName(_tm.n), _td = '玩家' + _tm._pvpAvatar;
+            if (MOB_ANIM_ALIAS[_tn] !== _td) { MOB_ANIM_ALIAS[_tn] = _td; if (typeof _mobAnimCache !== 'undefined') delete _mobAnimCache[_tn]; }
+            MOB_ANIM_NAMES.add(_tn); MOB_ANIM_SPRITE_SHADOW.add(_tn);
+        }
+    } catch (e) {}
     _initMobListGuard();
     if(_mobPointerDown) { _mobRebuildPending = true; return; }   // 🚀 按住怪物卡期間延後重繪→點擊切換目標不被中斷
     let _slotHtmls = [], _rageTransitions = [];   // 🚀 改差異更新：先各格產生 html 字串，最後只重建有變動的格；狂暴只記錄「未啟用→啟用」轉場（🧹 v3.5.87 刪 _forceHit/hitClass 死碼：hitClass 自 v2.7.49 起恆空字串·受擊表現全由 _mobAnimTrigger('hurt') 序列幀負責·justHit 仍驅動 hurt 觸發與傷害數字）
@@ -1742,6 +1752,14 @@ const MOB_ANIM_ALIAS = { '老虎': '虎男',   // 🔗 動畫資料夾共用 ali
     '朱利安': '玩家男妖精', '月光朱利安': '玩家男妖精', '歐薇': '玩家女妖精', '月之精靈歐薇': '玩家女妖精',
     '喬': '玩家男法師', '魔法師喬': '玩家男法師', '賽尼斯': '玩家女法師', '魔女賽尼斯': '玩家女法師',
     '闇影格立特': '玩家男黑暗妖精' };
+// 😤 白目玩家 16 模板（js/00 troll_*/troll2_*，同職業共用顯示名）：模板名本身也要能顯示——
+//    圖鑑/卡冊縮圖與無叫賣 NPC 覆蓋的生成都以模板名查圖，舊版未註冊 → 破圖（靠 afk-mobimgfix 換成男騎士）。
+//    註冊 alias 到各職業代表頭像資料夾（與 js/03 生成時動態註冊 NPC 名同一批素材，含 _s 影子）。
+for (const [_tn, _ta] of Object.entries({ '白目玩家(王族)': '玩家王子', '白目玩家(騎士)': '玩家男騎士',
+    '白目玩家(妖精)': '玩家男妖精', '白目玩家(法師)': '玩家男法師', '白目玩家(黑妖)': '玩家男黑暗妖精',
+    '白目玩家(龍騎)': '玩家男龍騎士', '白目玩家(幻術)': '玩家男幻術士', '白目玩家(戰士)': '玩家男戰士' })) {
+    MOB_ANIM_ALIAS[_tn] = _ta; MOB_ANIM_NAMES.add(_tn); MOB_ANIM_SPRITE_SHADOW.add(_tn);
+}
 function _animDir(name) { name = _mobAnimName(name); return (typeof MOB_ANIM_ALIAS !== 'undefined' && MOB_ANIM_ALIAS[name]) ? MOB_ANIM_ALIAS[name] : name; }
 // 🚀 v3.4.37 幀探測平行化（滑動窗口）：取代「載完第 N 張才載第 N+1 張」的串行鏈——一次最多 6 張在途，
 //   高延遲環境（GitHub Pages RTT ~100ms）首次動畫就緒時間 ≈ 原本 1/6（法利昂 death 27 幀：27 次往返→5 次）。

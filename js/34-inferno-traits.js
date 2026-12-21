@@ -269,11 +269,14 @@ function infernoDefend(m, dmg, kind, ally) {
 
 // 爆炸只屬於該次遭遇。切換地圖後舊隊列可回收，不保留怪物、圖片或角色參照。
 const infernoBlasts = new WeakMap();
-function infernoBlastTick() {
+function infernoBlastTick(drainOnly) {
     const pending = infernoBlasts.get(mapState.mobs);
     if (!pending || !pending.length || pending[0] > state.ticks) return false;
     while (pending.length && pending[0] <= state.ticks) {
         pending.shift();
+        // 離線快速結算(afk-offline fastInfernoTimers)專用:只排空到期自爆、不扣血。快速段本就不模擬怪物傷害與回血,
+        // 存活由取樣血量門檻把關;若照常扣血,跳拍期間累積的自爆會在無回血下連環炸死,或留到 BOSS 真打/回線上的第一個 tick 一次全炸。
+        if (drainOnly) continue;
         if (!infernoActive()) continue;
         for (const a of player.allies || []) if (a && !a._downed && a.curHp > 0) infernoHurt(a, Math.ceil(a.mhp * .05), '自爆');
         infernoHurt(player, Math.ceil(player.mhp * .05), '自爆');
@@ -294,7 +297,10 @@ function infernoOnMonsterDeath(m) {
         pending.push(state.ticks + 20);
         infernoLog(m, '自爆', ' 將於 2 秒後爆炸！');
     }
-    if (infernoHasTrait(m, 'curse')) {
+    // 離線快速結算擊殺(afk-offline __afkFastKill):復仇反擊與死亡詛咒不套用——快速段不模擬回血/喝水/異常遞減,
+    // 照套會單向磨死玩家或讓異常凍結到回線上;存活由離線取樣血量門檻把關。分裂/自爆佇列照常(由快速段補位/排空)。
+    const fastKill = typeof window !== 'undefined' && window.__afkFastKill;
+    if (!fastKill && infernoHasTrait(m, 'curse')) {
         const who = infernoKillers.get(m) || player;
         const st = infernoStatusOf(who);
         if (st && !who._downed && !player.dead && !(who === player && inAbsBarrier())) {
@@ -304,7 +310,7 @@ function infernoOnMonsterDeath(m) {
             infernoLog(m, '死亡詛咒', ' 令' + (who._allyName || who.form || '你') + '陷入' + name + '。');
         }
     }
-    for (let i = 0; i < mapState.mobs.length && !player.dead; i++) {
+    for (let i = 0; !fastKill && i < mapState.mobs.length && !player.dead; i++) {
         const other = mapState.mobs[i];
         if (!other || other === m || other._dead || other.curHp <= 0 || !infernoHasTrait(other, 'revenge') || mobActDisabled(other)) continue;
         infernoLog(other, '復仇', ' 立即發動復仇攻擊！');

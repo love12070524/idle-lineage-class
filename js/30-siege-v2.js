@@ -1,5 +1,7 @@
-// 城戰選單保留七城；肯特、風木、海音沿用既有兩階段攻城流程。
-// 其餘四城在 V2 階段與數值資料補齊前保持鎖定，避免未完成內容進入正式存檔。
+// 城戰選單保留七城；肯特、風木、海音沿用既有兩階段攻城流程（舊制）。
+// 妖魔堡、侏儒城、奇岩城、亞丁城開放攻城 v2 五階段（城外戰線→正門→守護塔防衛線→守護塔→城主），
+// 階段／城主／守軍數值照舊制城池遞增（afk-castles 舊制倍率）：妖魔堡×1.5、侏儒城×2、奇岩城×2.5、亞丁城×3.5，
+// 減傷加值依序 +5/+10/+15/+25（建築全額、守軍與城主半額取整）。守軍取 js/29 各城專屬守軍表、城主以肯特城主為基準縮放。
 (function (global) {
     'use strict';
 
@@ -18,21 +20,66 @@
         { id:'kent', name:'肯特城', icon:'🏰', enabled:true, legacy:true, row:1, col:2, palette:['#4a1519','#1f0b0d','#c15b5f','#fde7a3','#ef5b61','rgba(239,91,97,.24)'] },
         { id:'windwood', name:'風木城', icon:'🌲', enabled:true, legacy:true, row:1, col:4, palette:['#143b2d','#091d16','#4f9b76','#c7f9d8','#42d392','rgba(66,211,146,.22)'] },
         { id:'heine', name:'海音城', icon:'🌊', enabled:true, legacy:true, row:2, col:1, palette:['#123851','#091c29','#4d9ac2','#c9efff','#45bfe8','rgba(69,191,232,.22)'] },
-        { id:'orc_fortress', name:'妖魔堡', icon:'🪓', enabled:false, row:3, col:2, palette:['#3b3215','#1d180a','#8f7e35','#f2e7a5','#a6c957','rgba(166,201,87,.18)'] },
-        { id:'giran', name:'奇岩城', icon:'💰', enabled:false, row:2, col:5, palette:['#4b300d','#241704','#bd8330','#ffefad','#efa83b','rgba(239,168,59,.22)'] },
-        { id:'dwarf_castle', name:'侏儒城', icon:'⚒', enabled:false, row:3, col:4, palette:['#303941','#151a1f','#82909b','#e4edf2','#c98a5d','rgba(201,138,93,.18)'] },
-        { id:'aden', name:'亞丁城', icon:'👑', enabled:false, row:2, col:3, palette:['#3a2457','#190e2a','#c5a64f','#fff0a8','#ad8df2','rgba(197,166,79,.28)'] }
+        { id:'orc_fortress', name:'妖魔堡', icon:'🪓', enabled:true, row:3, col:2, palette:['#3b3215','#1d180a','#8f7e35','#f2e7a5','#a6c957','rgba(166,201,87,.18)'] },
+        { id:'giran', name:'奇岩城', icon:'💰', enabled:true, row:2, col:5, palette:['#4b300d','#241704','#bd8330','#ffefad','#efa83b','rgba(239,168,59,.22)'] },
+        { id:'dwarf_castle', name:'侏儒城', icon:'⚒', enabled:true, row:3, col:4, palette:['#303941','#151a1f','#82909b','#e4edf2','#c98a5d','rgba(201,138,93,.18)'] },
+        { id:'aden', name:'亞丁城', icon:'👑', enabled:true, row:2, col:3, palette:['#3a2457','#190e2a','#c5a64f','#fff0a8','#ad8df2','rgba(197,166,79,.28)'] }
     ];
     const LEGACY_CASTLES = new Set(CASTLES.filter(c => c.legacy).map(c => c.id));
 
-    const STAGES = [
-        { id:'kent_outer_line', name:'城外戰線', map:'siege_v2_kent_outer', mapName:'肯特城外戰線', type:'kill', target:50, poolId:'kent_standard_guards', slots:5, bg:'assets/area/1920x1080/肯特.jpg' },
-        { id:'kent_gate_battle', name:'正門攻堅', map:'siege_v2_kent_gate', mapName:'肯特城正門', type:'target', target:1, unitId:'kent_gate_v2', slots:1, bg:'assets/area/1920x1080/肯特外門區.jpg' },
-        { id:'kent_tower_guard', name:'守護塔防衛線', map:'siege_v2_kent_tower_guard', mapName:'肯特守護塔防衛線', type:'kill', target:50, poolId:'kent_standard_guards', slots:5, bg:'assets/area/1920x1080/肯特城.jpg' },
-        { id:'kent_tower_battle', name:'守護塔決戰', map:'siege_v2_kent_tower', mapName:'肯特守護塔', type:'target', target:1, unitId:'kent_tower_v2', slots:1, bg:'assets/area/1920x1080/肯特內城.jpg' },
-        { id:'kent_lord_battle', name:'城主決戰', map:'siege_v2_kent_lord', mapName:'肯特內城', type:'target', target:1, unitId:'castle_lord_kent', slots:1, bg:'assets/area/1920x1080/肯特內城.jpg' }
-    ];
-    const STAGE_BY_ID = Object.fromEntries(STAGES.map((s, i) => [s.id, Object.assign({ index:i }, s)]));
+     // 🏰 攻城 v2 四城設定：mult/drAdd 照舊制城池遞增（afk-castles）；guards＝js/29 各城專屬守軍（每城 4 名進 pool）；
+// animAlias＝守軍/城主顯示名→既有 assets/anim 資料夾（四城專屬圖未部署，借既有動畫、名稱不變）。
+const CITY_V2 = {
+orc_fortress: { mult:1.5, drAdd:5, lordId:'castle_lord_orc', poolId:'orc_fortress_exclusive_guards',
+guards:['orc_patrol', 'orc_fighter', 'orc_archer', 'orc_mage'],
+bgs:['妖魔森林', '肯特外門區', '妖魔森林', '肯特內城', '肯特內城'],
+animAlias:{ '妖堡堡主':'卡司特王'}},
+dwarf_castle: { mult:2, drAdd:10, lordId:'castle_lord_dwarf', poolId:'dwarf_castle_exclusive_guards',
+guards:['dwarf_iron_axe_ranger', 'dwarf_iron_axe_axeman', 'dwarf_iron_axe_spearman', 'dwarf_iron_axe_warrior'],
+bgs:['國境要塞', '肯特外門區', '國境要塞', '肯特內城', '肯特內城'],
+animAlias:{ '鐵斧護衛巡守':'侏儒', '鐵斧護衛斧手':'歐吉', '鐵斧護衛槍兵':'侏儒戰士', '鐵斧護衛戰士':'巨人戰士', '侏儒城主':'巨人戰士'}},
+giran: { mult:2.5, drAdd:15, lordId:'castle_lord_giran', poolId:'giran_exclusive_guards',
+guards:['giran_golden_eagle_ranger', 'giran_golden_eagle_spearman', 'giran_golden_eagle_warrior', 'giran_golden_eagle_knight'],
+bgs:['奇岩', '肯特外門區', '奇岩城鎮', '肯特內城', '肯特內城'],
+animAlias:{ '黃金之鷹巡守':'黑暗妖精巡守', '黃金之鷹槍兵':'黑騎士', '黃金之鷹戰士':'黑暗妖精將軍', '黃金之鷹騎士':'騎士范德', '奇岩城主':'騎士范德'}},
+aden: { mult:3.5, drAdd:25, lordId:'castle_lord_aden', poolId:'aden_exclusive_guards',
+guards:['aden_crusader_ranger', 'aden_crusader_spearman', 'aden_crusader_warrior', 'aden_crusader_knight'],
+bgs:['亞丁城鎮', '肯特外門區', '亞丁城鎮', '肯特內城', '肯特內城'],
+animAlias:{ '聖十字軍巡守':'黑暗妖精巡守', '聖十字軍槍兵':'黑騎士', '聖十字軍戰士':'黑暗妖精將軍', '聖十字軍騎士':'死亡騎士', '亞丁城主':'死亡騎士'}}
+};
+const V2_CITY_ORDER = ['orc_fortress', 'dwarf_castle', 'giran', 'aden']; // 遞增順序：妖魔堡→侏儒→奇岩→亞丁
+const UNIT_CITY = {}; // unitId → cityId（守軍/城主/建築縮放與圖檔查表）
+V2_CITY_ORDER.forEach(city => {
+let cfg = CITY_V2[city];
+cfg.guards.forEach(u => { UNIT_CITY[u] = city;});
+UNIT_CITY[cfg.lordId] = city;
+UNIT_CITY[city + '_gate_v2'] = city;
+UNIT_CITY[city + '_tower_v2'] = city;
+});
+function cityCfg(city) { return CITY_V2[city] || null;}
+function cityNameOf(city) { let c = CASTLES.find(x => x.id === city); return c? c.name: city;}
+function isLordUnit(unitId) { return unitId === 'castle_lord_kent' || V2_CITY_ORDER.some(c => CITY_V2[c].lordId === unitId);}
+
+const STAGES = [
+{ id:'kent_outer_line', city:'kent', cityName:'肯特城', stageNo:0, name:'城外戰線', map:'siege_v2_kent_outer', mapName:'肯特城外戰線', type:'kill', target:50, poolId:'kent_standard_guards', slots:5, bg:'assets/area/1920x1080/肯特.jpg'},
+{ id:'kent_gate_battle', city:'kent', cityName:'肯特城', stageNo:1, name:'正門攻堅', map:'siege_v2_kent_gate', mapName:'肯特城正門', type:'target', target:1, unitId:'kent_gate_v2', targetName:'肯特城門', slots:1, bg:'assets/area/1920x1080/肯特外門區.jpg'},
+{ id:'kent_tower_guard', city:'kent', cityName:'肯特城', stageNo:2, name:'守護塔防衛線', map:'siege_v2_kent_tower_guard', mapName:'肯特守護塔防衛線', type:'kill', target:50, poolId:'kent_standard_guards', slots:5, bg:'assets/area/1920x1080/肯特城.jpg'},
+{ id:'kent_tower_battle', city:'kent', cityName:'肯特城', stageNo:3, name:'守護塔決戰', map:'siege_v2_kent_tower', mapName:'肯特守護塔', type:'target', target:1, unitId:'kent_tower_v2', targetName:'肯特守護塔', slots:1, bg:'assets/area/1920x1080/肯特內城.jpg'},
+{ id:'kent_lord_battle', city:'kent', cityName:'肯特城', stageNo:4, name:'城主決戰', map:'siege_v2_kent_lord', mapName:'肯特內城', type:'target', target:1, unitId:'castle_lord_kent', targetName:'肯特城主', slots:1, bg:'assets/area/1920x1080/肯特內城.jpg'}
+];
+// 四城五階段照肯特同構生成（每城連續 5 段、stageNo 0~4）
+V2_CITY_ORDER.forEach(city => {
+let cfg = CITY_V2[city], cn = cityNameOf(city);
+let lordName = (DATA.units[cfg.lordId] && DATA.units[cfg.lordId].name) || (cn + '城主');
+let bg = i => 'assets/area/1920x1080/' + cfg.bgs[i] + '.jpg';
+STAGES.push(
+{ id:city + '_outer_line', city, cityName:cn, stageNo:0, name:'城外戰線', map:'siege_v2_' + city + '_outer', mapName:cn + '外戰線', type:'kill', target:50, poolId:cfg.poolId, slots:5, bg:bg(0)},
+{ id:city + '_gate_battle', city, cityName:cn, stageNo:1, name:'正門攻堅', map:'siege_v2_' + city + '_gate', mapName:cn + '正門', type:'target', target:1, unitId:city + '_gate_v2', targetName:cn + '城門', slots:1, bg:bg(1)},
+{ id:city + '_tower_guard', city, cityName:cn, stageNo:2, name:'守護塔防衛線', map:'siege_v2_' + city + '_tower_guard', mapName:cn + '守護塔防衛線', type:'kill', target:50, poolId:cfg.poolId, slots:5, bg:bg(2)},
+{ id:city + '_tower_battle', city, cityName:cn, stageNo:3, name:'守護塔決戰', map:'siege_v2_' + city + '_tower', mapName:cn + '守護塔', type:'target', target:1, unitId:city + '_tower_v2', targetName:cn + '守護塔', slots:1, bg:bg(3)},
+{ id:city + '_lord_battle', city, cityName:cn, stageNo:4, name:'城主決戰', map:'siege_v2_' + city + '_lord', mapName:cn + '內城', type:'target', target:1, unitId:cfg.lordId, targetName:lordName, slots:1, bg:bg(4)}
+);
+});const STAGE_BY_ID = Object.fromEntries(STAGES.map((s, i) => [s.id, Object.assign({ index:i }, s)]));
     const STAGE_BY_MAP = Object.fromEntries(STAGES.map(s => [s.map, s]));
 
     const UNIT_ASSET = {
@@ -154,7 +201,7 @@
         el.innerHTML = `<div class="flex flex-col gap-4 p-2">
             <div class="text-center text-amber-200 font-bold text-lg">宣布城戰</div>
             <div class="siege-castle-grid">${CASTLES.map(c => renderCastleChoice(c, held)).join('')}</div>
-            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程；其餘城池會在階段、城主能力與地圖資料補齊後開放。</div>
+            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程（舊制）；妖魔堡、侏儒城、奇岩城、亞丁城為攻城 v2 五階段（限時 30 分鐘、進場費 1,000,000 金幣、需 Lv.40 與 3 名傭兵、冷卻 72 小時），守軍與城主強度依城池遞增，亞丁城最強。</div>
         </div>`;
     }
 
@@ -164,21 +211,20 @@
         if (!c || !c.enabled) { alert('此城池的城戰資料尚未完成。'); return; }
         let rule = eligibility(city);
         if (!rule.ok) { alert(rule.reason); return; }
-        if (typeof mercenaryRoleBattleBlocked === 'function' && mercenaryRoleBattleBlocked(STAGES[0].map)) return;
-        let el = document.getElementById('interaction-content'); if (!el) return;
-        let mercs = activeMercs();
-        el.innerHTML = `<div class="flex flex-col gap-4 p-2">
-            <div class="text-center text-amber-200 font-bold text-lg">肯特城戰前集結</div>
-            <div class="grid grid-cols-3 gap-2 text-center text-sm">
+         let firstStage = STAGES.find(s => s.city === city) || STAGES[0];
+if (typeof mercenaryRoleBattleBlocked === 'function' && mercenaryRoleBattleBlocked(firstStage.map)) return;
+let el = document.getElementById('interaction-content'); if (!el) return;
+let mercs = activeMercs();
+let cfg = cityCfg(city);
+el.innerHTML = `<div class="flex flex-col gap-4 p-2">
+<div class="text-center text-amber-200 font-bold text-lg">${esc(c.name)}戰前集結</div><div class="grid grid-cols-3 gap-2 text-center text-sm">
                 <div class="bg-slate-800/70 border border-slate-600 rounded p-2"><div class="text-slate-400 text-xs">等級</div><div class="text-sky-200 font-bold">Lv.${player.lv || 1}</div></div>
                 <div class="bg-slate-800/70 border border-slate-600 rounded p-2"><div class="text-slate-400 text-xs">進場費</div><div class="text-yellow-300 font-bold">1,000,000</div></div>
                 <div class="bg-slate-800/70 border border-slate-600 rounded p-2"><div class="text-slate-400 text-xs">傭兵</div><div class="text-emerald-300 font-bold">${mercs.length} 名</div></div>
             </div>
-            <div class="bg-slate-900/70 border border-amber-700/60 rounded p-3 text-sm text-slate-300 leading-relaxed">限時 30 分鐘，依序突破城外戰線、正門、守護塔防衛線、守護塔與肯特城主。完成或失敗後進入 72 小時冷卻。</div>
-            <div class="grid grid-cols-2 gap-2">
+             <div class="bg-slate-900/70 border border-amber-700/60 rounded p-3 text-sm text-slate-300 leading-relaxed">限時 30 分鐘，依序突破城外戰線（擊破守軍 50 名）、正門、守護塔防衛線（擊破守軍 50 名）、守護塔與${esc(firstStage.cityName)}城主。${cfg? `守軍與城主強度為肯特基準 ×${cfg.mult}。`: ''}完成或失敗後進入 72 小時冷卻。</div><div class="grid grid-cols-2 gap-2">
                 <button class="btn py-3 bg-slate-700 hover:bg-slate-600 border-slate-500" onclick="openSiegeSelect()">返回</button>
-                <button class="btn py-3 bg-red-950 hover:bg-red-900 border-red-600 text-red-100 font-bold" onclick="siegeV2BeginKent()">開始攻城</button>
-            </div>
+                <button class="btn py-3 bg-red-950 hover:bg-red-900 border-red-600 text-red-100 font-bold" onclick="siegeV2Begin('${city}')">開始攻城</button></div>
         </div>`;
     }
 
@@ -240,11 +286,13 @@
         };
     }
 
-    function buildUnit(unitId) {
-        let u = DATA.units && DATA.units[unitId]; if (!u) return null;
-        let lv = resolveLevel(u);
-        let hp = Math.max(1, Math.round(lv * num(u.hpCoef, 10) + num(u.hpFixed, 0)));
-        let mp = u.mp != null ? Math.max(0, Math.round(num(u.mp, 0))) : Math.max(0, Math.round(lv * num(u.mpCoef, 0) + num(u.mpFixed, 0)));
+     function buildUnit(unitId) {
+let u = DATA.units && DATA.units[unitId]; if (!u) return null;
+let cfg = cityCfg(UNIT_CITY[unitId]); // 四城守軍/城主照舊制倍率遞增；肯特 cfg=null 不縮放
+let mult = cfg? cfg.mult: 1;
+let dmgMult = cfg? 1 + (cfg.mult - 1) * 0.6: 1; // 傷害遞增打折（亞丁×2.5），避免守軍秒殺；HP 全額倍率
+let lv = resolveLevel(u);
+let hp = Math.max(1, Math.round((lv * num(u.hpCoef, 10) + num(u.hpFixed, 0)) * mult));let mp = u.mp != null ? Math.max(0, Math.round(num(u.mp, 0))) : Math.max(0, Math.round(lv * num(u.mpCoef, 0) + num(u.mpFixed, 0)));
         let asset = UNIT_ASSET[unitId] || '';
         let mob = {
             id:'siege_v2_' + unitId,
@@ -257,27 +305,25 @@
             siegeV2:true,
             siegeGenerated:true,
             siegeUnitId:unitId,
-            _siegeKentGuard:unitId.indexOf('kent_blue_shark_') === 0,
-            e:u.element || 'none',
+             _siegeKentGuard:num(u.lineDrPerUnit, 0) > 0, // 戰線減傷計數（肯特專屬守軍）
+ _siegeLord:isLordUnit(unitId),
+ _siegeCity:UNIT_CITY[unitId] || 'kent',e:u.element || 'none',
             hp,
             curHp:hp,
             mp,
             mmp:mp,
             ac:-Math.abs(num(u.acBase, 0)) - Math.floor(lv / Math.max(1, num(u.acDiv, 9999))),
             mr:Math.round(num(u.mrBase, 0) + Math.floor(lv / Math.max(1, num(u.mrDiv, 9999)))),
-            hit:num(u.hit, 0),
-            dr:calcDr(u, lv),
-            atkSpd:optionalNum(u.finalAtkSpd, num(u.atkSpd, 2)),
+             hit:num(u.hit, 0) + (cfg? Math.round((cfg.mult - 1) * 2): 0),
+ dr:calcDr(u, lv) + (cfg? Math.round(cfg.drAdd / 2): 0),atkSpd:optionalNum(u.finalAtkSpd, num(u.atkSpd, 2)),
             dmg:[Math.max(1, num(u.diceCount, 1)), Math.max(1, num(u.diceSides, 1))],
-            db:Math.round(num(u.dmgFixed, 0) + lv * num(u.dmgLevelMult, 0)),
-            matk:num(u.matk, 0),
-            exp:0,
+             db:Math.round((num(u.dmgFixed, 0) + lv * num(u.dmgLevelMult, 0)) * dmgMult),
+ matk:Math.round(num(u.matk, 0) * dmgMult),exp:0,
             goldMin:0,
             goldMax:0,
             noGold:true,
             boss:u.role === 'commander',
-            img:asset ? asset + '/idle_01.png' : 'assets/icons/monsters/default.png',
-            siegeAnimId:unitId,
+             img:asset? asset + '/idle_01.png': ((cfg && cfg.animAlias[u.name])? 'assets/anim/' + cfg.animAlias[u.name] + '/idle_0.png': 'assets/icons/monsters/default.png'),siegeAnimId:unitId,
             uid:nextUid(),
             _born:nextBorn(),
             _bornMs:Date.now(),
@@ -289,8 +335,7 @@
             _siegeLineReduction:num(u.lineDrPerUnit, 0),
             _siegeLineCap:num(u.lineDrCap, 0)
         };
-        if (unitId === 'castle_lord_kent') {
-            mob.mag = {
+         if (isLordUnit(unitId)) {mob.mag = {
                 skn:'破陣突刺', type:'extra_attack', cd:100, chance:1,
                 atkDmg:[u.diceCount || 3, Math.max(1, Math.round((u.diceSides || 8) * 1.5))],
                 atkDb:Math.round(mob.db * 1.5), _siegeHeavy:true
@@ -300,14 +345,16 @@
         return mob;
     }
 
-    function buildBuilding(unitId) {
-        let lv = clamp((player.lv || 1) + 5, 45, 105);
-        let isGate = unitId === 'kent_gate_v2';
-        let hp = isGate ? 60000 : Math.max(1, 500 * (player.lv || 1));
-        let mob = {
-            id:'siege_v2_' + unitId,
-            n:isGate ? '肯特城門' : '肯特守護塔',
-            lv,
+     function buildBuilding(unitId) {
+let lv = clamp((player.lv || 1) + 5, 45, 105);
+let isGate = /_gate_v2$/.test(unitId);
+let city = UNIT_CITY[unitId] || 'kent';
+let cfg = cityCfg(city);
+let mult = cfg? cfg.mult: 1;
+let hp = Math.round((isGate? 60000: Math.max(1, 500 * (player.lv || 1))) * mult);
+let mob = {
+id:'siege_v2_' + unitId,
+n:cityNameOf(city) + (isGate? '城門': '守護塔'),lv,
             s:'L',
             beh:'被動',
             race:'建築',
@@ -320,9 +367,8 @@
             curHp:hp,
             ac:10,
             mr:0,
-            // V2 文件沒有守護塔耐久／減傷，暫時沿用 V1 的 500×等級與 DR 10。
-            dr:isGate ? 6 : 10,
-            atkSpd:2,
+             // V2 文件沒有守護塔耐久／減傷，沿用 V1 的 500×等級與 DR 10；四城再照舊制倍率與減傷加值遞增。
+dr:(isGate? 6: 10) + (cfg? cfg.drAdd: 0),atkSpd:2,
             dmg:[0, 0],
             db:0,
             hit:0,
@@ -333,8 +379,8 @@
             noAttack:true,
             boss:true,
             hard:false,
-            img:(isGate ? 'assets/castle/城門/城門左' : 'assets/castle/守護塔/守護塔') + '/death_01.png',
-            siegeAnimId:unitId,
+             img:cfg? ('assets/anim/' + (isGate? '肯特城門': '肯特守護塔') + '/idle_0.png')
+: ((isGate? 'assets/castle/城門/城門左': 'assets/castle/守護塔/守護塔') + '/death_01.png'),siegeAnimId:unitId,
             uid:nextUid(),
             _born:nextBorn(),
             _bornMs:Date.now(),
@@ -364,8 +410,7 @@
         if (!isV2(s) || mapState.current !== stage.map) return false;
         if (stage.type === 'target') {
             if (idx !== 1 || (mapState.mobs || []).some(m => m && !m._dead && m.siegeV2)) { mapState.mobs[idx] = null; return true; }
-            let mob = stage.unitId === 'castle_lord_kent' ? buildUnit(stage.unitId) : buildBuilding(stage.unitId);
-            if (!mob) { mapState.mobs[idx] = null; return true; }
+            let mob = isLordUnit(stage.unitId)? buildUnit(stage.unitId): buildBuilding(stage.unitId);if (!mob) { mapState.mobs[idx] = null; return true; }
             if (num(s.stageMobHp, 0) > 0 && num(s.stageMobHp, 0) < mob.hp) mob._siegeSetHpRaw(s.stageMobHp);
             mapState.mobs[idx] = mob;
             return true;
@@ -396,26 +441,30 @@
     function enterStage(stageId, reset) {
         let stage = STAGE_BY_ID[stageId]; if (!stage || !player.siege) return;
         prepareStage(stageId, reset !== false);
-        log(`<span class="text-amber-200 font-bold">肯特城戰：${stage.name}</span>${stage.type === 'kill' ? `，擊破守軍 ${stage.target} 名。` : `，摧毀【${stage.unitId === 'kent_gate_v2' ? '肯特城門' : stage.unitId === 'kent_tower_v2' ? '肯特守護塔' : '肯特城主'}】。`}`);
+        log(`<span class=\"text-amber-200 font-bold\">${stage.cityName}城戰：${stage.name}</span>${stage.type === 'kill' ? `，擊破守軍 ${stage.target} 名。` : `，${isLordUnit(stage.unitId) ? '擊敗' : '摧毀'}【${stage.targetName || stage.mapName}】。`}`);
         setMapSelectors(stage.map);
         changeMap(true);
         fillStage();
         saveGame();
     }
 
-    function beginKent() {
-        let rule = eligibility('kent');
-        if (!rule.ok) { alert(rule.reason); return; }
-        if (!confirm('確定提交 1,000,000 金幣並開始肯特城戰嗎？')) return;
-        player.gold -= ENTRY_GOLD;
-        let old = player.siege || {};
-        let defender = typeof npcClanCastleDefender === 'function' ? npcClanCastleDefender('kent', player) : null;
-        player.siege = {
-            version:VERSION,
-            active:true,
-            city:'kent',
-            stageId:STAGES[0].id,
-            stageIndex:0,
+     function beginSiege(city) {
+city = city || 'kent';
+let castle = CASTLES.find(x => x.id === city);
+if (!castle || !castle.enabled) { alert('此城池的城戰資料尚未完成。'); return;}   // 肯特雖標 legacy（選單走舊制），v2 階段仍可由 beginKent 進入
+let firstStage = STAGES.find(s => s.city === city);
+if (!firstStage) { alert('此城池的城戰資料尚未完成。'); return;}
+let rule = eligibility(city);
+if (!rule.ok) { alert(rule.reason); return;}
+if (!confirm(`確定提交 1,000,000 金幣並開始${castle.name}城戰嗎？`)) return;
+player.gold -= ENTRY_GOLD;
+let old = player.siege || {};
+let defender = typeof npcClanCastleDefender === 'function'? npcClanCastleDefender(city, player): null;
+player.siege = {
+version:VERSION,
+active:true,
+city:city,
+stageId:firstStage.id,stageIndex:0,
             stageProgress:0,
             stageSpawned:0,
             stageQueue:[],
@@ -430,14 +479,13 @@
             npcDefenderClanId:defender ? defender.id : null,
             entryGold:ENTRY_GOLD
         };
-        log('<span class="text-red-300 font-bold">肯特城戰開始。</span>五道防線已展開，於 30 分鐘內擊敗肯特城主即可佔領城池。');
-        enterStage(STAGES[0].id, true);
-    }
-
-    function finish(result, reason) {
-        let s = player.siege; if (!isV2(s)) return;
-        let defenderId = s.npcDefenderClanId || null;
-        s.active = false;
+         log(`<span class="text-red-300 font-bold">${castle.name}城戰開始。</span>五道防線已展開，於 30 分鐘內擊敗${firstStage.cityName}城主即可佔領城池。`);
+enterStage(firstStage.id, true);
+}
+function beginKent() { return beginSiege('kent');} function finish(result, reason) {
+let s = player.siege; if (!isV2(s)) return;
+let city = s.city || 'kent', cn = cityNameOf(city);
+let defenderId = s.npcDefenderClanId || null;s.active = false;
         s.result = result;
         s.endTime = Date.now();
         s.cooldownUntil = Date.now() + COOLDOWN_MS;
@@ -448,12 +496,12 @@
         }
         let won = result === 'win';
         if (won) {
-            let setResult = typeof clanSetCastle === 'function' ? clanSetCastle('kent') : { ok:false };
-            if (setResult && setResult.ok) {
-                if (typeof rememberCastleOwnerCity === 'function') rememberCastleOwnerCity('kent');
-                if (typeof npcClanOnSiegeResult === 'function') npcClanOnSiegeResult('kent', 'win', defenderId);
-                log('<span class="text-yellow-300 font-bold">肯特城戰獲勝。</span>血盟已佔領肯特城。');
-            } else {
+             let setResult = typeof clanSetCastle === 'function'? clanSetCastle(city): { ok:false};
+if (setResult && setResult.ok) {
+if (typeof rememberCastleOwnerCity === 'function') rememberCastleOwnerCity(city);
+if (typeof npcClanOnSiegeResult === 'function') npcClanOnSiegeResult(city, 'win', defenderId);
+if (global.afkCastles && typeof global.afkCastles.record === 'function') global.afkCastles.record(city); // 統一城堡征服進度
+log(`<span class="text-yellow-300 font-bold">${cn}城戰獲勝。</span>血盟已佔領${cn}。`);} else {
                 won = false;
                 s.result = 'claim_failed';
                 if (typeof rememberCastleOwnerCity === 'function') rememberCastleOwnerCity(typeof clanGetCastleCity === 'function' ? clanGetCastleCity(player) : null);
@@ -461,12 +509,10 @@
             }
         } else {
             if (typeof rememberCastleOwnerCity === 'function') rememberCastleOwnerCity(typeof clanGetCastleCity === 'function' ? clanGetCastleCity(player) : null);
-            if (typeof npcClanOnSiegeResult === 'function') npcClanOnSiegeResult('kent', 'lose', defenderId);
-            log(`<span class="text-slate-300 font-bold">肯特城戰失敗。</span>${esc(reason || '未能在時限內完成攻城。')}`);
-        }
+             if (typeof npcClanOnSiegeResult === 'function') npcClanOnSiegeResult(city, 'lose', defenderId);
+log(`<span class="text-slate-300 font-bold">${cn}城戰失敗。</span>${esc(reason || '未能在時限內完成攻城。')}`);}
         let timer = document.getElementById('siege-timer'); if (timer) timer.classList.add('hidden');
-        let dest = won && typeof siegeVictoryActive === 'function' && siegeVictoryActive() ? 'town_kent_castle' : getHomeTown();
-        setMapSelectors(dest);
+        let dest = won && typeof siegeVictoryActive === 'function' && siegeVictoryActive()? ('town_' + city + '_castle'): getHomeTown();setMapSelectors(dest);
         changeMap(true);
         updateUI();
         saveGame();
@@ -483,10 +529,9 @@
             if (s.stageProgress % 5 === 0) saveGame();
             return true;
         }
-        let next = STAGES[stage.index + 1];
-        if (next) enterStage(next.id, true);
-        else finish('win');
-        return true;
+         let next = stage.stageNo < 4? STAGES[stage.index + 1]: null; // 城主段（stageNo 4）擊破＝獲勝，不跨到下一城
+if (next && next.city === stage.city) enterStage(next.id, true);
+else finish('win');return true;
     }
 
     function saveTargetHp() {
@@ -499,7 +544,7 @@
 
     function mageSupportTick(now) {
         let live = (mapState.mobs || []).filter(m => m && m.siegeV2 && !m._dead && m.curHp > 0);
-        let mages = live.filter(m => m.siegeUnitId === 'kent_blue_shark_mage');
+        let mages = live.filter(m => DATA.units[m.siegeUnitId] && DATA.units[m.siegeUnitId].role === 'caster'); // 肯特藍色鯊魚法師＋妖魔法師
         for (let mage of mages) {
             if ((mage._siegeSoulCd || 0) <= now && mage.mp >= 20) {
                 let t = live.find(m => (m._siegeSoulUntil || 0) <= now);
@@ -536,23 +581,20 @@
     }
 
     function lordTick(now) {
-        let lord = (mapState.mobs || []).find(m => m && m.siegeUnitId === 'castle_lord_kent' && !m._dead && m.curHp > 0);
-        if (!lord) return;
+        let lord = (mapState.mobs || []).find(m => m && m._siegeLord &&!m._dead && m.curHp > 0);if (!lord) return;
         if (!lord._siegeLastDefenseUsed && lord.curHp < lord.hp * 0.35) {
             lord._siegeLastDefenseUsed = true;
             lord._siegeLastDefenseActive = true;
             lord._siegeLastDefenseUntil = now + 8000;
             lord.ac -= 5; lord.mr += 30;
             triggerAnim(lord, 'skill1');
-            log('<span class="text-red-300 font-bold">肯特城主施展「肯特最後防線」！</span>');
-        }
+            log(`<span class="text-red-300 font-bold">${lord.n}施展「最後防線」！</span>`);}
         if (lord._siegeLastDefenseActive && now >= lord._siegeLastDefenseUntil) {
             lord._siegeLastDefenseActive = false;
             lord.ac += 5; lord.mr -= 30;
             lord._siegeFatigueUntil = now + 4000;
             lord.atkSpd *= 1.25;
-            log('<span class="text-emerald-300">肯特城主進入守備疲勞。</span>');
-        }
+            log(`<span class="text-emerald-300">${lord.n}進入守備疲勞。</span>`);}
         if (lord._siegeFatigueUntil && now >= lord._siegeFatigueUntil && !lord._siegeFatigueRestored) {
             lord._siegeFatigueRestored = true;
             lord.atkSpd /= 1.25;
@@ -569,8 +611,7 @@
                 let m = (mapState.mobs || []).find(x => x && x.siegeV2 && !x._dead);
                 return m ? `${Math.max(0, Math.ceil(m.curHp / m.hp * 100))}%` : '準備中';
             })();
-            timer.textContent = `肯特城戰｜${stage.name} ${progress}｜${mm}:${String(ss).padStart(2, '0')}`;
-            timer.classList.remove('hidden');
+            timer.textContent = `${stage.cityName}城戰｜${stage.name} ${progress}｜${mm}:${String(ss).padStart(2, '0')}`;timer.classList.remove('hidden');
         }
         if (rem <= 0) { finish('lose', '攻城時間已結束。'); return true; }
         if ((player._siegeKentDefDownUntil || 0) > 0 && state.ticks >= player._siegeKentDefDownUntil) {
@@ -579,8 +620,7 @@
         }
         if (mapState.current === stage.map) {
             mageSupportTick(Date.now());
-            if (stage.id === 'kent_lord_battle') lordTick(Date.now());
-        }
+            if (stage.stageNo === 4) lordTick(Date.now());}
         return true;
     }
 
@@ -588,8 +628,7 @@
         let s = player.siege;
         if (!isV2(s)) return null;
         let stage = stageOf(s);
-        return [{ v:stage.map, t:`${stage.mapName}（${stage.index + 1}/5）` }];
-    }
+        return [{ v:stage.map, t:`${stage.mapName}（${stage.stageNo + 1}/5）`}];}
 
     function frameName(cfg, layer, frame) {
         let suffix = layer === 'shadow' ? '_s' : '';
@@ -761,12 +800,34 @@
     };
 
     global.siegeV2BeginKent = beginKent;
-    global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次肯特城戰嗎？')) finish('lose', '你已放棄本次攻城。'); };
-    global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, eligibility, buildUnit, buildBuilding, beginKent, finish });
+ global.siegeV2Begin = beginSiege;global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次攻城嗎？')) finish('lose', '你已放棄本次攻城。');};global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, cityV2:CITY_V2, eligibility, buildUnit, buildBuilding, beginKent, beginSiege, finish}); // 四城守軍 pool 啟用（js/29 原始表 enabled:false）＋城主數值以肯特城主為基準補齊（原表僅有名稱）
+// ＋守軍/城主/城門/守護塔動畫 alias 登記（借既有 assets/anim，顯示名不變）。
+try {
+V2_CITY_ORDER.forEach(city => {
+let cfg = CITY_V2[city];
+(DATA.pools && DATA.pools[cfg.poolId] || []).forEach(r => { if (cfg.guards.indexOf(r.unitId) >= 0) r.enabled = true;});
+let lordBase = DATA.units.castle_lord_kent, lordUnit = DATA.units[cfg.lordId];
+if (lordBase && lordUnit && lordUnit.hpCoef == null) {
+let keep = { unitId:lordUnit.unitId, name:lordUnit.name, source:city, animId:lordUnit.animId};
+Object.assign(lordUnit, JSON.parse(JSON.stringify(lordBase)), keep, { enabled:true, role:'commander', category:'城主'});
+}
+if (typeof MOB_ANIM_NAMES!== 'undefined' && typeof MOB_ANIM_ALIAS!== 'undefined') {
+let alias = Object.assign({}, cfg.animAlias);
+alias[cityNameOf(city) + '城門'] = '肯特城門';
+alias[cityNameOf(city) + '守護塔'] = '肯特守護塔';
+Object.keys(alias).forEach(name => {
+MOB_ANIM_NAMES.add(name);
+MOB_ANIM_ALIAS[name] = alias[name];
+if (typeof MOB_ANIM_SPRITE_SHADOW!== 'undefined' && MOB_ANIM_SPRITE_SHADOW.has(alias[name])) MOB_ANIM_SPRITE_SHADOW.add(name);
+if (typeof MOB_ANIM_8DIR!== 'undefined' && MOB_ANIM_8DIR.has(alias[name])) MOB_ANIM_8DIR.add(name);
+if (typeof MOB_ANIM_BAKED_SHADOW!== 'undefined' && MOB_ANIM_BAKED_SHADOW.has(alias[name])) MOB_ANIM_BAKED_SHADOW.add(name);
+});
+}
+});
+} catch (e) { console.error('Siege V2 city setup failed', e);}
 
-    try {
-        STAGES.forEach(stage => {
-            if (!SIEGE_OUTER_INNER.includes(stage.map)) SIEGE_OUTER_INNER.push(stage.map);
+try {
+STAGES.forEach(stage => {if (!SIEGE_OUTER_INNER.includes(stage.map)) SIEGE_OUTER_INNER.push(stage.map);
             DB.maps[stage.map] = DB.maps[stage.map] || [];
             SPECIAL_AREA_BG[stage.map] = stage.bg;
         });
