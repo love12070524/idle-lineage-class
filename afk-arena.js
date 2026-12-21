@@ -138,6 +138,7 @@ el.textContent = '競技場王者';
 
 function addEntrance() {
 try {
+if (typeof SPECIAL_AREA_BG!== 'undefined') SPECIAL_AREA_BG[ARENA_MAP] = 'assets/area/1920x1080/決鬥競技場.jpg';   // 🏟 競技場背景借決鬥競技場圖
 if (typeof DB!== 'undefined' && DB.maps &&!DB.maps[ARENA_MAP]) {
 DB.maps[ARENA_MAP] = buildPool().map(function (m) { return Object.keys(DB.mobs).find(function (id) { return DB.mobs[id] === m;});}).filter(Boolean);
 }
