@@ -8,7 +8,7 @@
 function enabled() { return true;} // 永久生效，不設開關
 
 var MAP_ID = 'afk_desert';
-var REQ_LV = 85;
+var REQ_LV = 1; // 小帆指定：取消地圖等級限制
 var RELICS = ['relic_desert_heart', 'relic_desert_crown', 'relic_desert_belt', 'relic_desert_sword', 'relic_desert_scale', 'relic_desert_earring', 'relic_desert_shield', 'relic_desert_boots', 'relic_desert_robe', 'relic_desert_helm', 'relic_desert_tshirt'];
 
 // 寫實風專屬圖（內嵌 base64，靜態圖）

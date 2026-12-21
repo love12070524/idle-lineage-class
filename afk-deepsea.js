@@ -15,7 +15,7 @@
 function enabled() { return true;} // 永久生效，不設開關
 
 var MAP_ID = 'afk_deepsea';
-var REQ_LV = 65;
+var REQ_LV = 1; // 小帆指定：取消地圖等級限制
 var RELICS = ['relic_deepsea_heart', 'relic_deepsea_crown', 'relic_deepsea_key', 'relic_deepsea_trident', 'relic_deepsea_scale', 'relic_deepsea_earring', 'relic_deepsea_shield', 'relic_deepsea_boots', 'relic_deepsea_robe', 'relic_deepsea_helm', 'relic_deepsea_tshirt'];
 
 // name, lv, hp, ac, mr, exp, gold[min,max], dmg[min,max], db, hit, imgBase(借圖), boss

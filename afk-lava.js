@@ -9,7 +9,7 @@
 function enabled() { return true;} // 永久生效，不設開關
 
 var MAP_ID = 'afk_lava';
-var REQ_LV = 75;
+var REQ_LV = 1; // 小帆指定：取消地圖等級限制
 var RELICS = ['relic_lava_heart', 'relic_lava_crown', 'relic_lava_belt', 'relic_lava_sword', 'relic_lava_scale', 'relic_lava_earring', 'relic_lava_shield', 'relic_lava_boots', 'relic_lava_robe', 'relic_lava_helm', 'relic_lava_tshirt'];
 
 // name, lv, hp, ac, mr, exp, gold[min,max], dmg[min,max], db, hit, imgBase(借圖), boss

@@ -8,7 +8,7 @@
 function enabled() { return true;} // 永久生效，不設開關
 
 var MAP_ID = 'afk_sky';
-var REQ_LV = 90;
+var REQ_LV = 1; // 小帆指定：取消地圖等級限制
 var RELICS = ['relic_sky_heart', 'relic_sky_sword', 'relic_sky_staff', 'relic_sky_scale', 'relic_sky_shield', 'relic_sky_boots', 'relic_sky_earring', 'relic_sky_amulet', 'relic_sky_cloak', 'relic_sky_helm', 'relic_sky_tshirt'];
 
 // 寫實風專屬圖（內嵌 base64，靜態圖）

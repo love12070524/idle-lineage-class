@@ -8,7 +8,7 @@
 function enabled() { return true;} // 永久生效，不設開關
 
 var MAP_ID = 'afk_crypt';
-var REQ_LV = 85;
+var REQ_LV = 1; // 小帆指定：取消地圖等級限制
 var RELICS = ['relic_crypt_heart', 'relic_crypt_crown', 'relic_crypt_belt', 'relic_crypt_sword', 'relic_crypt_scale', 'relic_crypt_earring', 'relic_crypt_shield', 'relic_crypt_boots', 'relic_crypt_robe', 'relic_crypt_helm', 'relic_crypt_tshirt'];
 
 // 寫實風專屬圖（內嵌 base64，靜態圖）

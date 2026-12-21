@@ -9,7 +9,7 @@
 function enabled() { return true; } // 永久生效，不設開關
 
 var MAP_ID = 'afk_ice';
-var REQ_LV = 80;
+var REQ_LV = 1; // 小帆指定：取消地圖等級限制
 var RELICS = ['relic_ice_heart', 'relic_ice_crown', 'relic_ice_belt', 'relic_ice_sword', 'relic_ice_scale', 'relic_ice_earring', 'relic_ice_shield', 'relic_ice_boots', 'relic_ice_robe', 'relic_ice_helm', 'relic_ice_tshirt'];
 
 // 寫實風專屬圖（內嵌 base64，靜態圖）
