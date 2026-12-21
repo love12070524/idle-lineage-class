@@ -2835,7 +2835,7 @@ function applyAllyDotDamage(ally, rawDamage, kind) {
     const damage = misdirectionDamage(ally, rawDamage);
     ally.curHp -= damage;
     if (typeof dotMpRefundTo === 'function') dotMpRefundTo(ally, damage);
-    logCombat('協力·' + ally._allyName + ' 受到' + kind + '傷害 ' + damage + ' 點。', 'enemy');
+        logCombat('協力·' + (typeof escHtml === 'function' ? escHtml(ally._allyName || '傭兵') : '傭兵') + ' 受到' + kind + '傷害 ' + damage + ' 點。', 'enemy');
 }
 
 // 🤝 Phase4：傭兵異常狀態結算（比照玩家 tick：遞減時長＋持續傷害扣 curHp，可致倒地）。回傳 true＝本 tick 因 DoT 倒地（呼叫端跳過行動）。CC/施法限制由 alliesTick 讀 ally.statuses 判定。
@@ -3921,7 +3921,20 @@ function _allyManagerSource(slotN, notify) {
         let doc = JSON.parse(stored.payload), source = doc && doc.p;
         if (!source || !source.cls || (ally.enSeed && source.enSeed && ally.enSeed !== source.enSeed)) { if (notify) logSys('<span class="text-red-400">隊員來源角色已變更，無法管理裝備。</span>'); return null; }
         source.inv = Array.isArray(source.inv) ? source.inv : [];
-        source.eq = source.eq || {};
+        source.eq = (source.eq && typeof source.eq === 'object' && !Array.isArray(source.eq)) ? source.eq : {};
+        // 來源存檔是 raw 容器（完整還原/匯入可塞 payload）：管理入口統一走 js/13
+        // 正規化（名稱/uid/技能/物品白名單含 gems/awaken、保護裝 junk 清除），
+        // 否則卸下/替換把 raw 裝備複製回隊長背包後，名稱渲染即 XSS。
+        // 清理結果隨下一次裝備寫回一併持久化；唯讀渲染不寫檔。
+        if (typeof _normalizeSaveIdentity === 'function') _normalizeSaveIdentity(source);
+        else if (typeof _normItemNums === 'function') {
+            source.inv.forEach(_normItemNums);
+            Object.values(source.eq).forEach(it => { if (it && typeof it === 'object') _normItemNums(it); });
+        }
+        // eq 欄位名白名單：未知欄位（含 payload 鍵名）不渲染、不卸下、不寫回
+        const _EQ_SLOTS = ['wpn','offwpn','arrow','helm','armor','shin','tshirt','cloak','gloves','shield','boots','belt','amulet','ear','ear1','ear2','ring','ring1','ring2','ring3','ring4','doll',
+            'rem_claw','rem_eye','rem_blood','rem_flesh','rem_heart','rem_bone','rem_fang','rem_scale','pet','neck'];
+        for (let k of Object.keys(source.eq)) if (!_EQ_SLOTS.includes(k)) delete source.eq[k];
         return { slotN:slotN, ally:ally, doc:doc, source:source };
     } catch (e) { if (notify) logSys('<span class="text-red-400">隊員來源存檔讀取失敗。</span>'); return null; }
 }
@@ -3984,7 +3997,11 @@ function _allyStillEquipped(source, item) {
 }
 function _allyAddToLeaderInventory(leader, item) {
     if (!Array.isArray(leader.inv)) leader.inv = [];
-    let copy = { ...item, cnt:Math.max(1, Math.floor(item.cnt || 1)), uid:item.uid || uid() };
+    let copy = { ...item, cnt:Math.max(1, Math.floor(Number(item.cnt) || 1)) };
+    if (typeof _normItemNums === 'function') _normItemNums(copy);   // 回背包前再白名單化一次（縱深）
+    copy.cnt = Math.max(1, Math.floor(Number(copy.cnt) || 1));
+    if (typeof copy.uid !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(copy.uid)
+        || leader.inv.some(row => row && row.uid === copy.uid)) copy.uid = uid();
     copy.junk = false;
     delete copy.junkSince;
     delete copy._autoSellQty;
@@ -4049,7 +4066,8 @@ function closeAllyEquipmentManager() {
     if (div) renderAllyNPC(div);
 }
 function allyEquipItem(slotN, encodedUid) {
-    let itemUid = decodeURIComponent(String(encodedUid || ''));
+    let itemUid; try { itemUid = decodeURIComponent(String(encodedUid || '')); } catch(e) { return; }
+    try { slotN = decodeURIComponent(String(slotN || '')); } catch(e) { return; }
     let leader = player, leaderBefore = _allyCloneInventory(leader.inv), leaderChanged = false;
     let saved = _saveManagedAllyEquipment(slotN, source => {
         let snapshot = _allySnapshotEquipment(source);
@@ -4092,6 +4110,7 @@ function allyEquipItem(slotN, encodedUid) {
     if (saved) { calcStats(); updateUI(); openAllyEquipmentManager(slotN); }
 }
 function allyUnequipItem(slotN, slot) {
+    try { slotN = decodeURIComponent(String(slotN || '')); slot = decodeURIComponent(String(slot || '')); } catch(e) { return; }
     let leader = player, leaderBefore = _allyCloneInventory(leader.inv), leaderChanged = false;
     let saved = _saveManagedAllyEquipment(slotN, source => {
         let snapshot = _allySnapshotEquipment(source), beforeEquip = _allyEquippedEntries(source.eq);

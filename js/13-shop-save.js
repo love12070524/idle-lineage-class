@@ -653,6 +653,12 @@ function _normItemNums(it){
         else delete it.awaken;
     }
     if (it.afkRemLv !== undefined) it.afkRemLv = _normSaveNum(it.afkRemLv, 0, 0, 20, true);
+    // 🛡️ junk 旗標不信任（匯入/完整還原/容器領出共用此入口）：noJunk/傳說/娃娃/祝福裝
+    //    帶 junk=true 會被 autoSellJunk 繞過自動販賣保護直接賣掉，一律清掉廢品狀態。
+    let _jd = (typeof DB !== 'undefined' && DB.items) ? DB.items[it.id] : null;
+    if ((_jd && (_jd.noJunk || _jd.legend || _jd.doll || _jd.slot === 'doll')) || it.bless === true) {
+        it.junk = false; delete it.junkSince; delete it._ruleJunk; delete it._autoSellQty;
+    }
     return it;
 }
 function _normItemListNums(items){
@@ -707,6 +713,19 @@ function _normalizeSaveTypes(p, ms, hpKey){
                 if (r[k] !== undefined) r[k] = !!r[k];
             if (r.delaySec !== undefined) r.delaySec = _normSaveNum(r.delaySec, 60, 10, 86400, true);
             if (r.craftSets !== undefined) r.craftSets = _normSaveNum(r.craftSets, 1, 1, 99, true);
+            // 與 js/10 全域桶共用同一套白名單（多餘鍵/equip/misc 子欄位一併清）
+            if (typeof _normAutoSellRules === 'function') p.autoSellRules = _normAutoSellRules(r);
+        }
+        if (record(p.junkPrefs)) {
+            // 🛡️ 廢品記憶同樣不信任：指向 noJunk/傳說/娃娃/祝福(B)簽章的記憶會讓未來
+            //    掉落自動標 junk 後被賣掉，匯入/載入一律剔除；其餘值正規化為 true。
+            for (let k of Object.keys(p.junkPrefs)) {
+                let _parts = String(k).split('|'), _jd2 = (typeof DB !== 'undefined' && DB.items) ? DB.items[_parts[0]] : null;
+                if (!p.junkPrefs[k] || k.length > 200 || !/^[A-Za-z0-9_-]{1,80}$/.test(_parts[0] || '')
+                    || (_jd2 && (_jd2.noJunk || _jd2.legend || _jd2.doll || _jd2.slot === 'doll'))
+                    || _parts[2] === 'B') delete p.junkPrefs[k];
+                else p.junkPrefs[k] = true;
+            }
         }
         if (p.mercPrefs !== undefined) { let _mp = _normMercPrefs(p.mercPrefs); if (_mp === undefined) delete p.mercPrefs; else p.mercPrefs = _mp; }
         if (p.antharasHelpers !== undefined) { let _ah = _normAntharasHelpers(p.antharasHelpers); if (_ah === undefined) delete p.antharasHelpers; else p.antharasHelpers = _ah; }
@@ -826,8 +845,14 @@ function portablePetRoster(list){
         clean.locked = !!clean.locked;
         if (clean._reviveCd !== undefined) clean._reviveCd = _normSaveNum(clean._reviveCd, 0, 0, 1e9, false);
         if (clean.eq && typeof clean.eq === 'object' && !Array.isArray(clean.eq)) {
+            for (let k of Object.keys(clean.eq)) if (k !== 'wpn' && k !== 'arm') delete clean.eq[k];
             _normItemUids(Object.values(clean.eq), seen);
-            Object.values(clean.eq).forEach(_normItemNums);
+            Object.values(clean.eq).forEach(it => {
+                if (!it || typeof it !== 'object') return;
+                _normItemNums(it);
+                it.junk = false; delete it.junkSince; delete it._ruleJunk; delete it._autoSellQty; delete it.cnt;
+            });
+            if (!clean.eq.wpn && !clean.eq.arm) delete clean.eq;
         } else delete clean.eq;
         clean.outOwner = null;
         clean.outSlot = null;
@@ -1049,10 +1074,12 @@ function importSave(n){
     input.onchange = function(){
         let file = input.files && input.files[0];
         if(!file) return;
+        if(file.size > 33554432){ alert('匯入失敗：檔案過大（超過 32MB），不是有效的存檔。'); return; }   // 🛡️ 讀入前擋巨大檔，避免手機 OOM 黑屏
         let reader = new FileReader();
         reader.onload = function(){
             try {
             let _raw = String(reader.result || '');
+            if(_raw.length > 33554432){ alert('匯入失敗：檔案過大（超過 32MB），不是有效的存檔。'); return; }
             const desktopImport = !!_FS;
             if(!desktopImport && _raw.startsWith('SIG2:')){
                 alert('匯入失敗：這是 Idle Lineage 安裝版匯出檔，網頁版資料與安裝版資料彼此獨立。');
@@ -2536,7 +2563,7 @@ function loadGame() {
     // 🛡️ 共用桶 raw 快照:遷移段會寫倉庫/圖鑑/寵物桶(及存檔位本身、血盟/傭兵帳本/心跳登錄),
     //    只還原 player/mapState 會留下半套桶資料。字串為不可變參照,快照不複製內容。
     //    同時做大小上限:異常巨大的存檔/桶在解壓與 JSON.parse 前就擋下,防 OOM 黑屏。
-    let _bucketSnap = [];
+    let _bucketSnap = [], _bucketPrefixes = [];
     try {
         let _bases = ['lineage_idle_warehouse','lineage_idle_carddex','lineage_idle_equipdex',
                       'lineage_idle_miscdex','lineage_idle_relicdex','fb5_pet_roster'];
@@ -2545,7 +2572,26 @@ function loadGame() {
             _keys.push(_b + _suf, _b + _suf + '_rm', _b + _suf + '_bak');
         }
         _keys.push('lineage_idle_save_' + _prevSlot, 'lineage_idle_save_' + _prevSlot + '_bak',
-                   'fb5_clan_state_v1', 'fb5_merc_exp_ledger', 'fb5_active_role_sessions_v1');
+                   'fb5_clan_state_v1', 'fb5_merc_exp_ledger', 'fb5_active_role_sessions_v1',
+                   // 🛡️ 離線錨點/旅程（afk-offline stamp 會在載入 changeMap/saveGame 時覆寫）：
+                   //    載入失敗若不回滾，afk_ts/map/pride/obl 被蓋成村莊/現在＝離線收益蒸發。
+                   'afk_ts_' + _prevSlot, 'afk_map_' + _prevSlot, 'afk_pride_' + _prevSlot,
+                   'afk_obl_' + _prevSlot, 'afk_hist_' + _prevSlot,
+                   // 其他載入遷移可能寫入的共用桶
+                   'lineage_idle_autosell_global_v1', 'fb5_pandora_relic_market_v1',
+                   'lineage_idle_antharas_points', 'lineage_idle_antharas_points_classic',
+                   'afk_shared_daily_v1', 'afk_clan_common_v1', 'fb5_deleted_role_guards_v1',
+                   'fb5_mercenary_employment_v1_normal', 'fb5_mercenary_employment_v1_classic');
+        // 前綴桶（傭兵僱主 bucket/安塔瑞斯日記等鍵名含 slot/enSeed，無法事先列舉）：
+        // 列舉現有鍵一併快照；回滾時再列舉一次，移除載入期間新產生的同前綴鍵。
+        _bucketPrefixes = ['afk_ts_', 'afk_map_', 'afk_pride_', 'afk_obl_', 'afk_hist_',
+                           'fb5_mercenary_employment_v1_', 'fb5_antharas_role_clear_day_v2_'];
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                let _ek = localStorage.key(i);
+                if (_ek && _bucketPrefixes.some(_pf => _ek.startsWith(_pf)) && !_keys.includes(_ek)) _keys.push(_ek);
+            }
+        } catch(_e) {}
         let _total = 0;
         for (let _k of _keys) {
             let _v = (typeof _lsGetStrict === 'function') ? _lsGetStrict(_k)
@@ -2594,6 +2640,19 @@ function loadGame() {
             if (_prevOutbox && typeof _mercLedgerOutbox !== 'undefined' && Array.isArray(_mercLedgerOutbox)) {
                 _mercLedgerOutbox.length = 0;
                 for (let _r of _prevOutbox) _mercLedgerOutbox.push(_r);
+            }
+        } catch(_e) {}
+        try {
+            let _known = new Set(_bucketSnap.map(_e => _e[0]));
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                let _ek = localStorage.key(i);
+                if (_ek && !_known.has(_ek) && _bucketPrefixes.some(_pf => _ek.startsWith(_pf))) {
+                    try {
+                        if (typeof _lzRemoveStored === 'function') _lzRemoveStored(_ek);
+                        else if (typeof _lsRemove === 'function') _lsRemove(_ek);
+                        else localStorage.removeItem(_ek);
+                    } catch(_e) { _fails++; }
+                }
             }
         } catch(_e) {}
         for (let [_k, _v] of _bucketSnap) {

@@ -138,16 +138,53 @@ function _warehouseNumber(value, fallback, integer) {
     if (!Number.isFinite(n) || n < 0 || (integer && (!Number.isInteger(n) || n === 0))) throw new Error('Invalid warehouse number');
     return n;
 }
+// 🛡️ 倉庫是 raw 容器（完整還原/匯入可塞任意欄位）：讀寫入口一律走 js/13 物品白名單
+//    _normItemNums（gems 只留已知強化石、awaken 只留已知詞綴並重寫名稱、uid 只准英數_-、
+//    多餘字串欄位清除、保護裝 junk 清除），否則領出/長按 tooltip 時 gems/awaken 原樣
+//    拼進 getItemFullName/innerHTML 即 XSS。_normItemNums 未載入時退回最小白名單，絕不放行 raw。
+//    ⚠️ afk-gems.js getItemFullName 的未知 gem id 直拼 sink 不在本組檔案，靠此入口擋；
+//    其他容器若繞過正規化仍可觸發，該 sink 須由 afk-gems 所在組跳脫/白名單化。
+let _whNormChanged = false;
+function _whCleanItem(it, seen) {
+    let before = JSON.stringify(it);
+    let clean = { ...it, cnt: _warehouseNumber(it.cnt, 1, true) };
+    if (typeof _normItemNums === 'function') _normItemNums(clean);
+    else {
+        const KEEP = ['id','uid','cnt','en','bless','anc','attr','seteff','lock'];
+        for (let k of Object.keys(clean)) if (!KEEP.includes(k)) delete clean[k];
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(clean.id)) clean.id = '__invalid__';
+        if (typeof clean.en !== 'number' || !Number.isFinite(clean.en)) delete clean.en;
+        if (clean.bless !== undefined) clean.bless = (clean.bless === 'cursed') ? 'cursed' : !!clean.bless;
+        if (clean.anc !== undefined) clean.anc = ['eternal','immortal','primordial'].includes(clean.anc) ? clean.anc : !!clean.anc;
+        if (clean.attr !== undefined && !/^(fr|wa|wi|ea)[1-5]$/.test(clean.attr || '')) clean.attr = false;
+        if (clean.seteff !== undefined && typeof clean.seteff !== 'string') clean.seteff = false;
+        if (clean.lock !== undefined) clean.lock = !!clean.lock;
+    }
+    // uid 缺失/不合規/重複 → 重新發號（渲染 onclick 與領出查找都靠它，必須穩定唯一；
+    // loadWarehouse 會把清理結果持久化，否則每次讀取重發號、領出找不到）
+    let u = (typeof clean.uid === 'string' || typeof clean.uid === 'number') ? String(clean.uid) : '';
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(u) || (seen && seen.has(u))) {
+        do { u = (typeof uid === 'function') ? uid() : ('wh' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)); } while (seen && seen.has(u));
+    }
+    clean.uid = u;
+    if (seen) seen.add(u);
+    if (JSON.stringify(clean) !== before) _whNormChanged = true;
+    return clean;
+}
 function normalizeWarehouseData(w) {
     if (!w || typeof w !== 'object' || Array.isArray(w)) throw new Error('Invalid warehouse');
     let source = w.items === undefined ? [] : w.items;
     if (!Array.isArray(source)) throw new Error('Invalid warehouse items');
+    _whNormChanged = false;
+    let seen = new Set();
     let items = source.map(it => {
         if (!it || typeof it !== 'object' || Array.isArray(it) || typeof it.id !== 'string' || !it.id)
             throw new Error('Invalid warehouse item');
-        return { ...it, cnt: _warehouseNumber(it.cnt, 1, true) };
+        return _whCleanItem(it, seen);
     });
-    return { ...w, items: items, gold: _warehouseNumber(w.gold, 0, false) };
+    let gold = _warehouseNumber(w.gold, 0, false);
+    if (gold !== w.gold || Object.keys(w).some(k => k !== 'items' && k !== 'gold')) _whNormChanged = true;
+    return { items: items, gold: gold };   // 頂層只留 items/gold，多餘欄位不持久化
 }
 
 // 快照綁定讀出的物件，避免其他唯讀呼叫覆蓋全域載入旗標後，對錯一筆交易。
@@ -181,6 +218,10 @@ function loadWarehouse(){
         _whLoadUids = new Set(w.items.map(it => it.uid).filter(u => u != null));
         _whLastSnapshot = { ok: true, key: key, value: value, tombValue: tombValue, uids: _whLoadUids };
         _whSnapshots.set(w, _whLastSnapshot);
+        // 🛡️ 正規化有清理（payload/壞 uid/舊 ID）→ 立即持久化，uid 才穩定、
+        //    raw payload 不再躺在桶裡等其他讀取路徑（tooltip/外掛）原樣撈出。
+        //    寫入失敗（還原守衛/配額）不影響本次回傳的已清理資料，下次存倉再試。
+        if (_whNormChanged && value != null) { try { saveWarehouse(w); } catch(e) {} }
         return w;
     } catch(e){
         _whLoadOk = false;
@@ -302,11 +343,15 @@ function _mergeTradBuckets(){
         if (sw.obj) {
             let dw = _read(WH_KEY + dst);
             if (!dw.bad) {
-                let d = dw.obj || { items: [], gold: 0 };
-                let items = d.items || [];
-                let have = new Set(items.map(it => it && it.uid).filter(u => u != null));
-                (sw.obj.items || []).forEach(it => { if (it && !(it.uid != null && have.has(it.uid))) items.push(it); });
-                if (_lzSet(WH_KEY + dst, JSON.stringify({ items: items, gold: (d.gold || 0) + (sw.obj.gold || 0) }))) _lsRemove(WH_KEY + src);
+                try {
+                    // 🛡️ 合併前兩邊都正規化（舊傳統桶同樣是 raw 容器），不把 payload 搬進現行桶
+                    let d = normalizeWarehouseData(dw.obj || { items: [], gold: 0 });
+                    let swN = normalizeWarehouseData(sw.obj);
+                    let items = d.items;
+                    let have = new Set(items.map(it => it && it.uid).filter(u => u != null));
+                    swN.items.forEach(it => { if (it && !(it.uid != null && have.has(it.uid))) items.push(it); });
+                    if (_lzSet(WH_KEY + dst, JSON.stringify({ items: items, gold: d.gold + swN.gold }))) _lsRemove(WH_KEY + src);
+                } catch(e) { /* 解不開/格式壞：來源桶保留待修復（同既有安全網） */ }
             }
         }
         // ② 圖鑑桶：卡片取較高分（含 _v:2 積分制遷移）、裝備/道具布林聯集
@@ -583,14 +628,14 @@ function renderWarehouseNPC(div){
             </select>
             <select onchange="whSetSubFilter(this.value)" class="bg-slate-900 border border-slate-600 text-white rounded py-1 px-2 text-sm" title="細分類：武器/防具依圖鑑類型，道具分卡片/技能/製作/任務/卷軸/其他">
                 <option value="">全部</option>
-                ${whSubCatOptions().map(o => `<option value="${o.key}" ${_whSubFilter===o.key?'selected':''}>${o.name}</option>`).join('')}
+                ${whSubCatOptions().map(o => `<option value="${_whEscAttr(o.key)}" ${_whSubFilter===o.key?'selected':''}>${_whEscAttr(o.name)}</option>`).join('')}
             </select>
             <span class="text-slate-500 text-xs">（存入／取出共用此分類）</span>
             <span class="text-slate-300 font-bold ms-2">搜尋：</span>
             <input id="wh-search-input" type="search" placeholder="輸入 2 字以上" value="${_whEscAttr(_whSearchInput)}" oninput="whSetSearch(this.value, this.selectionStart, event)" title="輸入 2 字以上時，跨分類模糊搜尋背包與倉庫物品（支援注音等中文輸入法）" class="w-44 bg-slate-900 border border-slate-600 text-white rounded h-8 px-2">
             ${_whSearchInput ? '<button onclick="whClearSearch()" class="btn px-3 text-xs font-bold h-8 inline-flex items-center justify-center" title="清除搜尋">清除</button>' : ''}
             <span class="text-slate-300 font-bold ms-2">數量：</span>
-            <input id="wh-qty-amt" type="number" min="1" placeholder="全部" value="${_whQtyInput}" oninput="whSetQty(this.value)" title="存入／取出的數量；留空或 0 ＝整疊全部（不再使用跳出式輸入框）" class="w-20 bg-slate-900 border border-slate-600 text-center text-white rounded h-8">
+            <input id="wh-qty-amt" type="number" min="1" placeholder="全部" value="${_whEscAttr(_whQtyInput)}" oninput="whSetQty(this.value)" title="存入／取出的數量；留空或 0 ＝整疊全部（不再使用跳出式輸入框）" class="w-20 bg-slate-900 border border-slate-600 text-center text-white rounded h-8">
             <button onclick="whOneClickDeposit()" class="btn px-4 text-sm font-bold h-8 inline-flex items-center justify-center ms-auto" style="background: linear-gradient(135deg, #0c4a5e 0%, #0e7490 28%, #0a3d4d 52%, #11657e 76%, #093440 100%); color: #a5f3fc; border-color: #0891b2;" title="把背包中與倉庫現有物品（詞綴+名字+強化值完全相同）的物品自動存入；鎖定物品不動">一鍵存入</button>
             <button onclick="sortWarehouse()" class="btn px-4 text-sm font-bold h-8 inline-flex items-center justify-center" style="background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 28%, #16294a 52%, #1d4ed8 76%, #101f38 100%); color: #bfdbfe; border-color: #3b82f6;" title="依背包一鍵排列的相同規則整理倉庫物品">一鍵排列</button>
         </div>

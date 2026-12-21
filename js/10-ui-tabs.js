@@ -2196,40 +2196,65 @@ function _renderAutoSellBtn() {
 }
 
 // ===== 自動販賣規則（初版） =====
-function getAutoSellRules() {
-    if (!player.autoSellRules) player.autoSellRules = {
-        delaySec: 60,
-        protectBless: true, protectAnc: true, protectAttr: true, protectSet: true, protectLegend: true, protectOldSeries: true,
-        protectRelic: true,
-        protectCraftEquip: true, craftSets: 1,
-        equip: { wpn: { on:false, max:0 }, arm: { on:false, max:0 }, acc: { on:false, max:0 } },
-        misc: {}, overrides: {}
+// 自動販賣規則統一正規化（全域桶/匯入/完整還原/草稿共用）：規則值會拼進
+// value="..." 屬性與判定運算，raw 字串（如 equip.wpn.max='"><svg onload=...>')必須
+// 在入口夾成數字/布林/白名單，創角套用全域桶時也不例外。
+let _asMiscTypeCache = null;
+function _normAutoSellRules(r) {
+    let record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    if (!record(r)) r = {};
+    const KEEP = ['delaySec','protectBless','protectAnc','protectAttr','protectSet','protectLegend',
+        'protectOldSeries','protectRelic','protectCraftEquip','craftSets','equip','misc','overrides'];
+    for (let k of Object.keys(r)) if (!KEEP.includes(k)) delete r[k];
+    let num = (v, dft, min, max) => {
+        let n = (typeof v === 'number' || typeof v === 'string') ? Number(v) : NaN;
+        if (!Number.isFinite(n)) n = dft;
+        return Math.max(min, Math.min(max, Math.floor(n)));
     };
-    let r = player.autoSellRules;
-    if (!r.equip) r.equip = {};
-    ['wpn','arm','acc'].forEach(k => { if (!r.equip[k]) r.equip[k] = { on:false, max:0 }; });
-    if (!r.misc) r.misc = {};
-    if (!r.overrides || typeof r.overrides !== 'object' || Array.isArray(r.overrides)) r.overrides = {};
-    for (let _oid of Object.keys(r.overrides))   // 🛡️ 讀取即白名單化（全域桶/草稿繞過載入正規化時仍防）
-        if (!Object.prototype.hasOwnProperty.call(DB.items, _oid) || (r.overrides[_oid] !== 'keep' && r.overrides[_oid] !== 'sell')) delete r.overrides[_oid];
-    if (r.delaySec == null) r.delaySec = 60;
-    ['protectBless','protectAnc','protectAttr','protectSet','protectLegend'].forEach(k => { if (r[k] == null) r[k] = true; });   // 🔧 v2.6.77 加 保護傳說裝備（預設開）
-    if (r.protectOldSeries == null) r.protectOldSeries = true;   // 🏛️ v2.7.56 保護解封後古老系列（預設開）
-    if (r.protectRelic == null) r.protectRelic = true;   // 🏺 v3.1.44 保護遺物（預設開）
-    if (r.protectCraftEquip == null) r.protectCraftEquip = true;
-    if (r.craftSets == null) r.craftSets = 1;
+    r.delaySec = num(r.delaySec, 60, 10, 86400);
+    r.craftSets = num(r.craftSets, 1, 1, 99);
+    for (let k of ['protectBless','protectAnc','protectAttr','protectSet','protectLegend','protectOldSeries','protectRelic','protectCraftEquip'])
+        r[k] = (r[k] == null) ? true : !!r[k];
+    if (!record(r.equip)) r.equip = {};
+    for (let k of Object.keys(r.equip)) if (!['wpn','arm','acc'].includes(k)) delete r.equip[k];
+    for (let k of ['wpn','arm','acc']) {
+        if (!record(r.equip[k])) r.equip[k] = { on:false, max:0 };
+        r.equip[k] = { on: !!r.equip[k].on, max: num(r.equip[k].max, 0, 0, 99) };
+    }
+    if (!_asMiscTypeCache) {
+        _asMiscTypeCache = new Set(['pot','scroll','book','skillbk','mat','gem','etc','misc','quest','wpn','arm','acc']);
+        try { Object.values(DB.items).forEach(d => { if (d && d.type) _asMiscTypeCache.add(d.type); }); } catch(e) {}
+    }
+    if (!record(r.misc)) r.misc = {};
+    for (let k of Object.keys(r.misc)) {
+        if (!_asMiscTypeCache.has(k) || !record(r.misc[k])) { delete r.misc[k]; continue; }
+        r.misc[k] = { on: !!r.misc[k].on, keep: num(r.misc[k].keep, 0, 0, 1e15) };
+    }
+    if (!record(r.overrides)) r.overrides = {};
+    for (let k of Object.keys(r.overrides))
+        if (!Object.prototype.hasOwnProperty.call(DB.items, k) || (r.overrides[k] !== 'keep' && r.overrides[k] !== 'sell'))
+            delete r.overrides[k];
     return r;
+}
+function getAutoSellRules() {
+    if (!player.autoSellRules || typeof player.autoSellRules !== 'object' || Array.isArray(player.autoSellRules))
+        player.autoSellRules = {};
+    player.autoSellRules = _normAutoSellRules(player.autoSellRules);
+    return player.autoSellRules;
 }
 // ===== 🔧 v2.6.91 合併 2683 參考版 5 功能 =====
 // 功能5：套用全部存檔（8 角色共用自動販賣設定·存全域 localStorage·各角色載入時套用）
 const AUTOSELL_GLOBAL_KEY = 'lineage_idle_autosell_global_v1';
 function _autoSellClone(v){ return JSON.parse(JSON.stringify(v)); }
 function _getGlobalAutoSellSettings(){
-    try { let s=_lzGet(AUTOSELL_GLOBAL_KEY); if(!s)return null; let x=JSON.parse(s); return x&&x.enabled&&x.rules?x:null; } catch(e){ return null; }
+    try { let s=_lzGet(AUTOSELL_GLOBAL_KEY); if(!s)return null; let x=JSON.parse(s);
+        return (x && x.enabled && x.rules && typeof x.rules === 'object' && !Array.isArray(x.rules)) ? x : null; } catch(e){ return null; }
 }
 function applyGlobalAutoSellSettings(){
     let x=_getGlobalAutoSellSettings();
-    if(x){ player.autoSellRules=_autoSellClone(x.rules); player.autoSellOn=x.on!==false; player.autoSellGlobal=true; }
+    // 全域桶是 raw 容器（完整還原可塞任意規則值）：套用當下正規化，創角/載入皆同，
+    // 不可等載入正規化（創角路徑沒有那一步，開規則視窗拼 value 即觸發）。
+    if(x){ player.autoSellRules=_normAutoSellRules(_autoSellClone(x.rules)); player.autoSellOn=x.on!==false; player.autoSellGlobal=true; }
     else player.autoSellGlobal=false;
 }
 function _saveGlobalAutoSellSettings(enabled){
@@ -2330,18 +2355,18 @@ function openAutoSellRules() {
     let miscTypes = [...new Set(Object.values(DB.items).filter(d => d && !_asEquipType(d)).map(d => d.type).filter(Boolean))].sort();
     let ids = Object.keys(DB.items).filter(id => DB.items[id]).sort((a,b) => (DB.items[a]?.n || a).localeCompare(DB.items[b]?.n || b, 'zh-Hant'));
     let exceptionTypes = [...new Set(ids.map(id => _asEquipType(DB.items[id]) || DB.items[id].type).filter(Boolean))].sort();
-    let equipRows = [['wpn','武器'],['arm','防具'],['acc','飾品']].map(([k,n]) => `<label class="as-row"><input id="as-e-${k}" type="checkbox" ${r.equip[k].on?'checked':''}> ${n}，強化值 ≤ <input id="as-em-${k}" type="number" min="0" max="99" value="${r.equip[k].max}"> 自動販賣</label>`).join('');
-    let miscRows = miscTypes.map(t => { let x=r.misc[t]||{on:false,keep:0}; return `<label class="as-row"><input class="as-misc" data-type="${t}" type="checkbox" ${x.on?'checked':''}> ${_asTypeLabel(t)}：每種保留 <input class="as-keep" data-type="${t}" type="number" min="0" value="${x.keep}"> 個，多餘販賣</label>`; }).join('');
-    let itemRows = ids.map(id => `<option value="${id}">${DB.items[id]?.n || id}</option>`).join('');
-    let exceptionTypeRows = exceptionTypes.map(t => `<option value="${t}">${_asTypeLabel(t)}</option>`).join('');
+    let equipRows = [['wpn','武器'],['arm','防具'],['acc','飾品']].map(([k,n]) => `<label class="as-row"><input id="as-e-${k}" type="checkbox" ${r.equip[k].on?'checked':''}> ${n}，強化值 ≤ <input id="as-em-${k}" type="number" min="0" max="99" value="${escHtml(r.equip[k].max)}"> 自動販賣</label>`).join('');
+    let miscRows = miscTypes.map(t => { let x=r.misc[t]||{on:false,keep:0}; return `<label class="as-row"><input class="as-misc" data-type="${escHtml(t)}" type="checkbox" ${x.on?'checked':''}> ${escHtml(_asTypeLabel(t))}：每種保留 <input class="as-keep" data-type="${escHtml(t)}" type="number" min="0" value="${escHtml(x.keep)}"> 個，多餘販賣</label>`; }).join('');
+    let itemRows = ids.map(id => `<option value="${escHtml(id)}">${escHtml(DB.items[id]?.n || id)}</option>`).join('');
+    let exceptionTypeRows = exceptionTypes.map(t => `<option value="${escHtml(t)}">${escHtml(_asTypeLabel(t))}</option>`).join('');
     let rules = Object.entries(r.overrides).filter(([id,v]) => Object.prototype.hasOwnProperty.call(DB.items, id) && (v==='keep'||v==='sell')).map(([id,v]) => `<div class="as-ex"><span>${escHtml(DB.items[id]?.n || id)}</span><b>${v==='keep'?'永遠保留':'永遠販賣'}</b><button onclick="deleteAutoSellOverride('${encodeURIComponent(id)}')">刪除</button></div>`).join('') || '<div class="as-muted">目前沒有個別例外</div>';   // 🛡️ overrides 鍵只准 DB 已知 id、名稱跳脫、刪除鍵編碼
     let el=document.createElement('div'); el.id='autosell-rule-modal'; el.innerHTML=`<style>
       #autosell-rule-modal{position:fixed;inset:0;background:#020617aa;z-index:10050;display:flex;align-items:center;justify-content:center;color:#e2e8f0}
       .as-box{width:min(720px,92vw);max-height:88vh;overflow:auto;background:#172033;border:2px solid #b7791f;border-radius:14px;padding:18px;box-shadow:0 18px 60px #000}
       .as-head{display:flex;justify-content:space-between;align-items:center;font-size:23px;font-weight:bold;color:#fde68a}.as-sec{background:#0f172acc;border:1px solid #475569;border-radius:10px;padding:12px;margin-top:12px}.as-title{font-weight:bold;color:#fbbf24;margin-bottom:7px}.as-row{display:block;padding:5px 0}.as-row input[type=number]{width:72px;background:#020617;border:1px solid #64748b;border-radius:5px;padding:3px;text-align:center}.as-row input[type=checkbox]{width:18px;height:18px;vertical-align:middle}.as-help,.as-muted{font-size:13px;color:#94a3b8}.as-actions{display:flex;gap:8px;margin-top:12px}.as-actions button,.as-head button,.as-ex button,.as-ex-tools button{background:#334155;border:1px solid #64748b;border-radius:6px;padding:6px 12px}.as-actions .primary{background:#92400e;border-color:#f59e0b}.as-ex{display:flex;gap:10px;align-items:center;padding:5px;border-bottom:1px solid #334155}.as-ex span{flex:1}.as-ex b{color:#fcd34d}.as-ex-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.as-ex-tools input,.as-ex-tools select,select{background:#020617;border:1px solid #64748b;padding:6px;border-radius:6px}.as-ex-tools input{min-width:180px;flex:1}.as-btnrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.as-quick-actions{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto}.as-sell-now-btn{margin-left:0;height:38px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;line-height:1;padding:0 12px;border:2px solid #fb923c;border-radius:7px;background:#7c2d12;color:#ffedd5;font-weight:bold;cursor:pointer;box-shadow:0 2px 7px #0008}.as-sell-now-btn:hover{filter:brightness(1.25)}.as-sort-now-btn{border-color:#22d3ee;background:#164e63;color:#cffafe}.as-override-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.as-override-actions button{padding:7px 13px;border:2px solid;border-radius:7px;font-weight:bold;cursor:pointer;box-shadow:0 2px 7px #0008;transition:filter .15s,transform .15s}.as-override-actions button:hover{filter:brightness(1.25);transform:translateY(-1px)}.as-keep-btn{color:#bbf7d0;background:#14532d;border-color:#4ade80!important}.as-sell-btn{color:#fecaca;background:#7f1d1d;border-color:#f87171!important}#as-item{width:min(100%,390px);margin-bottom:7px}
     </style><div class="as-box"><div class="as-head"><span>自動販賣規則</span><button onclick="closeAutoSellRules()">Close</button></div>
-      <div class="as-sec"><label class="as-row"><input id="as-on" type="checkbox" ${player.autoSellOn!==false?'checked':''}> 啟用自動販賣</label><label class="as-row"><input id="as-global" type="checkbox" ${player.autoSellGlobal?'checked':''}> 套用全部存檔（8 個角色共用此設定）</label><div class="as-row as-btnrow"><span>物品取得／符合規則後，等待</span><input id="as-delay" type="number" min="10" max="86400" value="${r.delaySec}"><span>秒才販賣</span><span class="as-quick-actions"><button type="button" class="as-sell-now-btn" onclick="sellAutoSellItemsNow()">立即賣出</button><button type="button" class="as-sell-now-btn as-sort-now-btn" onclick="sortInventoryNow()">立即排列</button></span></div><div class="as-help">等待期間可取消廢品標記或鎖定物品；「立即賣出」會跳過等待秒數。背包整理方式與自動整理開關請在背包左側的整理按鈕設定，與自動販賣互不影響。</div></div>
-      <div class="as-sec"><div class="as-title">裝備條件</div>${equipRows}<label class="as-row"><input id="as-pb" type="checkbox" ${r.protectBless?'checked':''}> 保護祝福裝備</label><label class="as-row"><input id="as-pa" type="checkbox" ${r.protectAnc?'checked':''}> 保護古代裝備</label><label class="as-row"><input id="as-pt" type="checkbox" ${r.protectAttr?'checked':''}> 保護屬性裝備</label><label class="as-row"><input id="as-ps" type="checkbox" ${r.protectSet?'checked':''}> 保護套裝詞綴裝備</label><label class="as-row"><input id="as-pl" type="checkbox" ${r.protectLegend?'checked':''}> 保護傳說裝備</label><label class="as-row"><input id="as-prelic" type="checkbox" ${r.protectRelic!==false?'checked':''}> 保護遺物</label><label class="as-row"><input id="as-pold" type="checkbox" ${r.protectOldSeries?'checked':''}> 保護解封後的「古老的」系列裝備</label><div class="as-help">解除封印完成後立即保護古老的劍、巨劍、弩槍、鱗甲、皮盔甲、長袍及金屬盔甲，避免成品在取得瞬間被規則標為廢品。</div><label class="as-row"><input id="as-pcraft" type="checkbox" ${r.protectCraftEquip?'checked':''}> 保護製作素材裝備；保留可製作 <input id="as-craftsets" type="number" min="1" max="99" value="${r.craftSets}"> 次的數量</label><div class="as-help">系統會掃描全部製作配方，例如配方需要「暗殺軍王之痕 ×1」，保留 1 次就至少留 1 件，多餘數量才依武器規則處理。</div></div>
+      <div class="as-sec"><label class="as-row"><input id="as-on" type="checkbox" ${player.autoSellOn!==false?'checked':''}> 啟用自動販賣</label><label class="as-row"><input id="as-global" type="checkbox" ${player.autoSellGlobal?'checked':''}> 套用全部存檔（8 個角色共用此設定）</label><div class="as-row as-btnrow"><span>物品取得／符合規則後，等待</span><input id="as-delay" type="number" min="10" max="86400" value="${escHtml(r.delaySec)}"><span>秒才販賣</span><span class="as-quick-actions"><button type="button" class="as-sell-now-btn" onclick="sellAutoSellItemsNow()">立即賣出</button><button type="button" class="as-sell-now-btn as-sort-now-btn" onclick="sortInventoryNow()">立即排列</button></span></div><div class="as-help">等待期間可取消廢品標記或鎖定物品；「立即賣出」會跳過等待秒數。背包整理方式與自動整理開關請在背包左側的整理按鈕設定，與自動販賣互不影響。</div></div>
+      <div class="as-sec"><div class="as-title">裝備條件</div>${equipRows}<label class="as-row"><input id="as-pb" type="checkbox" ${r.protectBless?'checked':''}> 保護祝福裝備</label><label class="as-row"><input id="as-pa" type="checkbox" ${r.protectAnc?'checked':''}> 保護古代裝備</label><label class="as-row"><input id="as-pt" type="checkbox" ${r.protectAttr?'checked':''}> 保護屬性裝備</label><label class="as-row"><input id="as-ps" type="checkbox" ${r.protectSet?'checked':''}> 保護套裝詞綴裝備</label><label class="as-row"><input id="as-pl" type="checkbox" ${r.protectLegend?'checked':''}> 保護傳說裝備</label><label class="as-row"><input id="as-prelic" type="checkbox" ${r.protectRelic!==false?'checked':''}> 保護遺物</label><label class="as-row"><input id="as-pold" type="checkbox" ${r.protectOldSeries?'checked':''}> 保護解封後的「古老的」系列裝備</label><div class="as-help">解除封印完成後立即保護古老的劍、巨劍、弩槍、鱗甲、皮盔甲、長袍及金屬盔甲，避免成品在取得瞬間被規則標為廢品。</div><label class="as-row"><input id="as-pcraft" type="checkbox" ${r.protectCraftEquip?'checked':''}> 保護製作素材裝備；保留可製作 <input id="as-craftsets" type="number" min="1" max="99" value="${escHtml(r.craftSets)}"> 次的數量</label><div class="as-help">系統會掃描全部製作配方，例如配方需要「暗殺軍王之痕 ×1」，保留 1 次就至少留 1 件，多餘數量才依武器規則處理。</div></div>
       <div class="as-sec"><div class="as-title">材料與一般物品</div>${miscRows}<div class="as-help">任務物品、不可販賣物品與系統保護物品不會被處理。</div></div>
       <div class="as-sec"><div class="as-title">個別例外（全遊戲物品）</div><div class="as-ex-tools"><input id="as-item-search" type="search" placeholder="輸入物品名稱搜尋" oninput="refreshAutoSellItemOptions()"><select id="as-item-type" onchange="refreshAutoSellItemOptions()"><option value="all">全部分類</option>${exceptionTypeRows}</select><select id="as-item-scope" onchange="refreshAutoSellItemOptions()"><option value="all">全部物品</option><option value="held">目前持有</option></select></div><div class="as-override-actions"><select id="as-item">${itemRows}</select><button class="as-keep-btn" onclick="setAutoSellOverride('keep')">永遠保留</button><button class="as-sell-btn" onclick="setAutoSellOverride('sell')">永遠販賣</button></div><div class="as-help">例外依物品本體全局套用，包含未取得物品及其所有強化、祝福、屬性與套裝版本。</div><div id="as-overrides">${rules}</div></div>
       <div class="as-actions"><button onclick="previewAutoSellRules()">預覽符合物品</button><button class="primary" onclick="saveAutoSellRules()">儲存規則</button></div></div>`;
@@ -2350,9 +2375,9 @@ function openAutoSellRules() {
 function closeAutoSellRules(){ if(_asBackup){ player.autoSellRules=_asBackup.rules; player.autoSellOn=_asBackup.on; player.autoSellGlobal=_asBackup.global; _asBackup=null; try{_renderAutoSellBtn();}catch(e){} }   // 🛡️ 審計#11：Close＝還原快照——預覽/例外操作寫進的草稿全部撤銷，只有「儲存規則」才生效
     let e=document.getElementById('autosell-rule-modal'); if(e)e.remove(); }
 function _readAutoSellForm(ruleSnapshot){   // 🔧 v2.6.77 ruleSnapshot：預覽傳入「快照複本」→ 表單只讀進複本、完全不動 live 規則與 player.autoSellOn
-    let r=ruleSnapshot || getAutoSellRules(); r.delaySec=Math.max(10,Number(document.getElementById('as-delay').value)||60); if(!ruleSnapshot) player.autoSellOn=document.getElementById('as-on').checked;
-    ['wpn','arm','acc'].forEach(k=>{r.equip[k].on=document.getElementById('as-e-'+k).checked;r.equip[k].max=Math.max(0,Number(document.getElementById('as-em-'+k).value)||0)});
-    r.protectBless=document.getElementById('as-pb').checked;r.protectAnc=document.getElementById('as-pa').checked;r.protectAttr=document.getElementById('as-pt').checked;r.protectSet=document.getElementById('as-ps').checked;r.protectLegend=document.getElementById('as-pl').checked;r.protectRelic=document.getElementById('as-prelic').checked;r.protectOldSeries=document.getElementById('as-pold').checked;r.protectCraftEquip=document.getElementById('as-pcraft').checked;r.craftSets=Math.max(1,Number(document.getElementById('as-craftsets').value)||1);if(!ruleSnapshot)player.autoSellGlobal=document.getElementById('as-global').checked;
+    let r=ruleSnapshot ? _normAutoSellRules(ruleSnapshot) : getAutoSellRules(); r.delaySec=Math.min(86400,Math.max(10,Number(document.getElementById('as-delay').value)||60)); if(!ruleSnapshot) player.autoSellOn=document.getElementById('as-on').checked;
+    ['wpn','arm','acc'].forEach(k=>{r.equip[k].on=document.getElementById('as-e-'+k).checked;r.equip[k].max=Math.min(99,Math.max(0,Number(document.getElementById('as-em-'+k).value)||0))});
+    r.protectBless=document.getElementById('as-pb').checked;r.protectAnc=document.getElementById('as-pa').checked;r.protectAttr=document.getElementById('as-pt').checked;r.protectSet=document.getElementById('as-ps').checked;r.protectLegend=document.getElementById('as-pl').checked;r.protectRelic=document.getElementById('as-prelic').checked;r.protectOldSeries=document.getElementById('as-pold').checked;r.protectCraftEquip=document.getElementById('as-pcraft').checked;r.craftSets=Math.min(99,Math.max(1,Number(document.getElementById('as-craftsets').value)||1));if(!ruleSnapshot)player.autoSellGlobal=document.getElementById('as-global').checked;
     document.querySelectorAll('.as-misc').forEach(x=>{let t=x.dataset.type,k=document.querySelector(`.as-keep[data-type="${t}"]`);r.misc[t]={on:x.checked,keep:Math.max(0,Number(k.value)||0)}}); return r;
 }
 function saveAutoSellRules(){_readAutoSellForm();(player.inv||[]).forEach(i=>{delete i._userKeep;});_saveGlobalAutoSellSettings(player.autoSellGlobal);_asBackup=null;applyAutoSellRules();_renderAutoSellBtn();saveGame();renderTabs();closeAutoSellRules();logSys('<span class="text-amber-300">已儲存自動販賣規則；符合的物品會先進入防呆等待期。</span>')}   // 🔧 v2.6.91 功能5：儲存時把設定寫入/移除全域桶   // 🛡️ 審計#10/#11：儲存＝清除 _userKeep 豁免（規則重編→重新評估）＋捨棄草稿快照（此後 Close 不再還原）
@@ -2396,7 +2421,7 @@ function refreshAutoSellItemOptions(){
     let scope=document.getElementById('as-item-scope')?.value||'all';
     let held=new Set((player.inv||[]).map(i=>i.id));
     let ids=Object.keys(DB.items).filter(id=>{let d=DB.items[id];if(!d)return false;let cat=_asEquipType(d)||d.type;if(type!=='all'&&cat!==type)return false;if(scope==='held'&&!held.has(id))return false;return !q||((d.n||id)+' '+id).toLowerCase().includes(q)}).sort((a,b)=>(DB.items[a]?.n||a).localeCompare(DB.items[b]?.n||b,'zh-Hant'));
-    select.innerHTML=ids.map(id=>`<option value="${id}">${DB.items[id]?.n||id}${DB.items[id]?.noSell?'（不可販賣）':''}</option>`).join('');
+    select.innerHTML=ids.map(id=>`<option value="${escHtml(id)}">${escHtml(DB.items[id]?.n||id)}${DB.items[id]?.noSell?'（不可販賣）':''}</option>`).join('');
     if(!ids.length)select.innerHTML='<option value="">沒有符合的物品</option>';
 }
 function setAutoSellOverride(v){let id=document.getElementById('as-item').value;if(!id||!Object.prototype.hasOwnProperty.call(DB.items,id)||(v!=='keep'&&v!=='sell'))return;_readAutoSellForm();getAutoSellRules().overrides[id]=v;openAutoSellRules()}   // 🛡️ 例外鍵/值白名單

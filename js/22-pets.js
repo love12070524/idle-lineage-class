@@ -97,13 +97,24 @@ function _petNormalize(pet, seen){
     if (pet._reviveCd !== undefined) pet._reviveCd = _petNum(pet._reviveCd, 0, 0, 1e9, false);
     pet.locked = !!pet.locked;
     if (pet.eq && (typeof pet.eq !== 'object' || Array.isArray(pet.eq))) delete pet.eq;
-    if (pet.eq) for (let k of ['wpn','arm']) {
-        let g = pet.eq[k];
-        if (g && typeof g === 'object') {
+    if (pet.eq) {
+        // 寵物裝備是 raw 容器（完整備份還原不經 portablePetRoster）：只留 wpn/arm 兩欄，
+        // 每件走 js/13 物品白名單（gems/awaken/attr/bless/anc 正規化、多餘字串欄位清除、
+        // 保護裝 junk 清除），否則卸下複製回背包後 gems/awaken 原樣拼進名稱即 XSS。
+        for (let k of Object.keys(pet.eq)) if (k !== 'wpn' && k !== 'arm') delete pet.eq[k];
+        for (let k of ['wpn','arm']) {
+            let g = pet.eq[k];
+            if (!g || typeof g !== 'object' || Array.isArray(g) || typeof g.id !== 'string' || !g.id) { delete pet.eq[k]; continue; }
+            if (typeof _normItemNums === 'function') _normItemNums(g);
+            else { for (let f of Object.keys(g)) if (!['id','uid','en','bless','anc','attr','lock'].includes(f)) delete g[f]; }
             g.en = _petNum(g.en, 0, -1, 99, true);
-            if (typeof g.uid !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(g.uid))
+            delete g.cnt;
+            g.junk = false; delete g.junkSince; delete g._ruleJunk; delete g._autoSellQty;
+            if (typeof g.uid !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(g.uid) || (seen && seen.has(g.uid)))
                 g.uid = (typeof uid === 'function') ? uid() : ('pg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+            if (seen) seen.add(g.uid);
         }
+        if (!pet.eq.wpn && !pet.eq.arm) delete pet.eq;
     }
     return pet;
 }
@@ -692,7 +703,7 @@ function petReleaseConfirm(uidv, yes) {
     _petReleasedUids[uidv] = true;   // 墓碑於成功後才標記（失敗回滾時寵物須能寫回桶）·補寫一次讓 _rm 立即持久化
     try { petRosterSave(); } catch (e) {}
     if (_gearBack.length) {
-        logSys(`<span class="text-amber-200">牠身上的 ${_gearBack.map(g => (DB.items[g.id] ? DB.items[g.id].n : g.id) + ((g.en || 0) > 0 ? '+' + g.en : '')).join('、')} 已放回你的背包。</span>`);
+        logSys(`<span class="text-amber-200">牠身上的 ${_gearBack.map(g => _petEsc(DB.items[g.id] ? DB.items[g.id].n : g.id) + (_petNum(g.en, 0, -1, 99, true) > 0 ? '+' + _petNum(g.en, 0, -1, 99, true) : '')).join('、')} 已放回你的背包。</span>`);
     }
     logSys(`<span class="text-slate-300">你放生了 ${petDisplayName(p)}（Lv.${p.lv}），牠頭也不回地跑進了森林……</span>`);
     try { renderSquadPanel(); } catch (e) {}
@@ -772,14 +783,24 @@ function petSetPotPct(uidv, v) { let p = _petFindFresh(uidv); if (!p || _petReje
 
 // ---------- 五之二、寵物個別裝備（v3.2.37：武器 slot:petwpn／防具 slot:petarm·裝備存在寵物身上 p.eq={wpn,arm}·共用桶隨寵物走）----------
 const PET_GEAR_SLOT = { wpn: { slot: 'petwpn', n: '寵物武器' }, arm: { slot: 'petarm', n: '寵物防具' } };
-function _petGearPack(it) {   // 🦴 v3.2.40 稽核修：裝備快照除 cnt 外保留長生欄位（祝福/屬性強化/鎖定不再被洗成白板）
+function _petGearPack(it) {
     let o = { id: it.id, uid: it.uid, en: it.en || 0 };
     for (let k of ['bless', 'anc', 'attr', 'lock']) { if (it[k] !== undefined && it[k] !== null && it[k] !== false) o[k] = it[k]; }
+    // 入桶前白名單化：bless/anc/attr 值不信任（raw 來源可能塞 payload 字串）
+    if (typeof _normItemNums === 'function') _normItemNums(o);
+    o.en = _petNum(o.en, 0, -1, 99, true);
+    delete o.cnt; o.junk = false; delete o.junkSince; delete o._ruleJunk; delete o._autoSellQty;
     return o;
 }
-function _petGearUnpack(g) {   // 退回背包用：還原完整欄位·cnt=1·缺 uid 補發
-    let o = Object.assign({}, g, { cnt: 1 });
-    if (!o.uid) o.uid = (typeof uid === 'function' ? uid() : 'pg' + Date.now() + Math.random().toString(36).slice(2, 6));
+function _petGearUnpack(g) {
+    // 不可 Object.assign({}, g)：完整還原的 raw 裝備帶 gems/awaken/junk 等欄位，
+    // 原樣複製回背包即把 payload 送進背包渲染。先 pack 白名單化再補 cnt。
+    let o = _petGearPack(g || {});
+    o.cnt = 1;
+    o.junk = false; delete o.junkSince; delete o._ruleJunk; delete o._autoSellQty;
+    let _inv = (typeof player !== 'undefined' && player && Array.isArray(player.inv)) ? player.inv : [];
+    if (typeof o.uid !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.uid) || _inv.some(i => i && i.uid === o.uid))
+        o.uid = (typeof uid === 'function') ? uid() : 'pg' + Date.now() + Math.random().toString(36).slice(2, 6);
     return o;
 }
 function petGearOpen(uidv, key) {   // 點按鈕 → 清單：背包同部位物品（點=裝上/替換）＋已裝備時的「卸下」
@@ -831,7 +852,7 @@ function petGearEquip(uidv, key, invUid) {
     p.eqV = _petNowStamp();   // 🕐 裝備版本戳＝最後變更（防別角色/自動存檔洗掉）
     petMarkDirty();
     if (!_petCommitMutation(snap)) return;   // 失敗＝背包與寵物一併還原
-    logSys(`<span class="text-green-300">${petDisplayName(p)} 裝上了 <b>${dd.n}${(item.en || 0) > 0 ? '+' + item.en : ''}</b>。</span>`);
+    logSys(`<span class="text-green-300">${petDisplayName(p)} 裝上了 <b>${_petEsc(dd.n)}${_petNum(item.en, 0, -1, 99, true) > 0 ? '+' + _petNum(item.en, 0, -1, 99, true) : ''}</b>。</span>`);
     let ov = document.getElementById('pet-gear-overlay'); if (ov) ov.remove();
     let _d = document.getElementById('interaction-content'); if (_d && _d.querySelector('[data-petui]')) renderPetStorageNPC(_d);
     try { renderSquadPanel(); } catch (e) {}
@@ -846,7 +867,7 @@ function petGearUnequip(uidv, key) {
     p.eqV = _petNowStamp();   // 🕐 裝備版本戳＝最後變更（卸下也算）
     petMarkDirty();
     if (!_petCommitMutation(snap)) return;
-    logSys(`<span class="text-slate-300">已卸下 ${petDisplayName(p)} 的 ${DB.items[g.id] ? DB.items[g.id].n : g.id}${(g.en || 0) > 0 ? '+' + g.en : ''}，放回背包。</span>`);
+    logSys(`<span class="text-slate-300">已卸下 ${petDisplayName(p)} 的 ${_petEsc(DB.items[g.id] ? DB.items[g.id].n : g.id)}${_petNum(g.en, 0, -1, 99, true) > 0 ? '+' + _petNum(g.en, 0, -1, 99, true) : ''}，放回背包。</span>`);
     let ov = document.getElementById('pet-gear-overlay'); if (ov) ov.remove();
     let _d = document.getElementById('interaction-content'); if (_d && _d.querySelector('[data-petui]')) renderPetStorageNPC(_d);
     try { renderSquadPanel(); } catch (e) {}

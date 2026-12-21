@@ -142,7 +142,11 @@ STAGES.push(
     // 只存角色欄位時 8 角色輪替就能繞過 72 小時。player.siegeV2CooldownUntil / s.cooldownUntil
     // 只作舊存檔遷移來源與共用桶寫入失敗時的後備；一律以三者較大值為準、永不倒退，
     // 舊制攻城整包覆寫 player.siege 也洗不掉。
+    // 宣戰當下即 claim 共用桶（siegeCooldownUntil 先寫宣戰時刻+72h＋siegeClaim 標記），
+    // 其他角色/分頁平行宣戰會被同一冷卻擋下；完成/失敗時再以結束時刻+72h 重新起算。
+    // 共用桶損壞或 claim 寫入失敗一律 fail-closed 不開放宣戰（不扣金幣），不退回角色欄位放行。
     const SHARED_KEY = 'afk_shared_daily_v1';
+    let _claimBackfillAt = 0; // tick 補寫 claim 的節流時間戳（避免每拍重讀共用桶）
     function sharedRead() {
         try {
             let raw = (typeof _lzGet === 'function') ? _lzGet(SHARED_KEY) : localStorage.getItem(SHARED_KEY);
@@ -162,6 +166,33 @@ STAGES.push(
             localStorage.setItem(SHARED_KEY, txt); return true;
         } catch (e) { return false; }
     }
+    // 宣戰 claim：扣金幣前同步重讀共用桶再寫入（confirm 期間其他分頁可能已宣戰），
+    // 寫後回讀驗 token，確認這次 claim 真的落在共用桶上。回 {ok, until} 或 {ok:false, reason}。
+    function claimSiegeCooldown(city) {
+        let o = sharedRead();
+        if (o === null) return { ok:false, reason:'攻城共用紀錄損壞，為防平行宣戰繞過 72 小時冷卻，暫不開放宣戰（未扣金幣）' };
+        let now = Date.now();
+        let existing = Math.max(num(o.siegeCooldownUntil, 0), num(player.siegeV2CooldownUntil, 0),
+            num(player.siege && player.siege.cooldownUntil, 0));
+        if (existing > now) return { ok:false, reason:'攻城v2冷卻 ' + cooldownText(existing - now) + '（全角色共用，宣戰即起算）' };
+        let until = now + COOLDOWN_MS;
+        let token = now.toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        o.siegeCooldownUntil = until;
+        o.siegeClaim = { city:city, at:now, until:until, token:token };
+        try {
+            let txt = JSON.stringify(o);
+            let wrote = (typeof _lzSet === 'function') ? !!_lzSet(SHARED_KEY, txt) : (localStorage.setItem(SHARED_KEY, txt), true);
+            if (!wrote) return { ok:false, reason:'攻城共用紀錄寫入失敗，為防平行宣戰繞過 72 小時冷卻，暫不開放宣戰（未扣金幣）' };
+        } catch (e) {
+            return { ok:false, reason:'攻城共用紀錄寫入失敗，為防平行宣戰繞過 72 小時冷卻，暫不開放宣戰（未扣金幣）' };
+        }
+        let back = sharedRead();
+        if (!back || !back.siegeClaim || back.siegeClaim.token !== token || num(back.siegeCooldownUntil, 0) < until) {
+            return { ok:false, reason:'攻城宣戰已被其他角色/分頁搶先登記（全角色共用 72 小時冷卻，未扣金幣）' };
+        }
+        player.siegeV2CooldownUntil = until;
+        return { ok:true, until:until };
+    }
     function v2CooldownUntil() {
         let s = player.siege || {};
         let o = sharedRead();
@@ -174,6 +205,7 @@ STAGES.push(
         let clan = typeof clanGetModeInfo === 'function' ? clanGetModeInfo(player) : null;
         let held = clan ? clan.castle : null;
         let s = player.siege || {};
+        if (sharedRead() === null) return { ok:false, reason:'攻城共用紀錄損壞，為防平行宣戰繞過 72 小時冷卻，暫不開放宣戰' }; // fail-closed：不退回角色欄位放行
         let remain = Math.max(0, v2CooldownUntil() - Date.now());
         if (!clan) return { ok:false, reason:'尚未加入血盟' };
         if (typeof clanCanSiege === 'function' && !clanCanSiege(player)) return { ok:false, reason:'此模式沒有可宣戰的王族盟主' };
@@ -233,7 +265,7 @@ STAGES.push(
         el.innerHTML = `<div class="flex flex-col gap-4 p-2">
             <div class="text-center text-amber-200 font-bold text-lg">宣布城戰</div>
             <div class="siege-castle-grid">${CASTLES.map(c => renderCastleChoice(c, held)).join('')}</div>
-            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程（舊制）；妖魔堡、侏儒城、奇岩城、亞丁城為攻城 v2 五階段（限時 30 分鐘、進場費 1,000,000 金幣、需 Lv.40 與 3 名傭兵、冷卻 72 小時，冷卻全角色共用保存、換角色或打舊制三城都不會洗掉），守軍與城主強度依城池遞增，亞丁城最強。</div>
+            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程（舊制）；妖魔堡、侏儒城、奇岩城、亞丁城為攻城 v2 五階段（限時 30 分鐘、進場費 1,000,000 金幣、需 Lv.40 與 3 名傭兵、冷卻 72 小時、宣戰即起算，冷卻全角色共用保存、換角色或打舊制三城都不會洗掉），守軍與城主強度依城池遞增，亞丁城最強。</div>
         </div>`;
     }
 
@@ -254,7 +286,7 @@ el.innerHTML = `<div class="flex flex-col gap-4 p-2">
                 <div class="bg-slate-800/70 border border-slate-600 rounded p-2"><div class="text-slate-400 text-xs">進場費</div><div class="text-yellow-300 font-bold">1,000,000</div></div>
                 <div class="bg-slate-800/70 border border-slate-600 rounded p-2"><div class="text-slate-400 text-xs">傭兵</div><div class="text-emerald-300 font-bold">${mercs.length} 名</div></div>
             </div>
-             <div class="bg-slate-900/70 border border-amber-700/60 rounded p-3 text-sm text-slate-300 leading-relaxed">限時 30 分鐘，依序突破城外戰線（擊破守軍 50 名）、正門、守護塔防衛線（擊破守軍 50 名）、守護塔與${esc(firstStage.cityName)}城主。${cfg? `守軍與城主強度為肯特基準 ×${cfg.mult}。`: ''}完成或失敗後進入 72 小時冷卻（全角色共用，換角色不重置）。</div><div class="grid grid-cols-2 gap-2">
+             <div class="bg-slate-900/70 border border-amber-700/60 rounded p-3 text-sm text-slate-300 leading-relaxed">限時 30 分鐘，依序突破城外戰線（擊破守軍 50 名）、正門、守護塔防衛線（擊破守軍 50 名）、守護塔與${esc(firstStage.cityName)}城主。${cfg? `守軍與城主強度為肯特基準 ×${cfg.mult}。`: ''}宣戰即起算 72 小時冷卻、完成或失敗後重新起算（全角色共用，換角色不重置）。</div><div class="grid grid-cols-2 gap-2">
                 <button class="btn py-3 bg-slate-700 hover:bg-slate-600 border-slate-500" onclick="openSiegeSelect()">返回</button>
                 <button class="btn py-3 bg-red-950 hover:bg-red-900 border-red-600 text-red-100 font-bold" onclick="siegeV2Begin('${city}')">開始攻城</button></div>
         </div>`;
@@ -488,7 +520,9 @@ let firstStage = STAGES.find(s => s.city === city);
 if (!firstStage) { alert('此城池的城戰資料尚未完成。'); return;}
 let rule = eligibility(city);
 if (!rule.ok) { alert(rule.reason); return;}
-if (!confirm(`確定提交 1,000,000 金幣並開始${castle.name}城戰嗎？`)) return;
+if (!confirm(`確定提交 1,000,000 金幣並開始${castle.name}城戰嗎？宣戰即起算全角色共用 72 小時冷卻。`)) return;
+let claim = claimSiegeCooldown(city); // 宣戰即寫共用桶標記：其他角色/分頁平行宣戰被同一冷卻擋下；損壞/寫入失敗 fail-closed、不扣金幣
+if (!claim.ok) { alert(claim.reason); return;}
 player.gold -= ENTRY_GOLD;
 let old = player.siege || {};
 let defender = typeof npcClanCastleDefender === 'function'? npcClanCastleDefender(city, player): null;
@@ -506,7 +540,7 @@ stageId:firstStage.id,stageIndex:0,
             kills:0,
             deaths:0,
             result:null,
-            cooldownUntil:v2CooldownUntil(), // 共用冷卻（含舊欄位遷移）
+            cooldownUntil:claim.until, // 宣戰即 claim 的共用冷卻（結束時 finish 再以結束時刻+72h 重新起算）
             accCdUntil:num(old.accCdUntil, 0),
             npcDefenderClanId:defender ? defender.id : null,
             entryGold:ENTRY_GOLD
@@ -636,6 +670,12 @@ else finish('win');return true;
     function tickV2() {
         let s = player.siege, timer = document.getElementById('siege-timer');
         if (!isV2(s)) return false;
+        // 更新前已宣戰、共用桶還沒有 claim 的進行中攻城：補寫宣戰時刻+72h 標記，擋其他角色平行宣戰。
+        // sharedWriteCooldown 只往大寫、不倒退；桶損壞回 false 靜默略過（不中斷進行中的攻城，finish 仍寫角色欄位）。
+        if (num(s.startedAt, 0) > 0 && Date.now() - _claimBackfillAt >= 30000) {
+            _claimBackfillAt = Date.now();
+            sharedWriteCooldown(num(s.startedAt, 0) + COOLDOWN_MS);
+        }
         let stage = stageOf(s), rem = Math.max(0, num(s.endTime, 0) - Date.now());
         if (timer) {
             let mm = Math.floor(rem / 60000), ss = Math.floor((rem % 60000) / 1000);
@@ -832,7 +872,7 @@ else finish('win');return true;
     };
 
     global.siegeV2BeginKent = beginKent;
- global.siegeV2Begin = beginSiege;global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次攻城嗎？')) finish('lose', '你已放棄本次攻城。');};global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, cityV2:CITY_V2, eligibility, v2CooldownUntil, buildUnit, buildBuilding, beginKent, beginSiege, finish}); // 四城守軍 pool 啟用（js/29 原始表 enabled:false）＋城主數值以肯特城主為基準補齊（原表僅有名稱）
+ global.siegeV2Begin = beginSiege;global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次攻城嗎？')) finish('lose', '你已放棄本次攻城。');};global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, cityV2:CITY_V2, eligibility, v2CooldownUntil, claimSiegeCooldown, buildUnit, buildBuilding, beginKent, beginSiege, finish}); // 四城守軍 pool 啟用（js/29 原始表 enabled:false）＋城主數值以肯特城主為基準補齊（原表僅有名稱）
 // ＋守軍/城主/城門/守護塔動畫 alias 登記（借既有 assets/anim，顯示名不變）。
 try {
 V2_CITY_ORDER.forEach(city => {
