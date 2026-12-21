@@ -97,7 +97,7 @@
       var html = '';
       if (info.sherine) html += '<span style="color:' + (info.sherine === 'mad' ? '#fb7185' : '#4ade80') + ';">' + (info.sherine === 'mad' ? '🔥 瘋狂席琳' : '🔮 席琳世界') + '</span>';
       if (info.mapName) html += '<span style="color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">📍 ' + esc(info.mapName) + '</span>';
-      if (info.idleText) html += '<span style="color:#cbd5e1;">' + esc(info.idleText.replace('⏱ 已掛機 ', '⏱ ')) + '</span>';
+      // 小帆指定：選角卡取消已掛機時間顯示（保留地點與席琳狀態）
       var cap = document.createElement('span');
       cap.className = 'afk-card-slotinfo';
       cap.innerHTML = html;
