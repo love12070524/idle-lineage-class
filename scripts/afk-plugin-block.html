@@ -16,7 +16,7 @@
     <script src="afk-synccompress.js"></script>
     <!-- afk-clanroster：血盟名冊瘦身——名冊只增不減（上限一萬筆），而野外 PVP 每生一個對手就整包讀改寫一次，越玩越慢。排在 synccompress 之後（它包 _lzSet，我們包 _clanWriteState，互不干擾） -->
     <script src="afk-clanroster.js"></script>
-<script src="afk-clancommon.js"></script>
+    <script src="afk-clancommon.js"></script>
     <!-- afk-allyslim：傭兵快照瘦身——傭兵是來源角色的深拷貝，隊長存檔裡每個傭兵都各帶一份廢品標記等用不到的資料（實測佔存檔三成）。包 saveGame，存檔前清空 -->
     <script src="afk-allyslim.js"></script>
     <!-- 共用基礎：自製彈窗/確認、dex/wiki 共用資料表（其他外掛依賴，排前面） -->
@@ -43,6 +43,8 @@
     <script src="afk-storage.js"></script>
     <!-- 整包備份／還原（本機檔案）：入口掛在 afk-storage 的設定選單裡，必須排在它之後 -->
     <script src="afk-fullsave.js"></script>
+    <!-- afk-saveverify：存檔驗證代碼（基礎設施、無開關）——單格匯出附 AFK-VERIFY1 尾碼、完整備份/轉移碼附 afkVerify 欄位；匯入核對，對不上擋下、舊檔無碼警告放行。必須排在 afk-fullsave 之後 -->
+    <script src="afk-saveverify.js"></script>
     <!-- 存檔空間警告：localStorage 用量 >80% 時首頁紅色警告(唯讀;與 afk-storage 同一套估算) -->
     <script src="afk-quotawarn.js"></script>
     <!-- 首頁公告卡（通用框架：檔頭 NOTICE 設成 null 就不顯示，要發公告時填一組設定即可） -->
@@ -87,7 +89,7 @@
     <script src="afk-wpnfix.js"></script>
     <!-- afk-relicvariant：「怪名的裝備名」那批遺物的物品說明，適用職業照實際穿戴規則顯示（包 buildItemDescHTML）；職業規則 AFK_EQUIP_CLASS 也給掉落查詢／小百科用 -->
     <script src="afk-relicvariant.js"></script>
-    <!-- 快速強化目標上限 +12→+15（包 buildQuickEnhanceHeader 補下拉選項） -->
+    <!-- 快速強化目標到目前上限 +20（飾品實際 +10）＋同名稱一起強化 -->
     <script src="afk-enhtarget.js"></script>
     <!-- 試煉重複挑戰：已完成的職業試煉可重置再刷（包 trialQHTML/build50TrialHTML） -->
     <script src="afk-retrial.js"></script>
@@ -96,7 +98,6 @@
     <!-- 詛咒卷軸一鍵弱化＋補回滿強化裝備的入口（包 openModal，批次呼叫 executeCurseDeEnhance） -->
     <!-- 防手滑賣掉裝備：①物品視窗剛開的 450ms 不吃點擊（雙擊裝備失手時第二下會打在販賣上）②賣好裝備前先問；排在 afk-cursebatch 之後＝在最外層包 openModal -->
     <script src="afk-sellguard.js"></script>
-    <!-- 所有物品雙擊/雙點:背包使用·裝備、已裝備脫下(事件捕獲接管,補齊裝備欄/裝備視窗與 etc 道具;排在 sellguard 後) -->
     <script src="afk-dbltap.js"></script>
     <!-- 手機戰鬥框下方鏡射整條狀態欄：必須排在 afk-trackinfo 之後（要含它補的追蹤／龍裔／血盟／套裝那幾格） -->
     <script src="afk-battlebuffs.js"></script>
@@ -122,6 +123,8 @@
     <script src="afk-whbatch.js"></script>
     <!-- afk-enhcap：強化上限 武器/防具+20 飾品+10 遺物+20 -->
     <script src="afk-enhcap.js"></script>
+    <!-- afk-enhdesc：裝備說明顯示強化後目前總值（包 buildItemDescHTML） -->
+    <script src="afk-enhdesc.js"></script>
     <!-- afk-rebirth：100級轉生系統（上限10轉） -->
     <script src="afk-rebirth.js"></script>
     <!-- afk-ancscroll：賦予武器強化卷軸（遠古/太初/永恆/不朽/祝福/詛咒，全怪物1%掉落） -->
@@ -134,56 +137,84 @@
     <script src="afk-hotspot.js"></script>
     <script src="afk-achieve.js"></script>
     <script src="afk-tower.js"></script>
+    <script src="afk-domtower.js"></script>
     <script src="afk-gems.js"></script>
-<script src="afk-bossmorph2.js"></script>
-<script src="afk-polynolimit.js"></script>
+    <!-- afk-remup：遺骸升級（伊奧入口，上限+20） -->
+    <script src="afk-remup.js"></script>
+    <script src="afk-allsell.js"></script>
+    <!-- afk-partyshare：所有補助技能隊伍共享＋生命的祝福補全隊 -->
+    <script src="afk-partyshare.js"></script>
+    <!-- afk-exprate：全模式經驗 ×10 -->
+    <script src="afk-exprate.js"></script>
+    <!-- afk-mercequip：隊伍傭兵長按換裝 -->
+    <script src="afk-mercequip.js"></script>
+    <!-- afk-tabresize：背包分頁按鈕框上下拖曳縮放 -->
+    <script src="afk-tabresize.js"></script>
+    <!-- afk-clannpc：血盟NPC常駐顯示 -->
+    <script src="afk-clannpc.js"></script>
     <script src="afk-summoncap.js"></script>
     <script src="afk-relics2.js"></script>
-    <script src="afk-relics3.js"></script>
+<script src="afk-relics3.js"></script>
+    <!-- afk-relicrate：全區遺物掉落機率 ×5 -->
+    <script src="afk-relicrate.js"></script>
+    <!-- afk-relicstat：全部遺物屬性 ×2（顯示文字同步） -->
+    <script src="afk-relicstat.js"></script>
     <script src="afk-mobileperf.js"></script>
     <script src="afk-mobileux.js"></script>
     <script src="afk-extras.js"></script>
     <script src="afk-battlefx.js"></script>
+    <!-- afk-nogoldicon：戰鬥畫面掉落金幣黃點不顯示 -->
+    <script src="afk-nogoldicon.js"></script>
     <script src="afk-battleframe.js"></script>
     <script src="afk-polyimg.js"></script>
+<script src="afk-polydex.js"></script>
+<script src="afk-polyextra.js"></script>
+<script src="afk-polynolimit.js"></script>
+    <script src="afk-summonsize.js"></script>
+    <!-- afk-hastepot：二段紫+66%／三段金+100%加速藥水（雜貨商人販售） -->
+    <script src="afk-hastepot.js"></script>
     <script src="afk-allycap.js"></script>
     <script src="afk-hpbar.js"></script>
     <script src="afk-title.js"></script>
     <script src="afk-mobimgfix.js"></script>
     <script src="afk-admin.js"></script>
-<script src="afk-framesize.js"></script>
-<script src="afk-allypoly.js"></script>
+    <script src="afk-framesize.js"></script>
 <script src="afk-statcap.js"></script>
-    <script src="afk-extras2.js"></script>
-    <!-- 2026-12-20 新增玩法：每日任務/轉蛋/套裝收集/競技場/深海遺跡/離線沙漏 -->
-    <script src="afk-daily.js"></script>
-    <script src="afk-gacha.js"></script>
-    <script src="afk-setbonus.js"></script>
-    <script src="afk-arena.js"></script>
-    <script src="afk-deepsea.js"></script>
-    <script src="afk-lava.js"></script>
-    <script src="afk-ice.js"></script>
+<script src="afk-allypoly.js"></script>
+    <!-- 迷你遊戲（我方自製） -->
+<script src="afk-extras2.js"></script>
+<script src="afk-daily.js"></script>
+<script src="afk-gacha.js"></script>
+<script src="afk-setbonus.js"></script>
+<script src="afk-arena.js"></script>
+<script src="afk-deepsea.js"></script>
+<script src="afk-lava.js"></script>
+<script src="afk-ice.js"></script>
+<script src="afk-storm.js"></script>
+<script src="afk-crypt.js"></script>
+<script src="afk-desert.js"></script>
 <script src="afk-monskin.js"></script>
 <script src="afk-bossfx.js"></script>
 <script src="afk-mobdex.js"></script>
 <script src="afk-wbskin.js"></script>
 <script src="afk-townbg.js"></script>
 <script src="afk-skillskin.js"></script>
-    <script src="afk-awaken.js"></script>
-    <script src="afk-dye.js"></script>
-    <script src="afk-mercs2.js"></script>
-    <script src="afk-expboost.js"></script>
-    <script src="afk-hourglass.js"></script>
-    <script src="afk-skilltree.js"></script>
-    <script src="afk-hub.js"></script>
-    <!-- 迷你遊戲（我方自製） -->
+<script src="afk-awaken.js"></script>
+<script src="afk-dye.js"></script>
+<script src="afk-mercs2.js"></script>
+<script src="afk-expboost.js"></script>
+<script src="afk-hourglass.js"></script>
+<script src="afk-skilltree.js"></script>
+<script src="afk-hub.js"></script>
     <script src="afk-dograce.js"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
     <script src="afk-pwa.js"></script>
-<script src="afk-settingsui.js"></script>
+    <script src="afk-settingsui.js"></script>
     <script src="afk-sw.js"></script>
     <script src="afk-syncinfo.js"></script>
     <script src="afk-analytics.js"></script>
+    <!-- afk-castles：四城開放+統一城堡 -->
+    <script src="afk-castles.js"></script>
     <script src="afk-skin.js"></script>
 <script src="afk-mainframe.js"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
