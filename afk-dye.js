@@ -64,7 +64,13 @@ if (coins() < COST) {
 if (typeof logSys === 'function') logSys('<span class="text-red-400">惡搞幣不足（需要 50）</span>');
 return;
 }
-if (typeof window.pandoraAdjustSharedDiamonds === 'function') window.pandoraAdjustSharedDiamonds(-COST);
+// 扣幣成功才染色：幣桶損壞/忙碌/API 不在時回非 ok，舊寫法不查回傳 → 免費染色。
+var pay = (typeof window.pandoraAdjustSharedDiamonds === 'function') ? window.pandoraAdjustSharedDiamonds(-COST) : null;
+if (!pay || !pay.ok) {
+if (typeof logSys === 'function') logSys('<span class="text-red-400">染色失敗：惡搞幣扣款未成功（' + (pay && pay.busy ? '資料忙碌，請稍後再試' : '惡搞幣資料異常或不足') + '），未變更顏色。</span>');
+refresh();
+return;
+}
 it.dye = c.id;
 } else {
 delete it.dye;

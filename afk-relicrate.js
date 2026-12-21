@@ -45,6 +45,25 @@ var id = pool[Math.floor(Math.random() * pool.length)];
 if (typeof gainItem === 'function') gainItem(id, 1);
 if (typeof logSys === 'function' && DB.items[id]) logSys('<span class="text-yellow-300">✨ 遺物掉落：' + DB.items[id].n + '！</span>');
 }
+// 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+// 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+ function coreNoReward(mob) {
+ try {
+ if (!mob) return false;
+ var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+ if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+ var name = mob._afkOrigName || mob.n;
+ if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+ typeof state !== 'undefined' && state && state.antharas) {
+ if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+ if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+ return Number(player.antharasClearDay) === antharasDayKey();
+ }
+ return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+ }
+ } catch (e) { return true; }
+ return false;
+ }
 function init() {
 var total = 0;
 if (typeof MOB_DROPS !== 'undefined') total += boostTable(MOB_DROPS);
@@ -56,7 +75,9 @@ if (typeof MEM_DROPS !== 'undefined') total += boostTable(MEM_DROPS);
 if (typeof window.playerNpcRelicDrop === 'function' && !window.playerNpcRelicDrop.__afkRelicRate) {
 var origNpc = window.playerNpcRelicDrop;
 window.playerNpcRelicDrop = function (mob) {
-for (var i = 0; i < MULT; i++) origNpc.call(this, mob);
+// 核心不發獎死亡（軍王之室小怪白目玩家）只保留核心原本 1 次判定，外掛補的 ×5 不發
+var times = coreNoReward(mob) ? 1 : MULT;
+for (var i = 0; i < times; i++) origNpc.call(this, mob);
 };
 window.playerNpcRelicDrop.__afkRelicRate = true;
 }
@@ -65,9 +86,10 @@ var origKill = window.killMob;
 window.killMob = function (idx) {
 var mob = (typeof mapState !== 'undefined' && mapState.mobs && mapState.mobs[idx]) || null; // ⚠ 全域 mobs 不存在:舊寫法 mob 恆 null,×5 補判定從未觸發(2026-12-21 實測修正)
 var wasDead = mob && mob._dead;
+var noReward = coreNoReward(mob);
 var r = origKill.apply(this, arguments);
 try {
-if (mob && !wasDead && mob._dead && !mob._infernoReviveAt && !mob._infernoNoReward && mob.race !== '建築') {
+if (mob && !wasDead && mob._dead && !noReward && !mob._infernoReviveAt && !mob._infernoNoReward && mob.race !== '建築') {
 if (mob._afkElite) { if (Math.random() < topUpP(0.01)) dropFromPool(POOLS.elite); }
 else if (mob.boss) {
 if (typeof infernoActive === 'function' && infernoActive()) { if (Math.random() < topUpP(0.05)) dropFromPool(POOLS.inferno); }

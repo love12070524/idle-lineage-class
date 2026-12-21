@@ -62,7 +62,14 @@ if (coins() < COST) {
 if (typeof logSys === 'function') logSys('<span class="text-red-400">惡搞幣不足（需要 300）</span>');
 return;
 }
-if (typeof window.pandoraAdjustSharedDiamonds === 'function') window.pandoraAdjustSharedDiamonds(-COST);
+// 扣幣成功才給詞綴：幣桶損壞/忙碌/API 不在時 pandoraAdjustSharedDiamonds 回非 ok，
+// 舊寫法不查回傳 → 幣沒扣到也免費覺醒/重洗。
+var pay = (typeof window.pandoraAdjustSharedDiamonds === 'function') ? window.pandoraAdjustSharedDiamonds(-COST) : null;
+if (!pay || !pay.ok) {
+if (typeof logSys === 'function') logSys('<span class="text-red-400">覺醒失敗：惡搞幣扣款未成功（' + (pay && pay.busy ? '資料忙碌，請稍後再試' : '惡搞幣資料異常或不足') + '），未給予詞綴。</span>');
+refresh();
+return;
+}
 var pick = POOL[Math.floor(Math.random() * POOL.length)];
 it.awaken = { id: pick.id, n: pick.n };
 if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">⚔ 覺醒：' + esc(wpnName(it)) + ' +' + enNum(it) + ' 獲得「' + esc(pick.n) + '」</span>');

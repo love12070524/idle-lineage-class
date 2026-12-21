@@ -82,9 +82,36 @@ var o = JSON.parse(raw);
 return (o && typeof o === 'object') ? o : {};
 } catch (e) { return null; } // 桶損壞回 null：呼叫端 fail-closed，不退回角色欄位重開刷幣
 }
-function sharedWrite(o) {
+
+// 雙分頁競態合併:寫入前重讀最新桶,三方合併(base=本次操作開始時讀到的桶,
+// mine=我要寫的,cur=此刻最新)。我沒改的欄位用 cur(不洗掉另一分頁剛記的次/冷卻),
+// 另一邊沒改的用 mine(含退回刪除);兩邊都改同一欄位取較嚴格值(次數/冷卻取大、
+// 日期取較晚、我的退回遇上別人的新記次保留別人的)。單分頁行為與舊版相同。
+function sharedClone(o) { try { return JSON.parse(JSON.stringify(o || {})); } catch (e) { return {}; } }
+function sharedDayVal(v) { var m = String(v || '').match(/^(\d+)-(\d+)-(\d+)$/); return m ? (+m[1]) * 372 + (+m[2]) * 31 + (+m[3]) : null; }
+function sharedEq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+function sharedMerge3(base, mine, cur) {
+var out = {}, keys = {};
+[base, mine, cur].forEach(function (o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { keys[k] = 1; }); });
+Object.keys(keys).forEach(function (k) {
+var b = base ? base[k] : undefined, m = mine ? mine[k] : undefined, c = cur ? cur[k] : undefined;
+if (sharedEq(m, b)) { if (c !== undefined) out[k] = c; return; }
+if (sharedEq(c, b)) { if (m !== undefined) out[k] = m; return; }
+if (m === undefined) { out[k] = c; return; }
+if (c === undefined) { out[k] = m; return; }
+if (m && c && typeof m === 'object' && typeof c === 'object' && !Array.isArray(m) && !Array.isArray(c)) { out[k] = sharedMerge3((b && typeof b === 'object') ? b : {}, m, c); return; }
+if (typeof m === 'number' && typeof c === 'number') { out[k] = Math.max(m, c); return; }
+var md = sharedDayVal(m), cd = sharedDayVal(c);
+if (md !== null && cd !== null) { out[k] = md >= cd ? m : c; return; }
+out[k] = c;
+});
+return out;
+}
+function sharedWrite(o, base) {
+var cur = sharedRead();
+if (cur === null) return false; // 桶損壞不覆寫,避免洗掉其他功能的紀錄
 try {
-var txt = JSON.stringify(o);
+var txt = JSON.stringify(sharedMerge3(base || {}, o, cur));
 if (typeof _lzSet === 'function') return !!_lzSet(SHARED_KEY, txt);
 localStorage.setItem(SHARED_KEY, txt); return true;
 } catch (e) { return false; }
@@ -104,10 +131,12 @@ function attemptedToday(tierIdx) { return sharedDayOf('arenaAttemptDay', tierIdx
 function markSharedDay(field, tierIdx, legacyField) {
 var o = sharedRead();
 if (o === null) return false;
+var base = sharedClone(o);
 if (!o[field] || typeof o[field] !== 'object') o[field] = {};
 var prev = o[field][tierIdx];
 o[field][tierIdx] = dayKey();
-if (!sharedWrite(o)) { // 寫入失敗：角色欄位後備（至少本角色擋住），並回報失敗讓進場端擋下
+var back = sharedWrite(o, base) ? sharedRead() : null; // 寫後回讀驗記次真的落在桶上(雙分頁競態下被洗掉就擋下進場)
+if (!back || !back[field] || back[field][tierIdx] !== dayKey()) { // 寫入失敗：角色欄位後備（至少本角色擋住），並回報失敗讓進場端擋下
 if (player) { if (!player[legacyField] || typeof player[legacyField] !== 'object') player[legacyField] = {}; player[legacyField][tierIdx] = dayKey(); }
 return false;
 }
@@ -117,9 +146,10 @@ return prev; // 成功回傳記次前的值（undefined/舊日期），進場失
 function unmarkSharedDay(field, tierIdx, prev) {
 if (prev === dayKey()) return; // 原本就是今日已記次（續戰），不退
 var o = sharedRead(); if (o === null) return;
+var base = sharedClone(o);
 if (!o[field] || typeof o[field] !== 'object') o[field] = {};
 if (prev === undefined || prev === null) delete o[field][tierIdx]; else o[field][tierIdx] = prev;
-sharedWrite(o);
+sharedWrite(o, base); // 合併寫入:退回只退自己的記次,不洗掉另一分頁同時記的其他欄位/記次
 try { if (field === 'arenaAttemptDay' && player && player.afkArenaAttemptDay) delete player.afkArenaAttemptDay[tierIdx]; } catch (e) {}
 }
 function markClaimed(tierIdx) { markSharedDay('arenaRewardDay', tierIdx, 'afkArenaRewardDay'); }

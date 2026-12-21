@@ -37,6 +37,25 @@
     list.sort(function (a, b) { return (a.lv || 0) - (b.lv || 0); });
     return list;
   }
+  // 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+  // 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+   function coreNoReward(mob) {
+   try {
+   if (!mob) return false;
+   var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+   if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+   var name = mob._afkOrigName || mob.n;
+   if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+   typeof state !== 'undefined' && state && state.antharas) {
+   if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+   if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+   return Number(player.antharasClearDay) === antharasDayKey();
+   }
+   return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+   }
+   } catch (e) { return true; }
+   return false;
+   }
   // 擊殺記錄
   if (typeof killMob === 'function' && !killMob._afkMobDex) {
     var origKill = killMob;
@@ -44,12 +63,13 @@
       var m = null;
       try { m = (typeof mapState !== 'undefined' && mapState.mobs) ? mapState.mobs[idx] : null; } catch (e) {}
       var wasDead = !m || !!m._dead;
+      var noReward = coreNoReward(m);
       var r = origKill(idx, opts);
       try {
         // 只記真的擊殺的真實物種:煉獄衍生怪(_infernoNoReward)不計;改名怪以原名計
         // (_afkOrigName),無原名且不在 DB.mobs 的名字(世界王・/支配的/PVP 卡名)不計。
         var _dexName = m && (m._afkOrigName || m.n);
-        if (m && !wasDead && m._dead && !m._infernoReviveAt && _dexName && player && player.cls && m.race !== '建築' &&
+        if (m && !wasDead && m._dead && !noReward && !m._infernoReviveAt && _dexName && player && player.cls && m.race !== '建築' &&
             !m._infernoNoReward && mobNames()[_dexName]) {
           var d = dex();
           var before = bonus();

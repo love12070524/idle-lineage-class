@@ -24,6 +24,10 @@
  *      🚨 絕不檢查 keys 裡裝什麼(有沒有角色存檔、key 叫什麼):認得內容就是對上游存檔格式
  *      做假設,作者改個名字就會把所有合法備份檔擋在門外,而且是在玩家換裝置時才爆。
  *   ③ 只移除不在備份包內的遊戲前綴殘鍵再原樣寫回(不用 clear(),不碰其他 origin 資料);
+ *      確認框揭露將寫入/刪除的鍵類別與數量(角色格數/共用每日桶內容摘要/離線錨點/
+ *      外掛開關/刪除量),刪除角色格或刪除量異常時加強警告——只列角色清單看不出
+ *      「備份只放 1 格、還原刪掉其他 15 格」或夾帶偽造共用桶/錨點。暫時性鎖定/
+ *      工作階段鍵(claim 鎖/交易鎖等)不打包、不還原、不刪除,保留現況。
  *      移除/寫入/驗證任一失敗立刻停手並明講要用備份檔救回來,絕不報假成功。
  *      在途的背景壓縮不會來搗亂:worker 回來時會比對 _lsGet(key) 是不是它記得的原值
  *      (js/00-data.js:136),鍵被移除或已被新值覆蓋都對不上 → 自己 return 不寫。
@@ -86,6 +90,118 @@
   var GAME_KEY_RE = /^(lineage_idle_|lineage_vfx_|fb5_|afk_|afk[A-Z]|dograce(_|$))/;
   function isGameKey(k) { return typeof k === 'string' && GAME_KEY_RE.test(k); }
 
+  // 🔒 暫時性鍵白名單排除:結算 claim 鎖/工作階段/交易鎖是「此刻誰在用」的即時狀態,
+  //    不是進度。還原舊備份把它們原樣寫回會用過期鎖擋住結算/登入;還原時把它們當殘鍵
+  //    刪掉又可能放行另一分頁重複結算。這類鍵一律不打包、不還原、不刪除,保留現況。
+  var TRANSIENT_KEY_RE = /(^afk_offline_claim_\d+$|^fb5_active_role_sessions_v1$|_lock$)/;
+  function isTransientKey(k) { return typeof k === 'string' && TRANSIENT_KEY_RE.test(k); }
+
+  // ── 還原揭露:確認框要講清「將寫入/刪除哪些類別、各多少」 ──────────────
+  // 只為揭露而分類,不作驗證門檻:認不得的鍵歸「其他遊戲資料」照原樣還原並揭露數量
+  // (維持檔頭②不對上游鍵名做假設的原則;新功能新鍵不會被擋,只會被如實揭露)。
+  var KEY_CATS = [
+    ['slot', '角色存檔格'],
+    ['slotBak', '角色存檔備份/舊存檔'],
+    ['shared', '共用資料（倉庫/圖鑑/寵物/血盟/惡搞幣等）'],
+    ['sharedDaily', '共用每日紀錄（競技場/世界王/攻城冷卻）'],
+    ['offline', '離線錨點/紀錄'],
+    ['toggle', '外掛開關'],
+    ['settings', '設定/顯示'],
+    ['other', '其他遊戲資料']
+  ];
+  function classifyKey(k) {
+    if (/^lineage_idle_save_\d+$/.test(k)) return 'slot';
+    if (/^lineage_idle_save(_\d+_bak)?$/.test(k)) return 'slotBak';
+    if (k === 'afk_shared_daily_v1') return 'sharedDaily';
+    if (/^(afk_ts_|afk_map_|afk_pride_|afk_obl_|afk_hist_\d|lineage_idle_offline)/.test(k)) return 'offline';
+    if (/^afk_toggle_/.test(k)) return 'toggle';
+    if (/^(lineage_idle_(warehouse|carddex|equipdex|miscdex|relicdex|antharas_points|autosell_global)|fb5_(pet_roster|clan_state|mercenary_employment|pandora_relic_market|deleted_role_guards|merc_exp_ledger)|afk_clan_common)/.test(k)) return 'shared';
+    if (/^(lineage_vfx_|fb5_(bgm|sfx)$|afk_(ps_|hist_prefs|mobname_mode|display_reset|nobanner|wh_invfold|training_hud)|afk[A-Z]|dograce(_|$))/.test(k)) return 'settings';
+    return 'other';
+  }
+  function summarizeKeys(names) {
+    var byCat = {}, slots = [];
+    names.forEach(function (k) {
+      var c = classifyKey(k);
+      byCat[c] = (byCat[c] || 0) + 1;
+      var m = k.match(/^lineage_idle_save_(\d+)$/);
+      if (m && slots.indexOf(Number(m[1])) < 0) slots.push(Number(m[1]));
+    });
+    slots.sort(function (a, b) { return a - b; });
+    return { total: names.length, byCat: byCat, slots: slots };
+  }
+  function catLine(sum) {
+    var parts = [];
+    KEY_CATS.forEach(function (c) {
+      var n = sum.byCat[c[0]] || 0;
+      if (!n) return;
+      if (c[0] === 'slot') parts.push(c[1] + ' ' + sum.slots.length + ' 格（存檔 ' + sum.slots.join('、') + '）');
+      else parts.push(c[1] + ' ' + n + ' 個');
+    });
+    return parts.length ? parts.join('、') : '（無）';
+  }
+  // 共用每日桶內容摘要(只為揭露:偽造/清空的桶要在確認框看得出來)。
+  function sharedDailySummary(raw) {
+    try {
+      var txt = raw;
+      if (txt.slice(0, 4) === 'LZ1:' && window.LZString) txt = LZString.decompressFromUTF16(txt.slice(4));
+      var o = JSON.parse(txt);
+      if (!o || typeof o !== 'object') throw new Error('bad');
+      var bits = [];
+      var days = function (bag) {
+        if (!bag || typeof bag !== 'object') return '';
+        return Object.keys(bag).sort().map(function (t) { return '第' + t + '級=' + bag[t]; }).join('、');
+      };
+      if (days(o.arenaAttemptDay)) bits.push('競技場挑戰日 ' + days(o.arenaAttemptDay));
+      if (days(o.arenaRewardDay)) bits.push('競技場領獎日 ' + days(o.arenaRewardDay));
+      if (o.worldBossDay) bits.push('世界王挑戰日 ' + o.worldBossDay);
+      if (Number(o.siegeCooldownUntil) > 0) bits.push('攻城冷卻至 ' + new Date(Number(o.siegeCooldownUntil)).toLocaleString('zh-TW'));
+      return bits.length ? bits.join('；') : '（桶是空的，還原後每日次數/冷卻紀錄等同歸零）';
+    } catch (e) { return '（內容無法辨識，將照原樣寫入）'; }
+  }
+  // 產生揭露文字:packKeys=備份包鍵值物件,currentNames=這台裝置現有遊戲鍵名清單。
+  function restoreDisclosure(pack, currentNames) {
+    var packNames = Object.keys(pack.keys);
+    var inPack = {};
+    packNames.forEach(function (k) { inPack[k] = true; });
+    var deleteNames = (currentNames || []).filter(function (k) { return !inPack[k]; });
+    var ps = summarizeKeys(packNames), ds = summarizeKeys(deleteNames), cs = summarizeKeys(currentNames || []);
+    var deletedSlots = cs.slots.filter(function (s) { return ps.slots.indexOf(s) < 0; });
+    var lines = [];
+    lines.push('將寫入 ' + ps.total + ' 個資料鍵：' + catLine(ps));
+    lines.push('將刪除這台裝置現有、但備份裡沒有的 ' + ds.total + ' 個鍵：' + catLine(ds));
+    if (deletedSlots.length) {
+      var strong = (ps.slots.length <= 1 && cs.slots.length >= 4) || deletedSlots.length >= 3;
+      lines.push((strong ? '‼️ 特別注意：' : '⚠️ 注意：') + '備份只有 ' + ps.slots.length + ' 格角色，這台裝置有 '
+        + cs.slots.length + ' 格，還原會刪掉另外 ' + deletedSlots.length + ' 格角色（存檔 '
+        + deletedSlots.join('、') + '），刪掉的角色無法復原。');
+    }
+    if (ds.total >= 10 && ds.total > ps.total) {
+      lines.push('⚠️ 注意：要刪除的鍵（' + ds.total + ' 個）比要寫入的（' + ps.total + ' 個）還多，這份備份可能不是完整備份，請確認選對檔案。');
+    }
+    if (inPack['afk_shared_daily_v1']) {
+      lines.push('⚠️ 備份包含共用每日紀錄，還原後競技場/世界王每日次數與攻城冷卻以備份內容為準：'
+        + sharedDailySummary(String(pack.keys['afk_shared_daily_v1'] || '')));
+    } else if ((currentNames || []).indexOf('afk_shared_daily_v1') >= 0) {
+      lines.push('⚠️ 備份沒有共用每日紀錄，還原會刪掉這台裝置的競技場/世界王每日次數與攻城冷卻紀錄（等同歸零）。');
+    }
+    var anchors = packNames.filter(function (k) { return /^afk_ts_\d+$/.test(k); });
+    if (anchors.length) {
+      var times = anchors.map(function (k) { return Number(pack.keys[k]) || 0; }).filter(function (t) { return t > 0; });
+      var whenTxt = times.length ? '（最早 ' + new Date(Math.min.apply(null, times)).toLocaleString('zh-TW') + '）' : '';
+      lines.push('⚠️ 備份包含離線時間錨點 ' + anchors.length + ' 個' + whenTxt + '，還原後離線收益會從備份的錨點時間起算。');
+      if (times.length && Math.max.apply(null, times) > Date.now() + 3600000) {
+        lines.push('‼️ 特別注意：備份的離線錨點時間在未來，這份備份的錨點可能被改過。');
+      }
+    } else if ((currentNames || []).some(function (k) { return /^afk_ts_\d+$/.test(k); })) {
+      lines.push('⚠️ 備份沒有離線時間錨點，還原會刪掉這台裝置的離線錨點（尚未結算的離線時間會消失）。');
+    }
+    if (ps.byCat.toggle) lines.push('⚠️ 備份包含外掛開關 ' + ps.byCat.toggle + ' 個，還原後外掛開關會變成備份時的設定。');
+    if (ps.byCat.other) lines.push('備份包含其他遊戲資料 ' + ps.byCat.other + ' 個（無法分類，將照原樣寫入）。');
+    if (pack._transientDropped) lines.push('備份裡的暫時性鎖定/工作階段鍵 ' + pack._transientDropped + ' 個不還原、也不刪除這台裝置現有的。');
+    return { lines: lines, write: ps, remove: ds, deletedSlots: deletedSlots };
+  }
+
   // 🖥️ 桌面版資料在 FS(window.fableStore),核心只保證 get/set/remove/has/sign,
   //    **沒有列舉介面**。舊寫法猜 keys/list/all/entries/getAll/dump 任一介面,猜不到就
   //    只剩 localStorage 的舊鍵 → 快照/打包靜默漏掉桌面存檔,還原回滾還報成功。
@@ -103,7 +219,7 @@
     // 列舉失敗(隱私模式/配額異常)必須拋錯:吞掉錯誤回空清單＝打包出一份空備份還報成功。
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i);
-      if (k && isGameKey(k) && out.indexOf(k) < 0) out.push(k);
+      if (k && isGameKey(k) && !isTransientKey(k) && out.indexOf(k) < 0) out.push(k);
     }
     return out;
   }
@@ -281,9 +397,15 @@
     if (!names.length || (d.keyCount != null && d.keyCount !== names.length)) return { ok: false, err: '備份檔不完整，請重新匯出一份。' };
     for (var i = 0; i < names.length; i++) if (typeof keys[names[i]] !== 'string') return { ok: false, err: '備份檔不完整，請重新匯出一份。' };
     // 舊版整包備份可能混入同 origin 其他工具的鍵:還原時只寫遊戲前綴鍵,其餘一律不碰。
-    var gameKeys = {};
-    names.forEach(function (k) { if (isGameKey(k)) gameKeys[k] = keys[k]; });
+    // 暫時性鎖定/工作階段鍵同樣不還原(見 isTransientKey),數量留給確認框揭露。
+    var gameKeys = {}, transientDropped = 0;
+    names.forEach(function (k) {
+      if (!isGameKey(k)) return;
+      if (isTransientKey(k)) { transientDropped++; return; }
+      gameKeys[k] = keys[k];
+    });
     if (!Object.keys(gameKeys).length) return { ok: false, err: '備份檔裡沒有遊戲存檔資料，請重新匯出一份。' };
+    d._transientDropped = transientDropped;
     d.keys = gameKeys;
     d.keyCount = Object.keys(gameKeys).length;
     return { ok: true, pack: d };
@@ -301,7 +423,7 @@
   // 再原樣寫回並逐鍵驗證,最後確認沒有殘留遊戲鍵。任一步失敗回 ok:false,絕不假成功。
   // 不用 localStorage.clear():同 origin 其他工具的資料必須原封不動。
   function writeAll(keys, alsoRemove) {
-    var names = Object.keys(keys).filter(isGameKey), i, k;
+    var names = Object.keys(keys).filter(function (k) { return isGameKey(k) && !isTransientKey(k); }), i, k;
     if (names.length !== Object.keys(keys).length) return { ok: false, err: '備份包含非遊戲資料鍵' };
     _applying = true;
     try {
@@ -310,7 +432,7 @@
         lsKeys().forEach(function (rk) { if (!Object.prototype.hasOwnProperty.call(keys, rk)) removeSet[rk] = true; });
       } catch (e) { return { ok: false, err: '列舉現有資料失敗：' + (e && e.message || e) }; }
       if (alsoRemove) Object.keys(alsoRemove).forEach(function (rk) {
-        if (isGameKey(rk) && !Object.prototype.hasOwnProperty.call(keys, rk)) removeSet[rk] = true;
+        if (isGameKey(rk) && !isTransientKey(rk) && !Object.prototype.hasOwnProperty.call(keys, rk)) removeSet[rk] = true;
       });
       var removeNames = Object.keys(removeSet);
       for (i = 0; i < removeNames.length; i++) {
@@ -400,8 +522,15 @@
     // ⚠️ AFK_UI.confirm 會把 message 先 esc() 再把 \n 換成 <br>(afk-ui.js) → 塞 HTML 標籤會被當文字印出來,
     //    要條列只能用純文字編號。
     var chars = packCharacterList(pack);
+    // 揭露將寫入/刪除的鍵類別與數量(角色格數/共用桶/離線錨點/外掛開關/刪除量):
+    // 只列角色清單看不出「備份只放 1 格、還原刪掉其他 15 格」或夾帶偽造共用桶/錨點。
+    // 列舉現有鍵失敗(桌面版/隱私模式)就中止,不在看不清刪除範圍時讓玩家確認。
+    var disclosure;
+    try { disclosure = restoreDisclosure(pack, lsKeys()); }
+    catch (e) { note('❌ 無法列舉這台裝置現有的資料，未還原任何資料。（' + (e && e.message || e) + '）', true); return; }
     ask('備份檔：' + when + '\n\n備份檔中的角色：\n' + (chars.length ? chars.join('\n') : '（沒有角色存檔）')
-      + '\n\n1. 請確認已關閉其他遊戲分頁。\n2. 這台裝置原本的紀錄將被覆蓋。\n3. 還原失敗會自動回滾到目前的資料。',
+      + '\n\n還原範圍：\n' + disclosure.lines.join('\n')
+      + '\n\n1. 請確認已關閉其他遊戲分頁。\n2. 這台裝置原本的紀錄將被覆蓋，上面列出的刪除鍵會被刪掉。\n3. 還原失敗會自動回滾到目前的資料。\n4. 不確定就先取消，用上面的「匯出備份」把目前資料存一份再還原。',
       function () { runApply(pack); });
   }
 
@@ -609,6 +738,7 @@
     (document.head || document.documentElement).appendChild(s);
   }
 
+  window.AFK_FULLSAVE = { validate: validate, classifyKey: classifyKey, restoreDisclosure: restoreDisclosure, isTransientKey: isTransientKey };
   function init() {
     window.AFK_SETTINGS = window.AFK_SETTINGS || { _items: [], add: function (it) { this._items.push(it); } };
     AFK_SETTINGS.add({ label: '💾 完整資料匯入／匯出（轉移碼）', onClick: openModal });

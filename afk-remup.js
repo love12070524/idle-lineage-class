@@ -177,8 +177,28 @@
 })();
 /* 瘋狂席琳模式:全怪物 0.01% 掉煉獄碎片(遺骸升級材料) */
 (function(){var _k=window.killMob;if(typeof _k!=='function')return;
-window.killMob=function(idx){var mob=(idx&&typeof idx==='object')?idx:((typeof mapState!=='undefined'&&mapState.mobs)?mapState.mobs[idx]:null); /* killMob 傳 idx 不是 mob（舊寫法碎片 0.01% 從未掉） */ var wasDead=!mob||!!mob._dead; var r=_k.apply(this,arguments);
-try{if(mob&&!wasDead&&mob._dead && !mob._infernoReviveAt&&!mob._infernoNoReward&&mob._sherineMad&&typeof gainItem==='function'&&Math.random()<0.0001){
+// 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+// 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+ function coreNoReward(mob) {
+ try {
+ if (!mob) return false;
+ var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+ if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+ var name = mob._afkOrigName || mob.n;
+ if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+ typeof state !== 'undefined' && state && state.antharas) {
+ if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+ if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+ return Number(player.antharasClearDay) === antharasDayKey();
+ }
+ return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+ }
+ } catch (e) { return true; }
+ return false;
+ }
+
+window.killMob=function(idx){var mob=(idx&&typeof idx==='object')?idx:((typeof mapState!=='undefined'&&mapState.mobs)?mapState.mobs[idx]:null); /* killMob 傳 idx 不是 mob（舊寫法碎片 0.01% 從未掉） */ var wasDead=!mob||!!mob._dead; var noReward=coreNoReward(mob); var r=_k.apply(this,arguments);
+try{if(mob&&!wasDead&&mob._dead && !noReward && !mob._infernoReviveAt&&!mob._infernoNoReward&&mob._sherineMad&&typeof gainItem==='function'&&Math.random()<0.0001){
 if(typeof DB!=='undefined'&&DB.items&&!DB.items.afk_inferno_shard)DB.items.afk_inferno_shard={n:'煉獄碎片',type:'etc',noUse:true,gachaWeight:0,p:0,img:'assets/icons/items/席琳結晶.png',d:'遺骸升級材料。瘋狂席琳模式怪物掉落。'};
 gainItem('afk_inferno_shard',1);
 if(typeof logSys==='function')logSys('<span class="text-orange-300 font-bold">✦✦ 煉獄碎片 從 '+mob.n+' 的殘骸中浮現！✦✦</span>');

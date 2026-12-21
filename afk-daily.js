@@ -47,7 +47,8 @@ player.afkDaily = { date: today, kills: 0, enh: 0, boss: 0, claimed: {}, allClai
 }
 return player.afkDaily;
 }
-function save() { try { if (typeof saveGame === 'function' && player && player.cls) saveGame(); } catch (e) {} }
+// 回傳是否真的落盤：saveGame 回非 true（死亡/補跑延後/寫入失敗）一律當沒存到，領獎交易靠它把關。
+function save() { try { return typeof saveGame === 'function' && !!(player && player.cls) && saveGame() === true; } catch (e) { return false; } }
 
 function bump(kind, n) {
 var s = ensure(); if (!s) return;
@@ -103,27 +104,42 @@ window.__afkDailyClose = function () { if (overlay) overlay.style.display = 'non
 window.__afkDailyClaim = function (key) {
 var s = ensure(); if (!s) return;
 if (!NEED[key] || (s[key] || 0) < NEED[key]) return;
-// 發獎成功才標記已領：addCoins 失敗（儲存異常）時保持未領，可重按領取，不顯示假成功。
+// 交易一致：先標記已領並存檔成功、再入帳。舊順序先入帳後存檔，存檔失敗/當機重載
+// 已領標記消失、幣已入桶 → 可重複領。入帳失敗則取消標記並再存檔，可重按領取。
 if (!s.claimed[key]) {
+s.claimed[key] = true;
+if (!save()) {
+s.claimed[key] = false;
+logSys('<span class="text-red-400 font-bold">📋 每日任務獎勵尚未領取：進度存檔未成功，請稍後再按一次領取。</span>');
+refreshPanel();
+return;
+}
 if (!addCoins(REWARD)) {
+s.claimed[key] = false;
+save();
 logSys('<span class="text-red-400 font-bold">📋 每日任務獎勵發放失敗，尚未領取，請稍後再按一次領取。</span>');
 refreshPanel();
 return;
 }
-s.claimed[key] = true;
 logSys('<span class="text-cyan-300 font-bold">📋 每日任務完成，惡搞幣 +' + REWARD + '（目前 ' + coins().toLocaleString() + '）。</span>');
 }
 if (s.claimed.kills && s.claimed.enh && s.claimed.boss && !s.allClaimed) {
-if (!addCoins(ALL_BONUS)) {
-logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵發放失敗，尚未領取，請稍後再按一次領取。</span>');
-save();
+s.allClaimed = true;
+if (!save()) {
+s.allClaimed = false;
+logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵尚未領取：進度存檔未成功，請稍後再按一次領取。</span>');
 refreshPanel();
 return;
 }
-s.allClaimed = true;
+if (!addCoins(ALL_BONUS)) {
+s.allClaimed = false;
+save();
+logSys('<span class="text-red-400 font-bold">📋 每日任務全清獎勵發放失敗，尚未領取，請稍後再按一次領取。</span>');
+refreshPanel();
+return;
+}
 logSys('<span class="text-yellow-300 font-bold">📋 每日任務全清！額外惡搞幣 +' + ALL_BONUS + '。</span>');
 }
-save();
 refreshPanel();
 };
 window.__afkDailyState = function () { return ensure(); };
@@ -133,6 +149,25 @@ function addEntries() {
 // 入口統一收進「新功能」總覽頁（每日區），不再散放按鈕（小帆 2026-12-20）
 }
 
+// 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+// 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+ function coreNoReward(mob) {
+ try {
+ if (!mob) return false;
+ var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+ if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+ var name = mob._afkOrigName || mob.n;
+ if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+ typeof state !== 'undefined' && state && state.antharas) {
+ if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+ if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+ return Number(player.antharasClearDay) === antharasDayKey();
+ }
+ return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+ }
+ } catch (e) { return true; }
+ return false;
+ }
 function init() {
 addEntries();
 setInterval(addEntries, 2000);
@@ -141,9 +176,10 @@ var origKill = window.killMob;
 window.killMob = function (idx) {
 var mob = null, wasDead = true;
 try { mob = mapState.mobs[idx]; wasDead = !mob || !!mob._dead; } catch (e) {}
+var noReward = coreNoReward(mob);
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && mob && !wasDead && mob._dead && !mob._infernoReviveAt && !mob._infernoNoReward &&
+if (enabled() && mob && !wasDead && mob._dead && !noReward && !mob._infernoReviveAt && !mob._infernoNoReward &&
 mob.race !== '建築' && mob.race !== '寶箱' && player && player.cls) {
 bump('kills');
 if (mob.boss) bump('boss');

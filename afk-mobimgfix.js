@@ -194,29 +194,42 @@
         var blocked = !item || item.lock || (d && d.noSell && !(typeof trialDropBlocked === 'function' && trialDropBlocked(item.id)));
         if (!d || !d.relic || blocked) return origSell.apply(this, arguments);
         var cntBefore = Math.max(1, Math.floor(item.cnt) || 1);
-        var expect = Math.min(Math.max(1, Math.floor(count) || 1), cntBefore);
+        var idxBefore = (player.inv || []).indexOf(item);
         // 遺物回收固定每件 3 惡搞幣（不照金幣售價，避免轉蛋抽遺物再賣回的循環套利）。
-        // 先入帳、成功才賣：幣桶損壞/忙碌時物品保留，不再「物品沒了、幣也沒入」兩頭落空。
-        var coins = expect * 3;
-        var pay = adjustCoins(coins);
-        if (!pay.ok) {
-          if (typeof logSys === 'function') logSys('<span class="text-red-400">' + coinFailText(pay) + '。</span>');
-          return;
-        }
+        // 交易一致：先移除物品並 saveGame 成功、才入帳。舊順序先入幣後賣且存檔不查回傳，
+        // 存檔失敗/當機重載後物品復活、幣已入共用桶 → 可重複販售。存檔或入帳失敗都還原物品。
         var goldBefore = player.gold || 0;
         var r = origSell.apply(this, arguments);
         var soldActual = cntBefore - Math.max(0, Math.floor(item.cnt) || 0);
         if (player.gold > goldBefore) player.gold = goldBefore; // 遺物不給金幣，只給惡搞幣
-        if (soldActual < expect) { // 實際賣出少於預期（含未成交）→ 退回差額
-          var refund = (expect - Math.max(0, soldActual)) * 3;
-          if (refund > 0) adjustCoins(-refund);
-          coins -= refund;
+        if (soldActual <= 0) return r; // 未成交：不入幣
+        var restoreItem = function () {
+          item.cnt = cntBefore;
+          if (player.inv && player.inv.indexOf(item) < 0) {
+            player.inv.splice(Math.max(0, Math.min(idxBefore, player.inv.length)), 0, item);
+          }
+          if (typeof renderTabs === 'function') renderTabs();
+          if (typeof updateUI === 'function') updateUI();
+        };
+        var saved = false;
+        try { saved = typeof saveGame === 'function' && saveGame() === true; } catch (e) { saved = false; }
+        if (!saved) {
+          restoreItem();
+          if (typeof logSys === 'function') logSys('<span class="text-red-400">遺物販售未完成：進度存檔未成功，已保留物品，請稍後再試。</span>');
+          return r;
         }
-        if (coins > 0 && typeof logSys === 'function') {
+        var coins = soldActual * 3;
+        var pay = adjustCoins(coins);
+        if (!pay.ok) {
+          restoreItem();
+          try { if (typeof saveGame === 'function') saveGame(); } catch (e) {} // 還原後的物品重新落盤
+          if (typeof logSys === 'function') logSys('<span class="text-red-400">' + coinFailText(pay) + '。</span>');
+          return r;
+        }
+        if (typeof logSys === 'function') {
           var bal = (typeof window.pandoraGetSharedDiamonds === 'function') ? window.pandoraGetSharedDiamonds() : pay.diamonds;
           logSys('<span class="text-cyan-300 font-bold">✦ 販售遺物獲得惡搞幣 ×' + coins + '（每件 3 顆，目前 ' + bal + ' 顆）</span>');
         }
-        if (typeof saveGame === 'function') saveGame();
         if (typeof updateUI === 'function') updateUI();
         return r;
       };

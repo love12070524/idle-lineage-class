@@ -91,6 +91,25 @@ mob.beh = '主動';
 return a;
 }
 
+// 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+// 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+ function coreNoReward(mob) {
+ try {
+ if (!mob) return false;
+ var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+ if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+ var name = mob._afkOrigName || mob.n;
+ if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+ typeof state !== 'undefined' && state && state.antharas) {
+ if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+ if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+ return Number(player.antharasClearDay) === antharasDayKey();
+ }
+ return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+ }
+ } catch (e) { return true; }
+ return false;
+ }
 function init() {
 registerBait();
 // 圖檔以怪物名稱查表:菁英/試煉塔/支配前綴會讓圖檔抓不到,查圖前先剝前綴
@@ -130,10 +149,11 @@ var mob = null, wasDead = true;
 try { mob = mapState.mobs[idx]; wasDead =!mob ||!!mob._dead;} catch (e) {}
 var elite = mob && mob._afkElite &&!wasDead;
 var displayName = mob && mob.n;
+var noReward = coreNoReward(mob); // 須在還原原名/結算前判定（安塔瑞斯以 _afkOrigName 辨識）
 if (mob && mob._afkOrigName) mob.n = mob._afkOrigName; // 還原原名，專屬掉落表才查得到
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && elite && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward) {
+if (enabled() && elite && mob._dead && !noReward && !mob._infernoReviveAt &&!mob._infernoNoReward) {
 player.afkEliteKills = (player.afkEliteKills || 0) + 1;
 var scroll = SCROLLS[Math.floor(Math.random() * SCROLLS.length)];
 if (typeof gainItem === 'function' && DB.items[scroll]) gainItem(scroll, 1);

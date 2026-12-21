@@ -125,6 +125,22 @@
   var _claimToken = null, _claimSlot = null, _claimRenewAt = 0;
   var _blockedSlot = null;           // 本分頁被另一分頁的結算鎖擋下的 slot(該 slot 不存檔/不蓋錨點,重新載入才解除)
   function claimKey(slot) { return 'afk_offline_claim_' + slot; }
+  // 本分頁目前角色是否被 claim 鎖擋下(blocked 分頁不存檔/不蓋錨點/不即時打怪)。
+  function isBlockedHere() {
+    return _blockedSlot != null && validSlot() && +currentSlot === +_blockedSlot;
+  }
+  // blocked 分頁停掉即時主迴圈:只擋存檔/錨點不夠——即時打怪的惡搞幣是直接寫共用桶的,
+  // 角色存檔被擋、幣卻入帳,重新載入後舊狀態還能再刷一次。停迴圈+擋重啟(見
+  // installOfflineHooks 的 startGameTimers/gameLoop/killMob 守衛),換到別隻角色不受影響。
+  function stopLiveLoop() {
+    try { if (typeof _gameLoopId !== 'undefined' && _gameLoopId !== null) { clearInterval(_gameLoopId); _gameLoopId = null; } } catch (e) {}
+  }
+  function markBlocked(slot) { _blockedSlot = slot; stopLiveLoop(); }
+  // 該 slot 的 claim 鎖是否正被其他分頁持有(未過期且 token 不是自己的)。
+  function claimHeldByOther(slot) {
+    var cur = readClaim(slot);
+    return !!(cur && !cur.corrupt && cur.token !== _claimToken && (+cur.expiresAt || 0) > Date.now());
+  }
   function readClaim(slot) {
     try {
       var raw = localStorage.getItem(claimKey(slot));
@@ -140,31 +156,36 @@
   function acquireClaim(closeTs) {
     if (!validSlot()) return true;
     var slot = currentSlot, now = Date.now(), cur = readClaim(slot);
-    if (cur && !cur.corrupt && cur.token !== _claimToken && (+cur.expiresAt || 0) > now) { _blockedSlot = slot; return false; }
+    if (cur && !cur.corrupt && cur.token !== _claimToken && (+cur.expiresAt || 0) > now) { markBlocked(slot); return false; }
     var token = now.toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     var rec = { token: token, slot: slot, closeTs: closeTs || 0, startedAt: now, expiresAt: now + CLAIM_TTL_MS };
-    if (!writeClaim(slot, rec)) { _blockedSlot = slot; return false; }
+    if (!writeClaim(slot, rec)) { markBlocked(slot); return false; }
     var back = readClaim(slot);
-    if (!back || back.token !== token) { _blockedSlot = slot; return false; }
+    if (!back || back.token !== token) { markBlocked(slot); return false; }
     _claimToken = token; _claimSlot = slot; _claimRenewAt = now;
     if (_blockedSlot != null && +_blockedSlot === +slot) _blockedSlot = null;
     return true;
   }
+  // 回傳 true=本分頁仍持有 claim(或本來就沒 claim 要守),false=已被其他分頁接手。
+  // 檢查點/結算尾存檔/蓋錨點前必須看這個回傳:接手後還存檔會被 blocked 守衛擋下、
+  // 還推進錨點就會把未存的收益時間吃掉。
   function renewClaim(force) {
-    if (!_claimToken || _claimSlot == null) return;
+    if (!_claimToken || _claimSlot == null) return true;
+    if (_blockedSlot != null && +_blockedSlot === +_claimSlot) return false;   // 已知被接手,不重複跳訊息
     var now = Date.now();
-    if (!force && now - _claimRenewAt < CLAIM_RENEW_MS) return;
+    if (!force && now - _claimRenewAt < CLAIM_RENEW_MS) return true;
     var cur = readClaim(_claimSlot);
     if (!cur || cur.token !== _claimToken) {
       // 鎖已被其他分頁接手(本分頁曾凍結到鎖過期):立刻停結算,避免兩邊同時入帳共用幣；
       // 本分頁轉為 blocked:收尾不存檔/不蓋錨點,不吃掉接手分頁的剩餘離線時間。
       _abortCatchup = true;
-      _blockedSlot = _claimSlot;
+      markBlocked(_claimSlot);
       try { if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">🌙 離線結算鎖已被其他分頁接手，本分頁停止結算，避免惡搞幣重複入帳；請關閉本分頁後重新載入。</span>'); } catch (e) {}
-      return;
+      return false;
     }
     cur.expiresAt = now + CLAIM_TTL_MS;
     if (writeClaim(_claimSlot, cur)) _claimRenewAt = now;
+    return true;
   }
   function releaseClaim() {
     try {
@@ -184,7 +205,14 @@
       var gs = document.getElementById('game-screen');
       if (!gs || gs.classList.contains('hidden')) return;
       localStorage.setItem(tsKey(), ts);
-      if (typeof mapState !== 'undefined' && mapState && mapState.current) localStorage.setItem(mapKey(), mapState.current);
+      if (typeof mapState !== 'undefined' && mapState && mapState.current) {
+        // 🏟️ 競技場不作離線錨點地圖:錨點殘留 afk_arena 時,隔日離線結算 gotoMap 會經
+        // afk-arena 的 changeMap 包裝自動進場、消耗當日挑戰。人在競技場時錨點地圖記村莊,
+        // 離線一律不結算競技場(見 maybeCatchup/runCatchup 的 afk_arena 排除)。
+        var _anchorMap = mapState.current;
+        if (_anchorMap === 'afk_arena') { try { _anchorMap = homeTown(); } catch (e) { _anchorMap = 'town_sherine'; } }
+        localStorage.setItem(mapKey(), _anchorMap);
+      }
       // 攀登中才記攀登狀態(在第幾樓/是否排名);非攀登就清掉,避免下次登入誤判
       if (typeof state !== 'undefined' && state && state.prideClimb) {
         localStorage.setItem(prideKey(), JSON.stringify({ climb: true, ranked: !!state.prideRanked, floor: state.prideFloor || 2, startMs: state.prideStartMs || 0 }));
@@ -619,6 +647,12 @@
   }
   async function runCatchup(totalTicks, withOverlay, huntMap, prePride, preObl, timing) {
     if (catchingUp) return;
+    if (huntMap === 'afk_arena') {
+      // 🏟️ 競技場不離線結算:gotoMap 進競技場會觸發 afk-arena 自動進場消耗當日挑戰,
+      // 進行中的殘局也不該在離線被自動打完。落點由 loadGame 回村,心跳會把錨點改回村莊。
+      skipNote('上次在競技場中：競技場不結算離線收益，也不會自動消耗今日挑戰次數；想挑戰請自行進場。');
+      return;
+    }
     if (!acquireClaim(timing && timing.closeTs)) {
       // 同角色另一分頁正在結算(或 claim 寫入失敗):本分頁不重複結算,避免共用惡搞幣重複入帳。
       skipNote('另一分頁正在結算這隻角色的離線收益，本分頁不重複結算（避免惡搞幣重複入帳）。請關閉本分頁，等結算完成後重新載入再玩；本分頁在此之前不會存檔或蓋離線錨點。');
@@ -1350,7 +1384,10 @@
       } catch (e) {}
     };
     function doCheckpoint() {
-      renewClaim(true);   // 檢查點順手續 claim 鎖(長結算/背景分頁不讓鎖過期被另一分頁接手重算)
+      // 檢查點順手續 claim 鎖(長結算/背景分頁不讓鎖過期被另一分頁接手重算)。
+      // 已被接手就中止整個檢查點:此時 saveGame 會被 blocked 守衛擋下(收益沒存),
+      // 若還推進錨點,未存收益的那段時間就被吃掉、接手分頁也算不到。
+      if (!renewClaim(true)) { _ckptLastMs = performance.now(); return; }
       // ⏱ 量自己花掉多少真實時間:存檔(壓縮)在慢裝置上可能很貴,而它是「每 CKPT_MS 一次」——
       //   單次成本一旦逼近 CKPT_MS,結算時間就會失控放大(越慢→存越多次→更慢)。
       //   把它跟結算總耗時並排記進離線紀錄,才分得出「真的在算」還是「卡在存檔」(2026-07-30 玩家回報結算 30 分鐘時加)。
@@ -1519,7 +1556,12 @@
     // 回狩獵圖前先補滿 HP/MP(等同「甦醒」),避免一上圖就低血暴斃。
     if (died) { try { delete player._offStats; } catch (e) {} }   // 💾 撞死 → 這套統計不可信(快取簽章代表的配置會死),清除、下次照常取樣
     player.dead = false;
-    if (isClimb) {
+    // 落點前最後驗一次 claim 所有權:已被接手就只回村、不回狩獵圖續掛,尾存檔/蓋錨點/
+    // 重啟迴圈也一律跳過(下方與 finally),不吃掉接手分頁的剩餘離線時間。
+    var _takenOver = !renewClaim(true);
+    if (_takenOver) {
+      gotoMap(homeTown());
+    } else if (isClimb) {
       if (died) {
         // 撞死即停:比照原作 revive() 的「塔中死亡回城」——排名先依目前樓層結算,再結束攀登、回村
         try { if (state.prideClimb && state.prideRanked && typeof prideRecord === 'function') prideRecord(state.prideFloor || 2); } catch (e) {}
@@ -1566,8 +1608,9 @@
     // 重啟 live loop(startGameTimers 內含去重,且重設 _loopLast=null → 不會把結算花掉的真實秒數再補一次)
     try { startGameTimers(); } catch (e) {}
 
-    // 持久化離線收益(否則玩家在下次自動存檔前重載會丟失);saveGame 同時會蓋上新時間戳
-    try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
+    // 持久化離線收益(否則玩家在下次自動存檔前重載會丟失);saveGame 同時會蓋上新時間戳。
+    // 已被接手(_takenOver)不存:本分頁收益未落盤、錨點也不推進,接手分頁照原錨點續算。
+    try { if (!_takenOver && typeof saveGame === 'function') saveGame(); } catch (e) {}
 
     var kingInfo = null;
     if (isKing) {
@@ -1576,7 +1619,8 @@
     }
     if (_giDefer) { window.gainItem = _giDefer; _giDefer = null; }   // ⚡ 還原 gainItem(解除強制 deferUi);之後的獲得恢復即時排序/重繪
     try { if (typeof autoSortInventory === 'function') autoSortInventory(); } catch (e) {}   // 結算期間跳過的背包排序,在此統一補一次(內含玩家開關與節流判斷)
-    if (climbSegs && climbSegs.length) summarizeClimb(climbSegs, done, died);   // 攀登:逐層摘要
+    if (_takenOver) { /* 已被接手:本分頁收益未落盤,不印收益摘要免得誤以為已入帳(接手訊息已跳) */ }
+    else if (climbSegs && climbSegs.length) summarizeClimb(climbSegs, done, died);   // 攀登:逐層摘要
     else summarize(before, after, done, died, (isObl && oblEndMap) ? oblEndMap : huntMap, kingInfo);   // 遺忘之島:用實際結束地圖顯示地圖名;軍王之室:附帶擊敗輪數/鑰匙消耗摘要
     // ⏱ 結算耗時（＋真模擬/快速事件組成）不再印進遊戲日誌／console，改存進離線掛機紀錄（見 buildHistRec 的 settleMs/simTicks/fastEvents），平常不顯示。
     if (_runErr) {   // 結算中途拋例外 → 把死因印出來(見上方 catch);沒這行的話玩家只看得到「離線掛機 0 分鐘」,完全不知道發生什麼事
@@ -1641,8 +1685,10 @@
       try { if (typeof startGameTimers === 'function') startGameTimers(); } catch (e3) {}   // 內含去重,正常路徑已重啟 → 無事
       removeOverlay();
       catchingUp = false;   // 先解旗標再 stamp(stamp 在 catchingUp 期間一律跳過)
-      stamp();              // 先蓋新錨點再釋放 claim:其他分頁接手時只會看到結算後的錨點,不重算同一段
-      releaseClaim();
+      // 蓋錨點前最後驗 claim 所有權(例外路徑沒走到落點檢查也涵蓋):已被接手就不蓋,
+      // 未存收益的時間留給接手分頁照原錨點續算;仍持有才蓋新錨點再釋放 claim。
+      if (renewClaim(true)) stamp();
+      releaseClaim();   // 只刪自己的 token,接手分頁的鎖不受影響
     }
   }
 
@@ -1651,6 +1697,18 @@
   // 現在(村莊),晚讀就拿不到真正的離線狀態。
   function maybeCatchup(preMap, preTs, prePride, preObl) {
     if (!validSlot() || !state || !state.running) return;
+    // blocked 狀態刷新:走到這裡代表剛 loadGame 重新載入這隻角色(狀態是新鮮的)。
+    // claim 鎖已釋放/過期 → 解除 blocked 並重啟迴圈;仍被其他分頁持有 → 維持 blocked
+    // 停迴圈,不結算也不即時打怪(避免舊狀態刷共用幣),等玩家關閉本分頁重載。
+    if (isBlockedHere()) {
+      if (claimHeldByOther(currentSlot)) {
+        stopLiveLoop();
+        skipNote('另一分頁正在結算這隻角色的離線收益，本分頁暫停遊玩（避免惡搞幣重複入帳）。請關閉本分頁，等結算完成後重新載入再玩。');
+        return;
+      }
+      _blockedSlot = null;
+      try { if (typeof startGameTimers === 'function') startGameTimers(); } catch (e) {}
+    }
     var last = preTs;
     var savedMap = preMap;   // afk_map 缺值的後備讀圖已在 offlinePreLoad 做掉(必須趁 blob 未被回村甦醒的存檔蓋掉前讀,這裡太晚)
     var isClimb = !!(prePride && prePride.climb && !prePride.ranked);   // 排名挑戰不自動續(防重載刷分/閃死),只續一般攀登
@@ -1673,6 +1731,14 @@
       //   但它不是選單地圖 → setMapSelectors 設不上 → mapState.current 變空 → 空轉、收益歸零(同遺忘之島舊雷)。
       console.info('[AFK] 上次在時空裂痕(時間排名挑戰)中：依設計不自動續、不結算離線收益。');
       skipNote('上次在「時空裂痕」中：時間排名挑戰依設計不結算離線收益（該次挑戰已作廢）。');
+      return;
+    }
+    if (savedMap === 'afk_arena') {
+      // 🏟️ 競技場:錨點殘留競技場圖(舊版錨點/進行中關閉)時,離線結算 gotoMap 會經
+      // afk-arena 的 changeMap 包裝自動進場,隔日就消耗當日挑戰;進行中殘局也不該被
+      // 離線自動打完。比照時空裂痕排除:不結算、不進場,loadGame 已回村,心跳改錨點。
+      console.info('[AFK] 上次在競技場中：不結算離線收益、不自動消耗今日挑戰。');
+      skipNote('上次在競技場中：競技場不結算離線收益，也不會自動消耗今日挑戰次數；想挑戰請自行進場。');
       return;
     }
     if (savedMap === 'afk_dummy') {
@@ -1781,6 +1847,8 @@
     //   會讓剩下的 tick 與錨點推進算到新角色頭上 → 任何「就地換角」都必須先問這個(afk-mobile 換角在用)。
     busy: function () { return catchingUp; },
     claimBlockedSlot: function () { return _blockedSlot; },   // 本分頁被另一分頁結算鎖擋下的 slot(null=未被擋)
+    isBlockedHere: isBlockedHere,   // 目前角色是否被 claim 鎖擋下(blocked 分頁停迴圈/不打怪)
+    renewClaim: renewClaim,         // 驗 claim 所有權:true=仍持有,false=已被接手(檢查點/蓋錨點前用)
     histKey: histKey,   // 對外:目前角色的離線紀錄 key(供 afk-history)
     fastWhyText: fastWhyText,   // 對外:離線紀錄的 fastWhy 代碼→中文(供 afk-history／afk-diag 顯示,對照表只留這一份)
     setCkptMs: function (ms) { CKPT_MS = Math.max(200, +ms || 5000); },   // 🧪 測試用:縮短檢查點間隔(驗「結算中斷只丟尾段」)
@@ -1795,9 +1863,16 @@
       var _save = saveGame;
       window.saveGame = function () {
         if (_saveSquelch) return;   // ⚡ 結算迴圈期間擋核心逐殺存檔(頭目擊殺後 saveGame 無 ff 守衛);檢查點/結算尾經 doCheckpoint 放行
-        if (_blockedSlot != null && validSlot() && +currentSlot === +_blockedSlot) return false;   // 被結算 claim 鎖擋下的分頁:不存檔,避免舊狀態蓋掉另一邊結算後的存檔(幣已入帳、角色回滾再重刷)
+        if (isBlockedHere()) return false;   // 被結算 claim 鎖擋下的分頁:不存檔,避免舊狀態蓋掉另一邊結算後的存檔(幣已入帳、角色回滾再重刷)
         var r = _save.apply(this, arguments); try { stamp(); } catch (e) {} return r;
       };
+    }
+    if (typeof startGameTimers === 'function' && !window.startGameTimers.__afkBlockedGuard) {
+      var _sgt = startGameTimers;
+      // blocked 分頁不重啟即時迴圈(停迴圈見 markBlocked):即時打怪的惡搞幣直寫共用桶,
+      // 只擋存檔擋不住刷幣。換到別隻角色(currentSlot 不同)照常啟動。
+      window.startGameTimers = function () { if (isBlockedHere()) { stopLiveLoop(); return; } return _sgt.apply(this, arguments); };
+      window.startGameTimers.__afkBlockedGuard = true;
     }
     if (typeof changeMap === 'function') {
       var _cm = changeMap;
@@ -1953,6 +2028,7 @@
     if (typeof killMob === 'function') {
       var _km = killMob;
       window.killMob = function (idx) {
+        if (isBlockedHere() && !catchingUp) return;   // blocked 分頁不即時打怪刷共用幣(結算中的擊殺由結算迴圈自己停)
         if (window.__afkKillTally) { try { var m = mapState.mobs[idx]; if (m && !m._dead && m.n) window.__afkKillTally[m.n] = (window.__afkKillTally[m.n] || 0) + 1; } catch (e) {} }
         return _km.apply(this, arguments);
       };
@@ -1986,12 +2062,12 @@
     //   結算中一律擋下:這段真實時間本就不該另計(結算尾 startGameTimers 重設 _loopLast/_tickDebt)。
     if (typeof gameLoop === 'function' && !window.gameLoop.__afkCatchupGuard) {
       var _gameLoop = window.gameLoop;
-      window.gameLoop = function () { if (catchingUp) return; return _gameLoop.apply(this, arguments); };
+      window.gameLoop = function () { if (catchingUp || isBlockedHere()) return; return _gameLoop.apply(this, arguments); };
       window.gameLoop.__afkCatchupGuard = true;
     }
     if (typeof queueCatchupMs === 'function' && !window.queueCatchupMs.__afkCatchupGuard) {
       var _queueCatchupMs = window.queueCatchupMs;
-      window.queueCatchupMs = function () { if (catchingUp) return true; return _queueCatchupMs.apply(this, arguments); };   // 回 true=已受理但不入債務,同 settleBackgroundMs 守衛
+      window.queueCatchupMs = function () { if (catchingUp || isBlockedHere()) return true; return _queueCatchupMs.apply(this, arguments); };   // 回 true=已受理但不入債務,同 settleBackgroundMs 守衛
       window.queueCatchupMs.__afkCatchupGuard = true;
     }
 

@@ -95,6 +95,11 @@
     return String(code == null ? '' : code).trim().toUpperCase();
   }
 
+  // 記事本等編輯器另存會把換行改成 CRLF:尾碼前的 \r 若算進 body,真檔也會被誤擋。
+  // 存檔內容本身是 SIG 單行/JSON(字串內的換行都是跳脫序列),原始 CR 只可能來自
+  // 編輯器換行轉換 → 驗碼/附碼/剝尾碼前一律正規化回 LF 再算。
+  function normalizeNewlines(s) { return String(s).replace(/\r\n?/g, '\n'); }
+
   /* ── 內容辨識 / 附碼 / 驗碼 ───────────────────────────────────────────── */
   // check(text) → {kind:'single'|'full'|'plain-save'|'other',
   //                status:'ok'|'bad'|'none', code}
@@ -108,6 +113,7 @@
 
   function check(text) {
     if (typeof text !== 'string' || !text) return { kind: 'other', status: 'none', code: '' };
+    text = normalizeNewlines(text);
     var m = text.match(TRAILER_RE);
     if (m) {
       var body = text.slice(0, m.index);
@@ -137,6 +143,7 @@
   // 已附正確代碼 → 原樣回傳(冪等:downloadSaveFile 附過、Blob 層不會再附一次)。
   function attach(text) {
     if (typeof text !== 'string' || !text) return null;
+    text = normalizeNewlines(text);
     var m = text.match(TRAILER_RE);
     if (m) {
       var body = text.slice(0, m.index);
@@ -176,10 +183,52 @@
     try { console.log('[AFK-saveverify] ' + msg); } catch (e) {}
   }
 
+  // 匯出附碼失敗不可靜默:檔案照樣匯出(不擋玩家備份),但要明講這份沒有驗證代碼、
+  // 之後匯入會跳無代碼警告。logSys 在主選單可能看不到 → 同時 alert;短時間去重。
+  var _lastWarnAt = 0;
+  function warnAttachFail() {
+    var now = Date.now();
+    if (now - _lastWarnAt < 3000) return;
+    _lastWarnAt = now;
+    var msg = '⚠️ 這份匯出檔附上驗證代碼失敗，檔案仍會匯出，但沒有驗證代碼；之後匯入時會跳「無驗證代碼」警告，確認後仍可匯入。';
+    try { if (typeof W.logSys === 'function') W.logSys('<span class="text-amber-300 font-bold">' + msg + '</span>'); } catch (e) {}
+    try { console.warn('[AFK-saveverify] ' + msg); } catch (e) {}
+    try { W.alert(msg); } catch (e) {}
+  }
+  // 認得是存檔卻附不上碼才警告;其他 JSON(診斷/PVP 分享等)不吵。
+  function looksLikeSave(text) {
+    if (typeof text !== 'string' || !text) return false;
+    if (text.slice(0, 5) === 'SIG1:' || text.slice(0, 5) === 'SIG2:') return true;
+    var i = text.indexOf(FULL_FORMAT);
+    return i >= 0 && i < 200;
+  }
+  // attach 的統一入口:出錯/認得存檔卻附不上 → 提示後回 null(原內容照常匯出)。
+  function attachOrWarn(text) {
+    try {
+      var a = attach(text);
+      if (!a && looksLikeSave(text)) warnAttachFail();
+      return a;
+    } catch (e) {
+      if (looksLikeSave(text)) warnAttachFail();
+      return null;
+    }
+  }
+
   /* ── 匯入把關:回傳 true=放行原流程,false=擋下 ────────────────────────── */
+  // fail-closed:驗證過程本身出錯(探測失敗/confirm 拋錯/檔案過大無法驗)一律擋下並
+  // 提示,不放行——放行等於驗證層在最需要它的時候自己消失。認不得的非存檔檔案
+  // 仍交回原流程報它自己的錯誤(kind:'other' 不擋)。
+  function gateFail(msg) {
+    try { W.alert(msg); } catch (e) {}
+    return false;
+  }
   function gate(text) {
-    if (typeof text !== 'string' || text.length > MAX_CHECK) return true;
-    var r = check(text);
+    if (typeof text !== 'string') return gateFail('匯入失敗：無法讀取這份檔案的內容做驗證，已擋下未匯入。請重新選一次原本匯出的檔案。');
+    if (text.length > MAX_CHECK) return gateFail('匯入失敗：檔案過大（超過 64MB），無法核對驗證代碼，已擋下未匯入。請改用原本匯出的檔案，或重新匯出一份。');
+    var r;
+    try { r = check(text); } catch (e) {
+      return gateFail('匯入失敗：驗證代碼核對時發生錯誤，已擋下未匯入，避免壞資料覆蓋進度。請改用原本匯出的檔案，或重新匯出一份。');
+    }
     if (r.status === 'bad') {
       try {
         W.alert('匯入失敗：存檔驗證代碼對不上（' + r.code + '）。\n'
@@ -194,7 +243,10 @@
       try {
         return !!W.confirm('⚠️ 這份存檔沒有驗證代碼（可能是舊版本匯出的，或驗證代碼已被移除）。\n'
           + '沒有代碼就無法確認內容有沒有被改過或損壞。\n仍要匯入嗎？');
-      } catch (e) { return true; }
+      } catch (e) {
+        // confirm 本身出錯=玩家根本沒確認過,不可當作同意放行。
+        return gateFail('匯入失敗：無法跳出確認視窗，已擋下未匯入。請重新整理後再試一次。');
+      }
     }
     return true;
   }
@@ -204,6 +256,7 @@
     var origUnwrap = W._saveUnwrap;
     var wrappedUnwrap = function (raw) {
       if (typeof raw === 'string') {
+        raw = normalizeNewlines(raw);   // 記事本 CRLF 存檔:尾碼前 \r 不可算進 body 誤擋真檔
         var m = raw.match(TRAILER_RE);
         if (m) {
           var body = raw.slice(0, m.index);
@@ -225,7 +278,7 @@
     var origDownload = W.downloadSaveFile;
     var wrappedDownload = function (data, fname) {
       var out = data, code = '';
-      try { var a = attach(data); if (a) { out = a.text; code = a.code; } } catch (e) {}
+      var a = attachOrWarn(data); if (a) { out = a.text; code = a.code; }
       var r = origDownload.call(this, out, fname);
       if (code) showCode(code);
       return r;
@@ -248,7 +301,7 @@
             wproxy.write = function (data) {
               var out = data;
               if (typeof data === 'string') {
-                try { var a = attach(data); if (a) { out = a.text; pendingCode = a.code; } } catch (e) {}
+                var a = attachOrWarn(data); if (a) { out = a.text; pendingCode = a.code; }
               }
               return writable.write(out);
             };
@@ -276,7 +329,7 @@
       try {
         if (parts && parts.length === 1 && typeof parts[0] === 'string'
             && opts && /application\/json/i.test(String(opts.type || ''))) {
-          var a = attach(parts[0]);
+          var a = attachOrWarn(parts[0]);
           if (a && a.text !== parts[0]) { outParts = [a.text]; code = a.code; }
           else if (a) code = a.code;
         }
@@ -298,18 +351,33 @@
     var wrappedReadAsText = function (blob, encoding) {
       var reader = this, args = arguments;
       var proceed = function () { return origReadAsText.apply(reader, args); };
-      if (!blob || typeof blob.size !== 'number' || blob.size > MAX_CHECK) return proceed();
-      var decide = function (text) { if (gate(text)) proceed(); };
+      if (!blob || typeof blob.size !== 'number') return proceed();   // 無內容可驗,交原流程自己報錯
+      // fail-closed:探測讀取失敗/檔案過大無法驗 → 不放行原流程,提示並觸發呼叫端的
+      // onerror(核心/fullsave 都有設),不可靜默放行、也不可讓 UI 掛著沒反應。
+      var block = function (msg) {
+        try { W.alert(msg); } catch (e) {}
+        try { if (typeof reader.onerror === 'function') reader.onerror({ target: reader }); } catch (e) {}
+        return undefined;
+      };
+      if (blob.size > MAX_CHECK) return block('匯入失敗：檔案過大（超過 64MB），無法核對驗證代碼，已擋下未匯入。請改用原本匯出的檔案，或重新匯出一份。');
+      var decide = function (text) {
+        var ok = false;
+        try { ok = gate(text); } catch (e) { ok = false; }
+        if (ok) proceed();   // 擋下時 gate 已跳明講原因的警告,不再觸發 onerror 免得疊第二個錯誤訊息
+      };
+      var probeFail = function () {
+        block('匯入失敗：讀取檔案做驗證時發生錯誤，已擋下未匯入，避免壞資料覆蓋進度。請重新選一次原本匯出的檔案。');
+      };
       if (typeof blob.text === 'function') {
-        blob.text().then(decide, proceed);
+        try { blob.text().then(decide, probeFail); } catch (e) { probeFail(); }
       } else {
         // 舊瀏覽器無 Blob.text():用另一支 FileReader 先讀一份來驗
         try {
           var probe = new W.FileReader();
           probe.onload = function () { decide(String(probe.result || '')); };
-          probe.onerror = proceed;
+          probe.onerror = probeFail;
           origReadAsText.call(probe, blob, encoding);
-        } catch (e) { return proceed(); }
+        } catch (e) { probeFail(); }
       }
       return undefined;
     };
@@ -326,13 +394,25 @@
         && !(init && init.method && String(init.method).toUpperCase() !== 'GET');
       if (!isTransferGet) return origFetch.apply(this, arguments);
       return origFetch.apply(this, arguments).then(function (resp) {
-        if (!resp || !resp.ok || typeof resp.clone !== 'function') return resp;
-        return resp.clone().text().then(function (text) {
-          if (gate(text)) return resp;
-          // 擋下:回無效包,fullsave validate 會報「不是備份檔」;真正原因已由 gate 跳警告講明
-          try { return new W.Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }); }
-          catch (e) { return resp; }
-        }, function () { return resp; });
+        if (!resp || !resp.ok) return resp;   // 下載本身失敗交 fullsave 報它自己的錯誤
+        // fail-closed:複製/讀取回應做驗證失敗 → 擋下,不把未驗證的包放行給還原流程。
+        var blocked = function () {
+          // 回無效包,fullsave validate 會報「不是備份檔」;真正原因已先跳警告講明。
+          // 連無效包都造不出來就拋錯讓 fullsave 走讀取失敗,絕不回原 resp 放行。
+          return new W.Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+        };
+        var probeFail = function () {
+          try { W.alert('還原失敗：讀取轉移碼資料做驗證時發生錯誤，已擋下未還原，避免壞資料覆蓋進度。請重新產生一組轉移碼，或改用備份檔案還原。'); } catch (e) {}
+          return blocked();
+        };
+        if (typeof resp.clone !== 'function') return probeFail();
+        var clone;
+        try { clone = resp.clone(); } catch (e) { return probeFail(); }
+        return clone.text().then(function (text) {
+          var ok = false;
+          try { ok = gate(text); } catch (e) { ok = false; }
+          return ok ? resp : blocked();
+        }, probeFail);
       });
     };
     wrappedFetch.__afkSaveverifyWrapped = true;
@@ -381,6 +461,6 @@
     }
   } catch (e) {}
 
-  W.AFK_SAVEVERIFY = { codeFor: codeFor, attach: attach, check: check, gate: gate, canonical: canonical };
+  W.AFK_SAVEVERIFY = { codeFor: codeFor, attach: attach, check: check, gate: gate, canonical: canonical, normalizeNewlines: normalizeNewlines };
   try { console.log('[AFK-saveverify] hooks OK — 匯出附驗證代碼、匯入核對（對不上擋下、舊檔無碼警告放行）。'); } catch (e) {}
 })();
