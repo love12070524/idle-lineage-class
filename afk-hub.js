@@ -53,6 +53,7 @@ var CATS = [
 { n: '雷霆天穹', d: '85 級新地圖，雷鳥與風暴之王、新遺物', go: function () { goMap('afk_storm'); } },
 { n: '亡者墓園', d: '85 級新地圖，亡靈大軍與亡者之王、新遺物', go: function () { goMap('afk_crypt'); } },
 { n: '沙漠遺跡', d: '85 級新地圖，法老王與古代守衛、新遺物', go: function () { goMap('afk_desert'); } },
+{ n: '天空遺跡', d: '90 級新地圖，天空之王與蒼天巨龍、新遺物', go: function () { goMap('afk_sky'); } },
 { n: '🔥 熔岩地獄', d: '75 級新地圖，新怪與新遺物', go: function () { goMap('afk_lava'); } },
 { n: '🗼 無盡試煉塔', d: '層層挑戰，紀錄最高層', go: function () { goMap('afk_tower'); } }
 ] },
