@@ -1209,6 +1209,7 @@
     { k: 'doll', n: '魔法娃娃' },
     { k: 'map', n: '地圖' },
     { k: 'sherine', n: '席琳' },
+    { k: 'doom', n: '席琳的終焉世界' },
     { k: 'combat', n: '戰鬥機制' },
     { k: 'stats', n: '能力值' },
     { k: 'load', n: '負重' },
@@ -1422,7 +1423,7 @@
     if (key === 'enhance') return renderEnhance();
     if (key === 'craft') return renderCraft();
     if (key === 'sherine') return renderSherine();
-    if (key === 'inferno') return renderInferno();
+    if (key === 'doom') return renderDoom();
     if (key === 'tower') return renderTower();
     if (key === 'oblivion') return renderOblivion();
     if (key === 'rift') return renderRift();
@@ -1478,6 +1479,7 @@
     { key: 'doll', cls: false, label: '魔法娃娃' },
     { key: 'map', cls: false, label: '地圖' },
     { key: 'sherine', cls: false, label: '席琳' },
+    { key: 'doom', cls: false, label: '席琳的終焉世界' },
     { key: 'combat', cls: false, label: '戰鬥機制' },
     { key: 'stats', cls: false, label: '能力值' },
     { key: 'load', cls: false, label: '負重' },
@@ -3351,6 +3353,25 @@
   }
 
 
+  // ===== 席琳的終焉世界 =====
+  function renderDoom() {
+    return '<div class="wk-sec"><h3>席琳的終焉世界</h3>' +
+      '<p>在席琳神殿向席琳祈禱開啟的最高階席琳模式（需 Lv40，與席琳的世界／瘋狂的席琳世界互斥）。</p>' +
+      '<table class="wk-tb"><tr><th>項目</th><th>終焉世界</th></tr>' +
+      '<tr><td>怪物 HP</td><td>×8</td></tr>' +
+      '<tr><td>怪物傷害</td><td>×4</td></tr>' +
+      '<tr><td>怪物 AC</td><td>一般怪 −15／頭目 −30</td></tr>' +
+      '<tr><td>怪物 MR</td><td>額外提高，最高 ＋300</td></tr>' +
+      '<tr><td>怪物命中</td><td>×2.5</td></tr>' +
+      '<tr><td>經驗／金錢</td><td>×15</td></tr>' +
+      '<tr><td>掉落</td><td>×8</td></tr>' +
+      '<tr><td>席琳結晶掉率</td><td>一般席琳的 5 倍</td></tr>' +
+      '<tr><td>復活</td><td>怪物 10% 機率復活一次（50% 血量）</td></tr>' +
+      '<tr><td>菁英變異怪</td><td>額外獲得一項能力（巨力／堅韌／疾風／再生）</td></tr>' +
+      '<tr><td>成長武器經驗</td><td>加倍（隊長與傭兵的成長武器皆適用）</td></tr>' +
+      '</table>' +
+      '<p>傭兵的主手武器也會累積成長經驗並吃成長加成（傷害／命中／魔傷比照隊長），等級與經驗跟著武器走。</p></div>';
+  }
   // ===== 席琳的煉獄(讀核心 INFERNO_TIERS/INFERNO_TRAITS/infernoEnvironments,數值自動同步) =====
   // 文字同步 afk-inferno 的惡搞版調整:經驗×18、掉金率15%、普通討伐獎勵改惡搞幣×100,000、
   // HUD 效率估計、低血自動撤退(預設關)。
