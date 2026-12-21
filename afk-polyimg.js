@@ -27,6 +27,7 @@
   // 正面圖對照（2026-12-22 逐隻目視三夾確認）：多數形態 F 夾為正面；下列形態 F 夾是背面或缺圖，改用原夾（最接近正面的一張）
   var FRONT_ORIG = { '卡司特王': 1, '地靈': 1, '巨人': 1, '果凍怪': 1, '格利芬': 1, '死亡騎士': 1, '深淵死亡騎士': 1, '烈焰的死亡騎士': 1, '白金騎士': 1, '真死亡騎士 冥皇丹特斯': 1, '艾莉絲': 1, '獨眼巨人': 1, '阿魯巴': 1, '雪怪': 1, '雷霆死亡騎士': 1, '食人妖精': 1, '食人妖精王': 1, '銀光騎士': 1, '黃金騎士': 1, '黑暗騎士': 1 };
   var NEW_FORMS = { '成長劍專屬變身': 1 }; // 新增變身：排最前、不秀等級、名稱淺藍色
+  var DISPLAY_NAME = { '成長劍專屬變身': '成長武器專屬' }; // 清單顯示名（內部名不動，存檔與門檻判斷不受影響）
 
   var ANIM_FORMS = {'安塔瑞斯':1,'林德拜爾':1,'吉爾塔斯':1,'伊弗利特':1,'冰之女王':1,'傲慢的潔尼斯女王':1,'暗殺軍王史雷佛':1,'魔獸軍王巴蘭卡':1,'法令軍王蕾雅':1,'闇黑君王':1,'血騎士':1,'魂騎士':1,'暗黑火焰戰士':1,'暗黑火焰弓箭手':1,'黑暗復仇者':1,'黑法師':1,'魔族暗殺團':1,'哈汀之影':1,'邪惡的鐮刀死神':1,'不滅的巫妖':1,'不死的木乃伊王':1,'梅杜莎':1,'奇美拉':1,'骨龍':1,'翼龍':1,'白面金毛九尾狐・玉藻':1,'暗黑思克巴女皇':1,'大地荒龍':1,'深淵之主':1,'混沌':1};
   var FLAME_FORMS = {'烈焰死騎':1,'冰焰死騎':1,'雷焰死騎':1,'聖焰死騎':1,'血焰死騎':1,'幻紫焰死騎':1,'翡翠焰死騎':1,'櫻焰死騎':1,'暗影焰死騎':1,'星辰焰死騎':1};
@@ -136,7 +137,7 @@
       btn.innerHTML =
         '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
         (_isNew ? '' : '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>') +
-        '<span class="afk-poly-name ' + ((_form && _form.c) || '') + '"' + (_isNew ? ' style="color:#7dd3fc"' : ((_form && _form._afkColor) ? ' style="color:' + _form._afkColor + '"' : '')) + '>' + name + '</span>';
+        '<span class="afk-poly-name ' + ((_form && _form.c) || '') + '"' + (_isNew ? ' style="color:#7dd3fc"' : ((_form && _form._afkColor) ? ' style="color:' + _form._afkColor + '"' : '')) + '>' + (DISPLAY_NAME[name] || name) + '</span>';
       // 小帆指定：等級沒到的形態一樣顯示圖片，但不能使用（變灰＋標示等級不足）
       var _plv = (typeof player !== 'undefined' && player && player.lv) || 0;
       if (!_isNew && lv2 > _plv) {
@@ -151,7 +152,7 @@
     // 新增變身排最前面
     list.querySelectorAll('button').forEach(function (btn) {
       var nm = btn.querySelector('.afk-poly-name');
-      if (nm && NEW_FORMS[nm.textContent.trim()]) list.insertBefore(btn, list.firstChild);
+      if (nm && (NEW_FORMS[nm.textContent.trim()] || nm.textContent.trim() === '成長武器專屬')) list.insertBefore(btn, list.firstChild);
     });
     list.classList.add('afk-poly-grid');
     // 依每張圖的實際內容範圍縮放置中：不裁切、不忽大忽小（小帆 2026-12-22 回報圖片奇怪）

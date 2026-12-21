@@ -37,6 +37,12 @@
     var TAP_MS = 450;      // 兩下間隔上限(比瀏覽器 dblclick 寬,手機較好觸發)
     var MODAL_DELAY = 280; // 第一下後等第二下的時間,逾時開物品視窗
     var DIST = 30;         // 兩下距離上限(px),避免滑動誤判
+    // 手機版：點一下不開內文，長按才開（雙點使用/裝備照舊）；桌機維持單擊開視窗
+    var IS_TOUCH = false;
+    try { IS_TOUCH = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window); } catch (e) {}
+    var LONG_MS = 450;     // 長按判定時間
+    var _lp = null;        // {r, x, y, timer, fired}
+    var _suppressClickUntil = 0;
 
     function findInv(uid) {
         var inv = (typeof player !== 'undefined' && player && player.inv) || [];
@@ -69,6 +75,15 @@
         if (usable(d)) return { uid: uid, src: src, item: it, act: 'use' };
         return null;
     }
+    function resolveAny(el) { // 長按開內文用：任何背包/裝備物品（含材料等 resolve 不處理者）
+        if (!el || !el.getAttribute) return null;
+        var uid = el.getAttribute('data-tip-uid'), src = el.getAttribute('data-tip-src');
+        if (!uid || (src !== 'inv' && src !== 'eq')) return null;
+        if (el.querySelector && el.querySelector('input[type="checkbox"]')) return null;
+        if (src === 'eq') { var f = findEq(uid); return f ? { uid: uid, src: src, slot: f.slot, item: f.item } : null; }
+        var it = findInv(uid);
+        return it ? { uid: uid, src: src, item: it } : null;
+    }
     function inScope(el) {
         return !!(el.closest && (el.closest('#tab-content-panel') || el.closest('#equipment-window')));
     }
@@ -87,7 +102,11 @@
         if (!el || !inScope(el)) return;
         if (e.target.closest('button,input,a,select,textarea')) return;
         var r = resolve(el);
-        if (!r) return;
+        if (!r) {
+            // 手機版：材料等一般道具點一下也不開內文（長按才開）
+            if (IS_TOUCH && resolveAny(el)) { e.preventDefault(); e.stopPropagation(); }
+            return;
+        }
         e.preventDefault();
         e.stopPropagation();
         var now = Date.now(), x = e.clientX || 0, y = e.clientY || 0;
@@ -98,11 +117,34 @@
             doAct(r);
             return;
         }
-        if (pend) { clearTimeout(pend.timer); var p = pend; pend = null; openSingle(p.r); }
+        if (Date.now() < _suppressClickUntil) return; // 長按已開視窗，吞掉放開時的 click
+        if (pend) { clearTimeout(pend.timer); var p = pend; pend = null; if (!IS_TOUCH) openSingle(p.r); }
         var rec = { uid: r.uid, src: r.src, x: x, y: y, t: now, r: r, timer: null };
-        rec.timer = setTimeout(function () { if (pend === rec) { pend = null; openSingle(r); } }, MODAL_DELAY);
+        rec.timer = setTimeout(function () { if (pend === rec) { pend = null; if (!IS_TOUCH) openSingle(r); } }, MODAL_DELAY);
         pend = rec;
     }, true);
+
+    // 長按開內文（手機版）：按住 450ms 不動 → 開物品視窗
+    if (IS_TOUCH) {
+        document.addEventListener('pointerdown', function (e) {
+            var el = e.target && e.target.closest ? e.target.closest('[data-tip-uid]') : null;
+            if (!el || !inScope(el)) return;
+            if (e.target.closest('button,input,a,select,textarea')) return;
+            var r = resolveAny(el);
+            if (!r) return;
+            var rec = { r: r, x: e.clientX || 0, y: e.clientY || 0, fired: false, timer: null };
+            rec.timer = setTimeout(function () {
+                if (_lp === rec) { rec.fired = true; _suppressClickUntil = Date.now() + 600; if (pend) { clearTimeout(pend.timer); pend = null; } openSingle(r); }
+            }, LONG_MS);
+            _lp = rec;
+        }, true);
+        document.addEventListener('pointermove', function (e) {
+            if (_lp && Math.hypot((e.clientX || 0) - _lp.x, (e.clientY || 0) - _lp.y) > 12) { clearTimeout(_lp.timer); _lp = null; }
+        }, true);
+        ['pointerup', 'pointercancel'].forEach(function (ev) {
+            document.addEventListener(ev, function () { if (_lp) { clearTimeout(_lp.timer); _lp = null; } }, true);
+        });
+    }
 
     document.addEventListener('dblclick', function (e) {
         var el = e.target && e.target.closest ? e.target.closest('[data-tip-uid]') : null;

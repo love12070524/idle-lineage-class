@@ -53,6 +53,27 @@ var _origRec = window._allyLevelRecompute;
 window._allyLevelRecompute = function (ally) { var r = _origRec.apply(this, arguments); try { applyCastSpeed(ally); } catch (e) {} return r; };
 window._allyLevelRecompute.__afkFrost = true;
 }
+// 一個角色只能有一把成長聖劍（背包＋裝備欄檢查）
+function hasSword() {
+try {
+if (!player) return false;
+if (player.inv && player.inv.some(function (i) { return i && i.id === ITEM_ID; })) return true;
+if (player.eq) { for (var k in player.eq) if (player.eq[k] && player.eq[k].id === ITEM_ID) return true; }
+} catch (e) {}
+return false;
+}
+// 其他發放路徑（管理面板發道具選「成長聖劍」）也擋下第二把
+if (typeof window.gainItem === 'function' && !window.gainItem.__afkFrost) {
+var _origGain = window.gainItem;
+window.gainItem = function (id, n, silent) {
+if (id === ITEM_ID && hasSword()) {
+if (typeof logSys === 'function') logSys('🛠 已有成長聖劍，一個角色只能發一把');
+return;
+}
+return _origGain.apply(this, arguments);
+};
+window.gainItem.__afkFrost = true;
+}
 function equipped() {
 try { return !!(player && player.eq && player.eq.wpn && player.eq.wpn.id === ITEM_ID); } catch (e) { return false; }
 }
@@ -128,12 +149,17 @@ btn.textContent = '⚔️ 發放成長聖劍 ×1';
 btn.style.cssText = 'border-color:#38bdf8;color:#bae6fd';
 btn.addEventListener('click', function () {
 register();
+if (hasSword()) {
+if (typeof logSys === 'function') logSys('🛠 已有成長聖劍，一個角色只能發一把');
+btn.textContent = '⚔️ 已有成長聖劍（一角色一把）';
+return;
+}
 if (typeof gainItem === 'function') {
 gainItem(ITEM_ID, 1, true);
 if (typeof logSys === 'function') logSys('🛠 已發放成長聖劍 ×1');
 if (typeof saveGame === 'function') saveGame();
 if (typeof updateUI === 'function') updateUI();
-btn.textContent = '✅ 已發放成長聖劍（可再點）';
+btn.textContent = '✅ 已發放成長聖劍（一角色一把）';
 }
 });
 var inp = document.getElementById('aa-item');
