@@ -321,7 +321,7 @@ function _renderEquippedSlots(eDiv) {
         // 🔮 席琳套裝：⚠️v3.1.68 綠色反光只給「遺骸欄」（套裝效果改由遺骸承載）；一般裝備欄的舊詞綴不再發光（不計件）
         // 🦴 v3.1.73 遺骸欄三階視覺（實體 CSS class·見 style.css：1.8 皮膚 !important 會蓋掉 Tailwind 的 bg/ring/shadow）
         //    未觸發(<2 件) → rem-slot-dim：把圖示綠光壓弱；已觸發(2/3/5 件) → rem-slot-lit + rem-tier-N：綠框 + 反光遮罩掃光
-        let _remGrp = (s.k.startsWith('rem_') && eq && eq.seteff) ? eq.seteff.slice(0, 2) : null;
+        let _remGrp = (s.k.startsWith('rem_') && eq && typeof sherineSetGroup === 'function') ? (sherineSetGroup(eq.seteff) || null) : null;
         let _remN = _remGrp ? ((player._sherineSetCnt && player._sherineSetCnt[_remGrp]) || 0) : 0;
         let isSherineActive = _remN >= 2;
         let _remCls = !_remGrp ? ''
@@ -1116,11 +1116,11 @@ function buildItemDescHTML(item) {
     let d = DB.items[item.id];
     if(!d) return '';
     let desc = tooltipItemDescription(d, item.id);
-    if (item.gw && Array.isArray(item.gw)) desc += `<br><span class="text-amber-300 font-bold">✦ 許下的三個願望：</span><br>` + item.gw.map(w => `<span class="text-amber-200">・${GENIE_WISH_LABEL[w] || w}</span>`).join('<br>');   // 🏺 v3.6.44 巨靈的三個願望：顯示實體抽定的能力
+    if (item.gw && Array.isArray(item.gw)) { let _gwOk = item.gw.filter(w => Object.prototype.hasOwnProperty.call(GENIE_WISH_LABEL, w)).slice(0, 3); if (_gwOk.length) desc += `<br><span class="text-amber-300 font-bold">✦ 許下的三個願望：</span><br>` + _gwOk.map(w => `<span class="text-amber-200">・${GENIE_WISH_LABEL[w]}</span>`).join('<br>'); }   // 🏺 v3.6.44 巨靈的三個願望；🛡️ 只顯示已知願望代碼
     // 🔮 席琳套裝效果：寫在資訊欄（綠色標題＋淺綠加成說明），不冠在名稱前
     // ⚠️v3.1.68 套裝效果改由「席琳遺骸」承載：遺骸(d.remains)照常列加成；一般裝備上的舊詞綴補註「不再計入」提示（顯示保留·可由菈克希絲拆分）
-    if (item.seteff) {
-        let _g = item.seteff.slice(0, 2);
+    if (typeof sherineSetGroup === 'function' ? sherineSetGroup(item.seteff) : (typeof item.seteff === 'string' && SHERINE_SET_TEXT[item.seteff.slice(0, 2)])) {
+        let _g = (typeof sherineSetGroup === 'function') ? sherineSetGroup(item.seteff) : item.seteff.slice(0, 2);   // 🛡️ 陣列/未知 seteff 不進 innerHTML
         let _lines = (SHERINE_SET_TEXT[_g] || []).map(t => `<span class="text-green-200">・${t}</span>`).join('<br>');
         let _legacy = d.remains ? '' : `<br><span class="text-amber-300 text-sm">（舊詞綴：已不計入套裝效果，可請席琳神殿的菈克希絲拆分為遺骸）</span>`;
         desc = `<span class="c-sherine font-bold">✦ 席琳套裝效果：${_g}</span><br>${_lines}${_legacy}`
@@ -1452,6 +1452,11 @@ function compareCardHTML(eqItem, slotLabel) {
     return `<div class="text-emerald-300 text-xs font-bold mb-1">【${slotLabel}】</div>${header}<div class="text-sm text-slate-300 leading-relaxed">${body}</div>`;
 }
 
+function equipItemByUid(encUid, daggerSlot) {   // 🛡️ 裝備按鈕入口：以 uid 回查背包實體（不信任 onclick 內嵌物件）
+    let uidVal; try { uidVal = decodeURIComponent(String(encUid == null ? '' : encUid)); } catch (e) { return; }
+    let it = (player && Array.isArray(player.inv)) ? player.inv.find(i => i && String(i.uid) === uidVal) : null;
+    if (it) equipItem(it, false, daggerSlot || '');
+}
 function openModal(item, isEq, slot) {
     let d = DB.items[item.id];
     if(!d) return;
@@ -1502,10 +1507,11 @@ function openModal(item, isEq, slot) {
         }
         if(d.type === 'wpn' || d.type === 'arm' || d.type === 'acc') {
             if (chooseDaggerHand) {
-                const daggerItem = JSON.stringify(item).replace(/"/g, '&quot;');
-                act += `<button class="btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-200 py-3 font-bold" onclick="equipItem(${daggerItem}, false, 'wpn')">裝備主手</button>
-                        <button class="btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-200 py-3 font-bold" onclick="equipItem(${daggerItem}, false, 'offwpn')">裝備副手</button>`;
-            } else if (_modalCanEquip) act += `<button class="col-span-2 w-full btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-200 py-3 text-lg font-bold" onclick="equipItem(${JSON.stringify(item).replace(/"/g, '&quot;')})">裝備</button>`;
+                // 🛡️ 只傳 uid（encodeURIComponent）回查背包實體，絕不內嵌物品 JSON：
+                //    JSON 內的 &quot; 會在屬性解碼後變回引號，截斷字串注入 onclick。
+                act += `<button class="btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-200 py-3 font-bold" onclick="equipItemByUid('${encodeURIComponent(String(item.uid == null ? '' : item.uid))}', 'wpn')">裝備主手</button>
+                        <button class="btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-200 py-3 font-bold" onclick="equipItemByUid('${encodeURIComponent(String(item.uid == null ? '' : item.uid))}', 'offwpn')">裝備副手</button>`;
+            } else if (_modalCanEquip) act += `<button class="col-span-2 w-full btn border-blue-700 bg-blue-900 hover:bg-blue-800 text-blue-200 py-3 text-lg font-bold" onclick="equipItemByUid('${encodeURIComponent(String(item.uid == null ? '' : item.uid))}')">裝備</button>`;
             else act += `<button class="col-span-2 w-full btn border-red-900 bg-red-950 text-red-400 py-3 text-lg font-bold cursor-not-allowed" disabled>無法裝備${d.reqAvatar ? `・僅限${d.reqAvatar}` : ''}</button>`;
         }
         
@@ -2203,7 +2209,9 @@ function getAutoSellRules() {
     if (!r.equip) r.equip = {};
     ['wpn','arm','acc'].forEach(k => { if (!r.equip[k]) r.equip[k] = { on:false, max:0 }; });
     if (!r.misc) r.misc = {};
-    if (!r.overrides) r.overrides = {};
+    if (!r.overrides || typeof r.overrides !== 'object' || Array.isArray(r.overrides)) r.overrides = {};
+    for (let _oid of Object.keys(r.overrides))   // 🛡️ 讀取即白名單化（全域桶/草稿繞過載入正規化時仍防）
+        if (!Object.prototype.hasOwnProperty.call(DB.items, _oid) || (r.overrides[_oid] !== 'keep' && r.overrides[_oid] !== 'sell')) delete r.overrides[_oid];
     if (r.delaySec == null) r.delaySec = 60;
     ['protectBless','protectAnc','protectAttr','protectSet','protectLegend'].forEach(k => { if (r[k] == null) r[k] = true; });   // 🔧 v2.6.77 加 保護傳說裝備（預設開）
     if (r.protectOldSeries == null) r.protectOldSeries = true;   // 🏛️ v2.7.56 保護解封後古老系列（預設開）
@@ -2266,11 +2274,14 @@ function _asEquipType(d) {
 }
 function _autoSellDecision(i, ruleSnapshot, craftRemain) {   // 🔧 v2.6.77 ruleSnapshot：預覽用「快照複本」判定，不讀（也不寫）live 規則；v2.6.91 craftRemain：製作素材保留額度（逐件扣）
     let r = ruleSnapshot || getAutoSellRules(), d = DB.items[i.id];
-    if (!d || i.lock || d.noSell || d.noJunk) return { sell:false };
+    if (!d || i.lock || d.noSell) return { sell:false };   // noSell（任務/娃娃等）永遠不賣，個別例外也不可越過
     if (i._userKeep) return { sell:false };   // 🛡️ v2.6.69 審計#10：玩家曾手動取消規則標記→豁免自動販賣（重新儲存規則時清除）
     let ov = r.overrides[i.id];
     if (ov === 'keep') return { sell:false };
-    if (ov === 'sell') return { sell:true, qty:i.cnt };
+    // 🏺 深海等遺物定義帶 noJunk（防誤標廢品），但玩家個別設「永遠販賣」是明確例外，須在 noJunk 之前放行，
+    //    否則深海遺物永遠無法自動賣（回收每件 3 惡搞幣，autoSellJunk 處理）。非遺物 noJunk（席琳遺骸等）仍不放行。
+    if (ov === 'sell' && (!d.noJunk || (typeof isRelic === 'function' && isRelic(d)))) return { sell:true, qty:i.cnt };
+    if (d.noJunk) return { sell:false };
     // 🏛️ v2.7.56 解除封印後的「古老的○○」是普通武器／防具，沒有詞綴且多數無法強化，會立即符合一般裝備販賣規則；整系列優先保護（個別「永遠販賣」例外仍優先，故置於 overrides 之後）。
     if (r.protectOldSeries && (String(i.id).startsWith('wpn_old_') || String(i.id).startsWith('amr_old_'))) return { sell:false };
     if (r.protectRelic !== false && typeof isRelic === 'function' && isRelic(d)) return { sell:false };   // 🏺 v3.1.44 保護遺物（預設開·個別「永遠販賣」例外仍優先）
@@ -2323,7 +2334,7 @@ function openAutoSellRules() {
     let miscRows = miscTypes.map(t => { let x=r.misc[t]||{on:false,keep:0}; return `<label class="as-row"><input class="as-misc" data-type="${t}" type="checkbox" ${x.on?'checked':''}> ${_asTypeLabel(t)}：每種保留 <input class="as-keep" data-type="${t}" type="number" min="0" value="${x.keep}"> 個，多餘販賣</label>`; }).join('');
     let itemRows = ids.map(id => `<option value="${id}">${DB.items[id]?.n || id}</option>`).join('');
     let exceptionTypeRows = exceptionTypes.map(t => `<option value="${t}">${_asTypeLabel(t)}</option>`).join('');
-    let rules = Object.entries(r.overrides).map(([id,v]) => `<div class="as-ex"><span>${DB.items[id]?.n || id}</span><b>${v==='keep'?'永遠保留':'永遠販賣'}</b><button onclick="deleteAutoSellOverride('${id}')">刪除</button></div>`).join('') || '<div class="as-muted">目前沒有個別例外</div>';
+    let rules = Object.entries(r.overrides).filter(([id,v]) => Object.prototype.hasOwnProperty.call(DB.items, id) && (v==='keep'||v==='sell')).map(([id,v]) => `<div class="as-ex"><span>${escHtml(DB.items[id]?.n || id)}</span><b>${v==='keep'?'永遠保留':'永遠販賣'}</b><button onclick="deleteAutoSellOverride('${encodeURIComponent(id)}')">刪除</button></div>`).join('') || '<div class="as-muted">目前沒有個別例外</div>';   // 🛡️ overrides 鍵只准 DB 已知 id、名稱跳脫、刪除鍵編碼
     let el=document.createElement('div'); el.id='autosell-rule-modal'; el.innerHTML=`<style>
       #autosell-rule-modal{position:fixed;inset:0;background:#020617aa;z-index:10050;display:flex;align-items:center;justify-content:center;color:#e2e8f0}
       .as-box{width:min(720px,92vw);max-height:88vh;overflow:auto;background:#172033;border:2px solid #b7791f;border-radius:14px;padding:18px;box-shadow:0 18px 60px #000}
@@ -2388,8 +2399,8 @@ function refreshAutoSellItemOptions(){
     select.innerHTML=ids.map(id=>`<option value="${id}">${DB.items[id]?.n||id}${DB.items[id]?.noSell?'（不可販賣）':''}</option>`).join('');
     if(!ids.length)select.innerHTML='<option value="">沒有符合的物品</option>';
 }
-function setAutoSellOverride(v){let id=document.getElementById('as-item').value;if(!id)return;_readAutoSellForm();getAutoSellRules().overrides[id]=v;openAutoSellRules()}
-function deleteAutoSellOverride(id){_readAutoSellForm();delete getAutoSellRules().overrides[id];openAutoSellRules()}
+function setAutoSellOverride(v){let id=document.getElementById('as-item').value;if(!id||!Object.prototype.hasOwnProperty.call(DB.items,id)||(v!=='keep'&&v!=='sell'))return;_readAutoSellForm();getAutoSellRules().overrides[id]=v;openAutoSellRules()}   // 🛡️ 例外鍵/值白名單
+function deleteAutoSellOverride(encId){let id;try{id=decodeURIComponent(String(encId==null?'':encId))}catch(e){return}if(!Object.prototype.hasOwnProperty.call(DB.items,id))return;_readAutoSellForm();delete getAutoSellRules().overrides[id];openAutoSellRules()}   // 🛡️ 解碼後仍須 DB 已知 id
 function toggleLock(uid) {
     let item = player.inv.find(i => i.uid === uid);
     if (item) {
@@ -2770,6 +2781,16 @@ let _squadSigSkill = '';     // 🩹 v3.2.74 skill 分頁(攻擊/治癒/轉換�
 let _squadTab = 'team';      // 目前分頁：team / skill
 let _autoCollapseInit = false;   // 自動化設定收合偏好只在首次套用
 
+// 🛡️ 傭兵面板渲染防線：_slot 只准合法存檔位（否則編碼後仍不拼原始字串）、
+//    名稱跳脫、lv/門檻一律 Number 夾限——載入正規化之外的第二道防線。
+function _squadSlot(a) {
+    let n = Number(a && a._slot);
+    let max = (typeof SAVE_SLOT_MAX === 'number' && SAVE_SLOT_MAX > 0) ? SAVE_SLOT_MAX : 16;
+    return (Number.isInteger(n) && n >= 1 && n <= max) ? String(n) : encodeURIComponent(String((a && a._slot) == null ? '' : a._slot));
+}
+function _squadLv(a) { let n = Math.floor(Number(a && a.lv) || 1); return Math.max(1, Math.min(100, n)); }
+function _squadPct(v, dft) { let n = Number(v); if (!Number.isFinite(n)) n = dft; return Math.max(0, Math.min(100, Math.floor(n))); }
+function _squadName(a) { return escHtml((a && a._allyName) || '傭兵'); }
 // 依某個傭兵「自身的可學技能」產生攻擊／治癒下拉選項（比照 renderSkillSelects 過濾，但讀 ally 而非 player）
 function _allySkillOptions(ally, kind, cur) {
     let opts = '<option value="">無</option>';
@@ -2796,11 +2817,11 @@ function _allySkillOptions(ally, kind, cur) {
 function _allyAutoBuffChips(a) {
     let list = (typeof allyAutoCastableSkills === 'function') ? allyAutoCastableSkills(a) : [];
     if (!list.length) return '';
-    let s = a._slot;
+    let s = _squadSlot(a);
     let chips = list.map(it => {
         let on = (typeof _mercAutoOn === 'function') ? _mercAutoOn(a, it.sid) : false;
         let name = (it.sid === 'sk_zombie' && a.eq && a.eq.shield && a.eq.shield.id === 'relic_necro_book') ? '骷髏復生' : it.n;
-        return `<label class="flex items-center gap-0.5 px-1 rounded border cursor-pointer" style="border-color:${on ? '#0891b2' : '#475569'};background:${on ? 'rgba(8,145,178,0.18)' : 'rgba(15,23,42,0.4)'};" title="自動維持 ${name}（${it.cat}）"><input type="checkbox" ${on ? 'checked' : ''} onchange="setAllyAutoBuff('${s}','${it.sid}',this.checked)" style="width:11px;height:11px;margin:0;"><span style="color:${on ? '#67e8f9' : '#94a3b8'};">${name}</span></label>`;
+        return `<label class="flex items-center gap-0.5 px-1 rounded border cursor-pointer" style="border-color:${on ? '#0891b2' : '#475569'};background:${on ? 'rgba(8,145,178,0.18)' : 'rgba(15,23,42,0.4)'};" title="自動維持 ${escHtml(name)}（${escHtml(it.cat)}）"><input type="checkbox" ${on ? 'checked' : ''} onchange="setAllyAutoBuff('${s}','${encodeURIComponent(String(it.sid))}',this.checked)" style="width:11px;height:11px;margin:0;"><span style="color:${on ? '#67e8f9' : '#94a3b8'};">${escHtml(name)}</span></label>`;
     }).join('');
     return `<div class="flex flex-col gap-0.5" style="margin-top:1px;"><span class="text-cyan-400 font-bold" style="font-size:10px;">自動維持（增益／召喚／回復／淨化）</span><div class="flex flex-wrap gap-1" style="font-size:10px;line-height:1.4;">${chips}</div></div>`;
 }
@@ -2822,7 +2843,7 @@ function renderSquadPanel() {
     let _guards = (typeof guardV2List === 'function' && player && player.cls) ? guardV2List() : [];   // 🏰 城堡護衛（可招募的協同角色）
     if (!allies.length && !_pets.length && !_summonVisible && !_guards.length) { panel.style.display = 'none'; _squadSigTeam = ''; _squadSigSkill = ''; return; }
     panel.style.display = '';
-    let _sigAllies = allies.map(a => a._slot + ':' + (a._allyName || '') + ':' + (a._downed ? 'D' : '') + ':' + (a.lv || 1)).join('|');
+    let _sigAllies = allies.map(a => _squadSlot(a) + ':' + (a._allyName || '') + ':' + (a._downed ? 'D' : '') + ':' + _squadLv(a)).join('|');
     let sigTeam = _sigAllies
         + '||P:' + _pets.map(p => p.uid + ':' + p.lv + ':' + (p._downed ? 'D' : '') + ':' + Math.round(p.hp / Math.max(1, p.mhp) * 20) + ':' + Math.round(p.mp / Math.max(1, p.mmp) * 20) + ':' + Math.round((p.exp || 0) / Math.max(1, petExpReq(p.lv)) * 20) + ':' + (p.potPct || 0) + ':' + Math.ceil((p._reviveCd || 0) / 10)).join('|')
         + '||S:' + ((typeof summonTeamSignature === 'function') ? summonTeamSignature() : '')   // team 分頁：名單/倒地/等級＋寵物/召喚血量(5%階)變動才重建
@@ -2833,10 +2854,10 @@ function renderSquadPanel() {
     if (sigTeam !== _squadSigTeam) {
         _squadSigTeam = sigTeam;
         document.getElementById('squad-tab-team').innerHTML = allies.map(a => {
-            let s = a._slot;
+            let s = _squadSlot(a);
             if (a._downed) {   // 🤝 Phase 3：倒地→灰顯卡片。返生術＝手動鈕（消耗MP·無冷卻立即）；復活卷軸＝v2.6.6 改自動（15秒冷卻結束身上有卷軸即自動使用），此處只顯示狀態文字（不可點）。每幀更新。
                 return `<div class="bg-slate-900/70 border border-red-900 rounded p-2 flex items-center justify-between gap-2" style="opacity:0.85;">
-                    <div class="text-sm"><span class="font-bold text-slate-400">${a._allyName}</span> <span class="text-slate-600 text-xs">Lv.${a.lv || 1}</span> <span class="text-red-400 font-bold">【倒地】</span></div>
+                    <div class="text-sm"><span class="font-bold text-slate-400">${_squadName(a)}</span> <span class="text-slate-600 text-xs">Lv.${_squadLv(a)}</span> <span class="text-red-400 font-bold">【倒地】</span></div>
                     <div class="flex items-center gap-1 shrink-0">
                         <button id="squad-rez-${s}" class="py-1 px-2 text-xs font-bold rounded border whitespace-nowrap" style="background:#1e3a8a;border-color:#3b82f6;color:#bfdbfe;" onclick="reviveMercenary('${s}','rez')">返生術</button>
                         <span id="squad-revive-${s}" class="py-1 px-2 text-xs font-bold rounded border whitespace-nowrap" style="background:#3f1d1d;border-color:#7f1d1d;color:#fca5a5;cursor:default;" title="倒地 15 秒後，若身上有復活卷軸將自動使用。">卷軸</span>
@@ -2845,8 +2866,8 @@ function renderSquadPanel() {
             }
             return `<div class="bg-slate-800/60 border border-slate-600 rounded p-2 flex flex-col gap-1 ally-compact-card">
                 <div class="ally-compact-head text-sm">
-                    <span class="font-bold text-amber-200 ally-compact-name">${a._allyName}</span>
-                    <span class="text-slate-400 text-xs whitespace-nowrap">Lv.${a.lv || 1}</span>
+                    <span class="font-bold text-amber-200 ally-compact-name">${_squadName(a)}</span>
+                    <span class="text-slate-400 text-xs whitespace-nowrap">Lv.${_squadLv(a)}</span>
                     <div class="bar-bg ally-exp-bar"><div id="squad-exp-${s}" class="bar-fill bg-yellow-500" style="width:0%"></div><div id="squad-exp-txt-${s}" class="bar-text text-white">0%</div></div>
                 </div>
                 <div id="squad-status-${s}" class="text-xs" style="color:#fca5a5;line-height:1.2;"></div>
@@ -2865,13 +2886,13 @@ function renderSquadPanel() {
     if (sigSkill !== _squadSigSkill) {
         _squadSigSkill = sigSkill;
         document.getElementById('squad-tab-skill').innerHTML = allies.map(a => {
-            let s = a._slot;
-            let hpPct = (a._healHpPct != null) ? a._healHpPct : 70;
-            let potPct = (a._potHpPct != null) ? a._potHpPct : ((a._hpSafePct != null) ? a._hpSafePct : 0);
-            let skillPct = (a._hpSkillPct != null) ? a._hpSkillPct : ((a._hpSafePct != null) ? a._hpSafePct : 0);
-            let mpPct = (a._castMpPct != null) ? a._castMpPct : 0;   // 🆕 v2.6.27 施法MP門檻
+            let s = _squadSlot(a);
+            let hpPct = _squadPct(a._healHpPct, 70);
+            let potPct = _squadPct((a._potHpPct != null) ? a._potHpPct : a._hpSafePct, 0);
+            let skillPct = _squadPct((a._hpSkillPct != null) ? a._hpSkillPct : a._hpSafePct, 0);
+            let mpPct = _squadPct(a._castMpPct, 0);   // 🆕 v2.6.27 施法MP門檻；🛡️ 數值夾限防 value 屬性注入
             return `<div class="bg-slate-800/60 border border-slate-600 rounded p-2 flex flex-col gap-1">
-                <div class="text-sm font-bold text-amber-200">${a._allyName} <span class="text-slate-500 text-xs">Lv.${a.lv || 1}</span></div>
+                <div class="text-sm font-bold text-amber-200">${_squadName(a)} <span class="text-slate-500 text-xs">Lv.${_squadLv(a)}</span></div>
                 <div class="flex items-center gap-1 text-xs"><span class="text-cyan-400 font-bold shrink-0" style="width:3rem;">攻擊技能</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-cyan-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyAtkSkill('${s}', this.value)">${_allySkillOptions(a, 'atk', a._atkSkill || '')}</select><span class="shrink-0 flex items-center text-blue-300 whitespace-nowrap" title="MP％ 高於此值才施放攻擊技（0 = 不限）。">MP&gt;<input type="number" min="0" max="100" value="${mpPct}" class="w-10 bg-slate-900 border border-blue-700 text-center text-white rounded" onchange="setAllyCastMp('${s}', this.value)">%</span></div>
                 <div class="flex items-center gap-1 text-xs"><span class="text-green-400 font-bold shrink-0" style="width:3rem;">治癒魔法</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-green-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyHealSkill('${s}', this.value)">${_allySkillOptions(a, 'heal', a._healSkill || '')}</select><span class="shrink-0 flex items-center text-green-300 whitespace-nowrap" title="HP％ 低於此值才施放治癒。">HP&lt;<input type="number" min="0" max="100" value="${hpPct}" class="w-10 bg-slate-900 border border-green-700 text-center text-white rounded" onchange="setAllyHealHp('${s}', this.value)">%</span></div>
                 <div class="flex items-center gap-1 text-xs"><span class="text-purple-400 font-bold shrink-0" style="width:3rem;">轉換技能</span><select class="flex-1 min-w-0 bg-slate-900 border border-slate-600 text-purple-300 px-1 py-1 rounded text-xs outline-none" onchange="setAllyConvertSkill('${s}', this.value)">${_allySkillOptions(a, 'convert', a._convertSkill || '')}</select></div>
@@ -2887,7 +2908,7 @@ function renderSquadPanel() {
     if (_squadRebuilt) switchSquadTab(_squadTab);   // 有任一分頁重建→還原目前分頁與按鈕高亮
     // 每幀更新血/魔/經驗條（不重建 DOM）
     allies.forEach(a => {
-        let s = a._slot, el;
+        let s = _squadSlot(a), el;
         if (a._downed) {   // 🤝 倒地卡：更新兩種復活鈕（返生術=學會+MP夠即可立即；卷軸=死亡15秒後+持有）
             let rb = document.getElementById('squad-rez-' + s);
             if (rb) {
@@ -2946,16 +2967,17 @@ function switchSquadTab(t) {
 }
 
 function _findAlly(slot) { return (player.allies || []).find(a => a && String(a._slot) === String(slot)); }
-function setAllyAtkSkill(slot, val) { let a = _findAlly(slot); if (a) { a._atkSkill = val || ''; saveGame(); } }   // _atkSkill 即時生效（傭兵攻擊路徑直接讀 ally._atkSkill）
-function setAllyHealSkill(slot, val) { let a = _findAlly(slot); if (a) { a._healSkill = val || ''; saveGame(); } }   // _healSkill 儲存待 Phase 3 傭兵自動補血讀取
-function setAllyConvertSkill(slot, val) { let a = _findAlly(slot); if (a) { a._convertSkill = val || ''; saveGame(); } }   // 🔄 v2.6.4 轉換技能（type:'convert'／立方和諧）：即時生效（allyCubeTick/轉換施放路徑直接讀 ally._convertSkill）
+function setAllyAtkSkill(slot, val) { let a = _findAlly(slot); if (a) { a._atkSkill = (typeof val === 'string' && DB.skills[val]) ? val : ''; saveGame(); } }   // _atkSkill 即時生效（傭兵攻擊路徑直接讀 ally._atkSkill）
+function setAllyHealSkill(slot, val) { let a = _findAlly(slot); if (a) { a._healSkill = (typeof val === 'string' && DB.skills[val]) ? val : ''; saveGame(); } }   // _healSkill 儲存待 Phase 3 傭兵自動補血讀取
+function setAllyConvertSkill(slot, val) { let a = _findAlly(slot); if (a) { a._convertSkill = (typeof val === 'string' && DB.skills[val]) ? val : ''; saveGame(); } }   // 🔄 v2.6.4 轉換技能（type:'convert'／立方和諧）：即時生效（allyCubeTick/轉換施放路徑直接讀 ally._convertSkill）
 function setAllyHealHp(slot, val) { let a = _findAlly(slot); if (a) { a._healHpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }
 function setAllyPotHp(slot, val) { let a = _findAlly(slot); if (a) { a._potHpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }   // 🍶 v2.6.4 喝藥水門檻（獨立·低於此%→喝隊長藥水；0=關閉）
 function setAllyHpSkill(slot, val) { let a = _findAlly(slot); if (a) { a._hpSkillPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }   // 🛡️ v2.6.4 停耗HP技門檻（獨立·低於此%→暫停龍騎HP技/轉換技/立方和諧；0=關閉）
 function setAllyCastMp(slot, val) { let a = _findAlly(slot); if (a) { a._castMpPct = Math.max(0, Math.min(100, parseInt(val) || 0)); saveGame(); } }   // 🆕 v2.6.27 施法MP門檻（MP% 高於此才施放攻擊技·0=不限·allyActWithSkillGate 讀 allyCastMpPct）
 // 🆕 v3.0.97 逐兵「自動維持」開關（覆寫 _mercAutoOn·存 ally._autoBuff·隨存檔）。關閉 self-buff→立即結束該 buff 並重算（比照玩家取消打勾立即結束）；召喚/HoT/淨化/立方 屬即時或全隊·僅停止再施放不強制解除。
-function setAllyAutoBuff(slot, sid, on) {
-    let a = _findAlly(slot); if (!a || !sid) return;
+function setAllyAutoBuff(slot, encSid, on) {
+    let sid; try { sid = decodeURIComponent(String(encSid == null ? '' : encSid)); } catch (e) { return; }
+    let a = _findAlly(slot); if (!a || !sid || !DB.skills[sid]) return;   // 🛡️ sid 只准 DB 已知技能
     if (!a._autoBuff) a._autoBuff = {};
     a._autoBuff[sid] = !!on;
     if (!on && a.buffs && (a.buffs[sid] || 0) > 0) {   // 關閉→即時結束自我增益 buff（召喚/HoT 走各自到期·不在此強制解）

@@ -1167,8 +1167,11 @@ function changeMap(force) {
         }
         if (!force && state.riftRun && _tgt !== mapState.current) riftEndRun();   // 🌀 主動切換地圖離開裂痕：結算停留時間＋產生待領獎勵
         if (!force && state.oblivion && _tgt !== mapState.current) { state.oblivion = null; state._oblivionAdvance = false; }   // 🏝️ 主動切換地圖即結束遺忘之島旅程
-        if (!force && /^pride_\d+_\d+$/.test(_tgt) && _tgt !== mapState.current) {
-            let _tier = parseInt(_tgt.match(/^pride_(\d+)_/)[1]);
+        if (!force && (/^pride_\d+_\d+$/.test(_tgt) || /^dom_pride_\d+$/.test(_tgt)) && _tgt !== mapState.current) {
+            // 支配傲慢之塔 dom_pride_1~10 對應原塔 2~10/11~20/.../91~100 段：門檻/卷軸消耗與同段一致
+            // （prideReq 已由 afk-domtower 登記進 MAP_CATEGORIES，上方 mapOptDisabled 閘門先擋無符者；
+            //   此處補「僅移動卷軸時消耗一張」，避免一張卷軸無限進支配塔）。
+            let _tier = /^dom_pride_/.test(_tgt) ? (parseInt(_tgt.slice(10)) - 1) * 10 + 1 : parseInt(_tgt.match(/^pride_(\d+)_/)[1]);
             if (_tier >= 11) {
                 if (!DB.maps[_tgt]) { syncMapSelectors(); logSys('<span class="text-amber-300">傲慢之塔 ' + _tier + '~' + (_tier + 9) + ' 樓尚未開放，敬請期待後續更新。</span>'); return; }
                 if (!prideHasTalisman(_tier, ['pass', 'dom'])) {   // 無傳送符/支配符、僅有移動卷軸 → 消耗一張

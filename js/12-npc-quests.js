@@ -729,7 +729,8 @@ function renderLachesisSplit(div) {
     _slots.forEach(m => {
         let e = player.eq && player.eq[m.slot];
         if (!e || !e.seteff) return;
-        let _g = e.seteff.slice(0, 2);
+        let _g = (typeof sherineSetGroup === 'function') ? sherineSetGroup(e.seteff) : '';
+        if (!_g) return;   // 🛡️ 陣列/未知 seteff 不進按鈕 innerHTML
         _rows += `<div class="flex items-center gap-2 mb-2">
             <span class="flex-1 ${getItemColor(e)} font-bold text-sm">${getItemFullName(e)}</span>
             <button class="btn bg-purple-900 hover:bg-purple-800 border-purple-600 py-2 px-4 text-sm font-bold" onclick="doLachesisSplit('${m.slot}')">拆分 → <span class="c-sherine">${_g}${m.remN}</span></button>
@@ -744,7 +745,8 @@ function doLachesisSplit(slotKey) {
     if (!e || !e.seteff) return;
     let _map = (slotKey === 'offwpn') ? SHERINE_REMAINS.find(r => r.eqSlot === 'wpn') : SHERINE_REMAINS.find(r => r.eqSlot === slotKey);
     if (!_map) return;   // 非映射部位（理論上不會發生：清單只列映射欄位）
-    let _g = e.seteff.slice(0, 2);
+    let _g = (typeof sherineSetGroup === 'function') ? sherineSetGroup(e.seteff) : '';
+    if (!_g) return;   // 🛡️ 陣列/未知 seteff 不拆分、不進 log innerHTML
     e.seteff = false;   // 僅席琳詞綴消失：強化值(en)/祝福(bless)/古代(anc)/屬性(attr) 全保留·裝備維持穿著
     gainSherineRemains(_map.id, _g, true);
     logSys(`<span class="c-sherine font-bold">✦ 菈克希絲拆下了裝備上的席琳詞綴：獲得 ${_g}${_map.n}！</span>`);

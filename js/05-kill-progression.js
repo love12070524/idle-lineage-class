@@ -853,7 +853,7 @@ function antharasRoleRef(role, slotN) {
     return {
         role: role,
         slot: slot,
-        name: role.name || role._allyName || ('存檔 ' + (slot || '?')),
+        name: ((typeof _normSaveName === 'function') ? (_normSaveName(role.name || role._allyName, 24) || '') : '') || ('存檔 ' + ((typeof _normMercSlot === 'function' && _normMercSlot(slot)) || '?')),   // 🛡️ 顯示名正規化
         identity: identity,
         classicMode: !!role.classicMode,
         savedDay: Math.max(0, Math.floor(Number(role.antharasClearDay) || 0))
@@ -926,7 +926,7 @@ function antharasEnter() {   // NPC 多魯嘉貝爾「進入副本」：守衛�
     }
     let used = antharasPartyUsedToday();
     if (used.length) {
-        logSys(`<span class="text-amber-300">隊伍中的 ${used.map(ref => ref.name).join('、')} 今日已通關；請更換或解散已使用次數的傭兵後再進入（UTC+8 凌晨 12 點重置）。</span>`);
+        logSys(`<span class="text-amber-300">隊伍中的 ${used.map(ref => (typeof escHtml === 'function' ? escHtml(ref.name) : ref.name)).join('、')} 今日已通關；請更換或解散已使用次數的傭兵後再進入（UTC+8 凌晨 12 點重置）。</span>`);
         return;
     }
     state.antharas = 1; state._antAdvance = false;
@@ -959,46 +959,75 @@ const ANT_HELPER_DESC = {
     precision: '主玩家額外獲得指定傭兵 5% 等級的額外命中（最高 +20）',
     destroy: '主玩家額外獲得指定傭兵 5% 的近距離傷害、遠距離傷害、魔法傷害、額外魔法點數（每項最高 +20）'
 };
-function antharasHelperSlots() { let h = player.antharasHelpers || {}; return Object.keys(h).map(k => h[k] && String(h[k].slot)).filter(Boolean); }
+// 🛡️ 助戰者渲染/讀取防線：slot 只准合法存檔位、name 正規化＋跳脫、lv/能力 Number 夾限。
+function _antSlot(v) {
+    if (typeof _normMercSlot === 'function') return _normMercSlot(v);
+    let n = Number(v), max = (typeof SAVE_SLOT_MAX === 'number' && SAVE_SLOT_MAX > 0) ? SAVE_SLOT_MAX : 16;
+    return (Number.isInteger(n) && n >= 1 && n <= max) ? String(n) : null;
+}
+function _antLv(v) { let n = Math.floor(Number(v) || 1); return Math.max(1, Math.min(100, n)); }
+function _antNum(v) { let n = Number(v); return Number.isFinite(n) ? Math.max(-1e15, Math.min(1e15, n)) : 0; }
+function _antName(v, slot) {
+    let n = (typeof _normSaveName === 'function') ? _normSaveName(v) : String(v == null ? '' : v).replace(/[<>&"'`\\]/g, '').trim().slice(0, 12);
+    return n || ('存檔' + (_antSlot(slot) || ''));
+}
+function _antEsc(v) { return (typeof escHtml === 'function') ? escHtml(v) : String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function antharasHelperSlots() {
+    let h = (player.antharasHelpers && typeof player.antharasHelpers === 'object' && !Array.isArray(player.antharasHelpers)) ? player.antharasHelpers : {};
+    return Object.keys(ANT_HELPER_ROLES).map(k => h[k] && _antSlot(h[k].slot)).filter(Boolean);
+}
 function _antReadSlotStats(slotN) {   // 輕量讀取存檔位角色能力快照（不建 ally 物件·不動存檔·同模式限定）
     try {
-        let raw = _saveUnwrap(_lzGet('lineage_idle_save_' + String(slotN))).payload;
+        slotN = _antSlot(slotN);
+        if (!slotN) return null;
+        let raw = _saveUnwrap(_lzGet('lineage_idle_save_' + slotN)).payload;
         if (!raw) return null;
         let p = JSON.parse(raw).p;
-        if (!p || !p.cls) return null;
+        if (!p || !['royal','knight','elf','mage','dark','dragon','warrior','illusion'].includes(p.cls)) return null;
         if (!!p.classicMode !== !!player.classicMode) return null;
-        let d = p.d || {};
-        return { slot: String(slotN), enSeed: p.enSeed || ('legacy|' + (p.name || '') + '|' + p.cls), name: p.name || ('存檔' + slotN), lv: p.lv || 1, mr: d.mr || 0, resEarth: d.resEarth || 0,
-                 meleeDmg: d.meleeDmg || 0, rangedDmg: d.rangedDmg || 0, magicDmg: d.magicDmg || 0, sp: (d.intSp || 0) + (d.itemSp || 0) };
+        let d = (p.d && typeof p.d === 'object' && !Array.isArray(p.d)) ? p.d : {};
+        let name = _antName(p.name, slotN);
+        let enSeed = (typeof p.enSeed === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(p.enSeed)
+            && p.enSeed !== '__proto__' && p.enSeed !== 'constructor' && p.enSeed !== 'prototype')
+            ? p.enSeed : ('legacy|' + name + '|' + p.cls);
+        return { slot: slotN, enSeed: enSeed, name: name, lv: _antLv(p.lv), mr: _antNum(d.mr), resEarth: _antNum(d.resEarth),
+                 meleeDmg: _antNum(d.meleeDmg), rangedDmg: _antNum(d.rangedDmg), magicDmg: _antNum(d.magicDmg), sp: _antNum(d.intSp) + _antNum(d.itemSp) };
     } catch (e) { return null; }
 }
 function antharasHelperAssign(role, slotN) {
-    if (!ANT_HELPER_ROLES[role]) return;
-    player.antharasHelpers = player.antharasHelpers || {};
-    if (player.allies && player.allies.some(a => a && String(a._slot) === String(slotN))) { logSys('<span class="text-red-400">該角色已受僱為傭兵，請先解僱再指定為助戰者。</span>'); return; }
-    if (antharasHelperSlots().includes(String(slotN))) { logSys('<span class="text-red-400">該角色已擔任其他職務的助戰者。</span>'); return; }
+    if (!Object.prototype.hasOwnProperty.call(ANT_HELPER_ROLES, role)) return;
+    slotN = _antSlot(slotN);
+    if (!slotN) return;
+    if (!player.antharasHelpers || typeof player.antharasHelpers !== 'object' || Array.isArray(player.antharasHelpers)) player.antharasHelpers = {};
+    if (player.allies && player.allies.some(a => a && _antSlot(a._slot) === slotN)) { logSys('<span class="text-red-400">該角色已受僱為傭兵，請先解僱再指定為助戰者。</span>'); return; }
+    if (antharasHelperSlots().includes(slotN)) { logSys('<span class="text-red-400">該角色已擔任其他職務的助戰者。</span>'); return; }
     let snap = _antReadSlotStats(slotN);
     if (!snap) { logSys('<span class="text-red-400">該存檔位沒有可用的同模式角色。</span>'); return; }
     player.antharasHelpers[role] = snap;
-    logSys(`<span class="text-emerald-300">已指定 ${snap.name}（Lv.${snap.lv}）擔任「${ANT_HELPER_ROLES[role]}」助戰者。</span>`);
+    logSys(`<span class="text-emerald-300">已指定 ${_antEsc(snap.name)}（Lv.${_antLv(snap.lv)}）擔任「${ANT_HELPER_ROLES[role]}」助戰者。</span>`);
     calcStats(); saveGame(); updateUI();
     let _c = document.getElementById('interaction-content'); if (_c) renderDorugaBell(_c);
 }
 function antharasHelperRemove(role) {
+    if (!Object.prototype.hasOwnProperty.call(ANT_HELPER_ROLES, role)) return;
     if (!player.antharasHelpers || !player.antharasHelpers[role]) return;
-    logSys(`已解除「${ANT_HELPER_ROLES[role]}」助戰者 ${player.antharasHelpers[role].name}。`);
+    logSys(`已解除「${ANT_HELPER_ROLES[role]}」助戰者 ${_antEsc(_antName(player.antharasHelpers[role].name, player.antharasHelpers[role].slot))}。`);
     delete player.antharasHelpers[role];
     calcStats(); saveGame(); updateUI();
     let _c = document.getElementById('interaction-content'); if (_c) renderDorugaBell(_c);
 }
 function antharasRefreshHelpers() {   // 每次對話重讀來源存檔；刪角／同位重創(enSeed 改變)即解除
-    let h = player.antharasHelpers || {};
+    if (typeof _normAntharasHelpers === 'function' && player.antharasHelpers !== undefined) {
+        let _nh = _normAntharasHelpers(player.antharasHelpers);
+        if (_nh === undefined) delete player.antharasHelpers; else player.antharasHelpers = _nh;
+    }
+    let h = (player.antharasHelpers && typeof player.antharasHelpers === 'object' && !Array.isArray(player.antharasHelpers)) ? player.antharasHelpers : {};
     let changed = false, removed = [];
     Object.keys(ANT_HELPER_ROLES).forEach(role => {
         let cur = h[role]; if (!cur) return;
         let fresh = _antReadSlotStats(cur.slot);
         if (!fresh || (cur.enSeed && fresh.enSeed && cur.enSeed !== fresh.enSeed)) {
-            removed.push(`${ANT_HELPER_ROLES[role]}：${cur.name || ('存檔' + cur.slot)}`);
+            removed.push(`${ANT_HELPER_ROLES[role]}：${_antEsc(_antName(cur.name, cur.slot))}`);
             delete h[role]; changed = true; return;
         }
         if (JSON.stringify(cur) !== JSON.stringify(fresh)) { h[role] = fresh; changed = true; }
@@ -1013,20 +1042,20 @@ function renderDorugaBell(div) {   // 🐉 NPC 多魯嘉貝爾：進入副本＋
     antharasRefreshHelpers();
     let usedToday = antharasPartyUsedToday();
     let cleared = usedToday.length > 0;
-    let hired = (player.allies || []).filter(Boolean).map(a => String(a._slot));
+    let hired = (player.allies || []).filter(Boolean).map(a => _antSlot(a._slot)).filter(Boolean);
     let used = antharasHelperSlots();
-    let avail = (typeof allySlotList === 'function' ? allySlotList() : []).filter(s => !hired.includes(String(s)) && !used.includes(String(s)) && _antReadSlotStats(s));
-    let h = player.antharasHelpers || {};
+    let avail = (typeof allySlotList === 'function' ? allySlotList() : []).map(s => _antSlot(s)).filter(s => s && !hired.includes(s) && !used.includes(s) && _antReadSlotStats(s));
+    let h = (player.antharasHelpers && typeof player.antharasHelpers === 'object' && !Array.isArray(player.antharasHelpers)) ? player.antharasHelpers : {};
     let rows = Object.keys(ANT_HELPER_ROLES).map(role => {
         let cur = h[role];
-        let curTxt = cur ? `<span class="text-emerald-300 font-bold">${cur.name}</span><span class="text-slate-400">（Lv.${cur.lv}·存檔${cur.slot}）</span> <button onclick="antharasHelperRemove('${role}')" class="btn bg-rose-800 hover:bg-rose-700 border-rose-600 text-xs px-2 py-0.5 rounded">解除</button>`
-                         : (avail.length ? avail.map(s => { let st = _antReadSlotStats(s); return `<button onclick="antharasHelperAssign('${role}','${s}')" class="btn bg-slate-700 hover:bg-slate-600 border-slate-500 text-xs px-2 py-0.5 rounded">${st.name} Lv.${st.lv}</button>`; }).join(' ') : '<span class="text-slate-500">（沒有可指定的未雇傭角色）</span>');
+        let curTxt = cur ? `<span class="text-emerald-300 font-bold">${_antEsc(_antName(cur.name, cur.slot))}</span><span class="text-slate-400">（Lv.${_antLv(cur.lv)}·存檔${_antEsc(_antSlot(cur.slot) || '')}）</span> <button onclick="antharasHelperRemove('${role}')" class="btn bg-rose-800 hover:bg-rose-700 border-rose-600 text-xs px-2 py-0.5 rounded">解除</button>`
+                         : (avail.length ? avail.map(s => { let st = _antReadSlotStats(s); return st ? `<button onclick="antharasHelperAssign('${role}','${s}')" class="btn bg-slate-700 hover:bg-slate-600 border-slate-500 text-xs px-2 py-0.5 rounded">${_antEsc(_antName(st.name, s))} Lv.${_antLv(st.lv)}</button>` : ''; }).join(' ') : '<span class="text-slate-500">（沒有可指定的未雇傭角色）</span>');
         return `<div class="mb-2"><div class="font-bold text-amber-200">${ANT_HELPER_ROLES[role]}</div><div class="text-xs text-slate-400 mb-1">${ANT_HELPER_DESC[role]}</div><div>${curTxt}</div></div>`;
     }).join('');
     div.innerHTML = `
       <div class="text-sm space-y-3">
         <div class="text-slate-300">被侵蝕的龍之巢穴就在村外的地底深處。每個角色每天可擔任主戰或傭兵通關一次；成功時主戰與所有出戰傭兵都會消耗今日次數（UTC+8 凌晨 12 點重置），挑戰失敗不消耗。區內無法選擇地圖，也無法使用傳送術與瞬間移動卷軸。</div>
-        ${cleared ? `<div class="text-xs text-amber-300">今日已使用次數：${usedToday.map(ref => ref.name).join('、')}</div>` : ''}
+        ${cleared ? `<div class="text-xs text-amber-300">今日已使用次數：${usedToday.map(ref => _antEsc(ref.name)).join('、')}</div>` : ''}
         <button onclick="antharasEnter()" ${cleared ? 'disabled' : ''} class="btn w-full font-bold py-2 rounded ${cleared ? 'bg-slate-700 border-slate-600 opacity-60 cursor-not-allowed' : 'bg-amber-700 hover:bg-amber-600 border-amber-500'}">${cleared ? '隊伍有角色今日已通關' : '🐉 進入 侵蝕的安塔瑞斯巢穴'}</button>
         <div class="border-t border-slate-700 pt-2"><div class="font-bold text-amber-300 mb-2">助戰者設定（最多 4 位·未雇傭角色）</div><div class="text-xs text-slate-400 mb-2">每次對話都會依來源角色的最新存檔刷新助戰能力；若角色遭刪除或在同一存檔位重建，將自動解除。助戰限制只套用目前角色的傭兵名單，不影響同模式其他角色。</div>${rows}</div>
       </div>`;

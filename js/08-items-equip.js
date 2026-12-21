@@ -363,6 +363,15 @@ function elementCounterMult(atkEle, defEle) {
     return 1;
 }
 
+// 🛡️ 席琳套裝組名白名單：seteff 只准已知組名字串（舊具名如「紅獅的復仇」取前2字）；
+//    陣列/物件/未知字串回 ''，防 ["<img onerror>"].slice(0,2) 陣列繞過截斷拼進 innerHTML。
+function sherineSetGroup(seteff) {
+    if (typeof seteff !== 'string') return '';
+    let g = seteff.slice(0, 2);
+    let groups = (typeof SHERINE_EFFECTS !== 'undefined' && Array.isArray(SHERINE_EFFECTS))
+        ? SHERINE_EFFECTS : ['紅獅','白鳥','鐵衛','麗人','疾風','月光','學徒','魔女','暗影','幻覺','龍血','狂怒'];
+    return groups.includes(g) ? g : '';
+}
 function getItemColor(item) {
     let d = DB.items[item.id];
     // 🏺 遺物：海藍色名稱（遺物永無詞綴/套裝，優先判定）
@@ -370,7 +379,7 @@ function getItemColor(item) {
     // 🏅 傳說武器：琥珀金，優先於套裝與所有詞綴（即使帶套裝效果，名稱仍為琥珀金）
     if (d && d.legend) return 'c-legend';
     // 🔮 席琳套裝效果：鮮綠＋呼吸綠光，優先於所有詞綴顏色
-    if (item.seteff) return 'c-sherine';
+    if (sherineSetGroup(item.seteff)) return 'c-sherine';
     // 名字顏色 = 套裝 > 祝福(金)/詛咒(紅) > 基底色
     // 🔧 屬性詞綴與遠古系詞綴（遠古/永恆/不朽/太初）不再影響裝備名稱顏色，
     //    詞綴字本身仍保留各自專屬色（見 getItemFullName）
@@ -387,7 +396,7 @@ function getGlowClass(item, d) {
     // 🔮 席琳結晶：圖示帶與套裝文字同款的呼吸綠光
     if ((item && item.id === 'sherine_crystal') || (d && d.n === '席琳結晶')) return 'sherine-glow-icon';
     // 🔮 席琳套裝效果裝備：套裝光芒優先於傳說圖示光（名稱仍由 getItemColor 決定為琥珀金）
-    if (item && item.seteff) return 'sherine-glow-icon';
+    if (item && sherineSetGroup(item.seteff)) return 'sherine-glow-icon';
     if ((item && item.id === 'wpn_manadagger') || (d && d.n === '魔力短劍')) return 'mana-glow';   // 🔧 魔力短劍：專屬藍色圖示光芒（凌駕傳說琥珀金光）
     if (d && d.relic) return 'relic-glow';   // 🏺 遺物：海藍色圖示光芒
     if (d && d.legend) return 'legend-glow';   // 🏅 傳說武器：琥珀金圖示光芒
@@ -457,9 +466,11 @@ function getItemFullName(item) {
     }
     if (item.anc)   segs += `<span class="${ancColorClass(item.anc)}">${ancName(item.anc)} </span>`;   // 遠古系：遠古紫/永恆紅/不朽綠/太初藍
     if (item.bless) segs += `<span class="${blessColorClass(item.bless)}">${blessName(item.bless)} </span>`;   // 祝福的金/詛咒的紅
-    let en = (item.en > 0) ? (`+${capEn(item.en, d)} `) : ((Number(item.en) || 0) < 0 ? `${item.en} ` : "");   // 🔧 一律顯示 +N（夾擠至上限：武器/防具+15、飾品+5）；🏰 詛咒降階的負值(如 -1)原樣顯示
-    let cnt = item.cnt > 1 ? ` (${item.cnt})` : "";
-    let setPrefix = item.seteff ? item.seteff.slice(0, 2) : "";   // 🔮 席琳套裝：套裝名冠在裝備名稱前（如「紅獅環甲」）；顏色沿用 getItemColor（規則同前）
+    let _enNum = Math.floor(Number(item.en) || 0);
+    let en = (_enNum > 0) ? (`+${capEn(_enNum, d)} `) : (_enNum < 0 ? `${Math.max(-99, _enNum)} ` : "");   // 🔧 一律顯示 +N（夾擠至上限：武器/防具+15、飾品+5）；🏰 詛咒降階的負值(如 -1)顯示（數值夾限防字串注入）
+    let _cntNum = Math.floor(Number(item.cnt) || 0);
+    let cnt = _cntNum > 1 ? ` (${_cntNum})` : "";
+    let setPrefix = sherineSetGroup(item.seteff);   // 🔮 席琳套裝：套裝名冠在裝備名稱前（如「紅獅環甲」）；🛡️ 白名單組名才顯示
     return `${segs}<span class="${getItemColor(item)}">${en}${setPrefix}${d.n}${cnt}</span>`;
 }
 
@@ -594,7 +605,7 @@ function useItem(u, silent = false, keepModal = false) {   // 🔌 加掛版補�
             _wand.cnt--; if (_wand.cnt <= 0) player.inv = player.inv.filter(i => i.uid !== _wand.uid);   // 消耗失去魔力魔杖 ×1
             let _tEn = 0;   // 🏛️ v3.0.83 傳統模式已取消：重獲魔力的魔杖恆 +0（沿用手動強化）
             invAddOrStack({ id:resultId, uid:uid(), cnt:1, en:_tEn, bless:false, anc:false, attr:false, seteff:_seteff, lock:false, junk:false });
-            logSys(`<span class="c-legend font-bold">靈魂之球與${powerlessName}發出強烈的銀色光芒！</span><span class="text-amber-200">你獲得了 ${_tEn>0?('+'+_tEn+' '):''}${resultName}${_seteff ? `（<span class="c-sherine font-bold">${_seteff}</span>）` : ''}！</span>`);
+            logSys(`<span class="c-legend font-bold">靈魂之球與${powerlessName}發出強烈的銀色光芒！</span><span class="text-amber-200">你獲得了 ${_tEn>0?('+'+_tEn+' '):''}${resultName}${sherineSetGroup(_seteff) ? `（<span class="c-sherine font-bold">${sherineSetGroup(_seteff)}</span>）` : ''}！</span>`);   // 🛡️ seteff 只顯示已知組名
             renderTabs(); updateUI(); saveGame();
             if (!document.getElementById('item-modal').classList.contains('hidden')) closeModal();
             return true;
@@ -1376,8 +1387,8 @@ function renderStatusEffects() {
     // 🔮 席琳套裝：達 2 件以上（觸發套裝能力）的組別顯示於資訊面板（n/5）
     if (player._sherineSetCnt) {
         for (let _g in player._sherineSetCnt) {
-            let _n = Math.min(5, player._sherineSetCnt[_g]);
-            if (_n >= 2) buffs.push(`<span class="c-sherine font-bold">${_g} ${_n}/5</span>`);
+            let _n = Math.min(5, Math.floor(Number(player._sherineSetCnt[_g]) || 0));
+            if (_n >= 2 && sherineSetGroup(_g)) buffs.push(`<span class="c-sherine font-bold">${sherineSetGroup(_g)} ${_n}/5</span>`);   // 🛡️ 組名白名單
         }
     }
 

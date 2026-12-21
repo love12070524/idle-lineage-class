@@ -89,6 +89,9 @@ function infernoRevive(m) {
     m._infernoRevived = true;
     infernoKillers.delete(m);
     m._infernoReviveAt = state.ticks + 30;
+    // ⚠️ _dead=true 只是「待復活佔格」不是真死亡：核心 killMob 在此 return 不發獎，
+    // 所有 killMob 後處理發獎/計數（afk-* 包裝、離線時間債務）都必須加 !mob._infernoReviveAt，
+    // 否則首次死亡先發一次、復活後真死亡再發一次＝重複發獎。真死亡時 _infernoReviveAt 已清 0。
     m._dead = true;
     m.curHp = 0;
     if (mapState.mobs[mapState.targetIdx] === m) mapState.targetIdx = -1;

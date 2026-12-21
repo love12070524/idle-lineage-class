@@ -663,8 +663,9 @@ function enforceMercenarySafeArea() {
 // 協力顯示名稱：有取名→角色名；否則用職業中文（騎士/法師/妖精）
 function allyName(a) {
     if (!a) return '';
-    if (a.name) return a.name;
-    return ({ knight: '騎士', mage: '法師', elf: '妖精', dark: '黑暗妖精', illusion: '幻術士', dragon: '龍騎士', warrior: '戰士', royal: '王族' })[a.cls] || a.cls || ('存檔' + (a._slot || ''));
+    if (a.name) return (typeof _normSaveName === 'function') ? (_normSaveName(a.name) || '傭兵') : String(a.name).replace(/[<>&"'`\\]/g, '').slice(0, 12);
+    let _slotTxt = (typeof _normMercSlot === 'function' && _normMercSlot(a._slot)) ? _normMercSlot(a._slot) : '';
+    return ({ knight: '騎士', mage: '法師', elf: '妖精', dark: '黑暗妖精', illusion: '幻術士', dragon: '龍騎士', warrior: '戰士', royal: '王族' })[a.cls] || ('存檔' + _slotTxt);
 }
 // ===== 🤝 v3.4.23 傭兵設定記憶（喝水＋技能）＋來源存檔換角自動解散 =====
 // 讀某存檔位「當前角色」的 enSeed（唯一角色識別）：無存檔/無 enSeed（極舊檔）→ ''
@@ -708,10 +709,13 @@ const MERC_PREF_FIELDS = ['_atkSkill', '_healSkill', '_convertSkill', '_healHpPc
 function snapshotMercPrefs(ally) {
     try {
         if (!ally || !ally.enSeed) return;   // 無 enSeed（極舊快照）→ 無法可靠識別同一角色·不記憶
-        if (!player.mercPrefs || typeof player.mercPrefs !== 'object') player.mercPrefs = {};
+        if (typeof ally.enSeed !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(ally.enSeed)
+            || ally.enSeed === '__proto__' || ally.enSeed === 'constructor' || ally.enSeed === 'prototype') return;   // 🛡️ 鍵白名單防原型污染/注入
+        if (!player.mercPrefs || typeof player.mercPrefs !== 'object' || Array.isArray(player.mercPrefs)) player.mercPrefs = {};
         let pref = {};
         MERC_PREF_FIELDS.forEach(f => { if (ally[f] !== undefined && ally[f] !== null) pref[f] = ally[f]; });
-        pref._autoBuff = (ally._autoBuff && typeof ally._autoBuff === 'object') ? JSON.parse(JSON.stringify(ally._autoBuff)) : {};   // 逐兵「自動維持」勾選
+        pref._autoBuff = (ally._autoBuff && typeof ally._autoBuff === 'object' && !Array.isArray(ally._autoBuff)) ? JSON.parse(JSON.stringify(ally._autoBuff)) : {};   // 逐兵「自動維持」勾選
+        if (typeof _normMercPrefFields === 'function') _normMercPrefFields(pref, true);   // 🛡️ 門檻夾限/技能白名單
         player.mercPrefs[ally.enSeed] = pref;
     } catch (e) {}
 }
@@ -720,9 +724,11 @@ function applyMercPrefs(ally) {
     try {
         if (!ally || !ally.enSeed || !player.mercPrefs) return;
         let pref = player.mercPrefs[ally.enSeed];
-        if (!pref || typeof pref !== 'object') return;
+        if (!pref || typeof pref !== 'object' || Array.isArray(pref)) return;
+        pref = JSON.parse(JSON.stringify(pref));
+        if (typeof _normMercPrefFields === 'function') _normMercPrefFields(pref, true);   // 🛡️ 還原前白名單化（mercPrefs 可能來自匯入存檔）
         MERC_PREF_FIELDS.forEach(f => { if (pref[f] !== undefined) ally[f] = pref[f]; });
-        if (pref._autoBuff && typeof pref._autoBuff === 'object') ally._autoBuff = JSON.parse(JSON.stringify(pref._autoBuff));
+        if (pref._autoBuff && typeof pref._autoBuff === 'object') ally._autoBuff = pref._autoBuff;
         // 傭兵指定變身記憶：解散/重招後還原同一形態，到期自動買卷維持（剩餘時間沿用，未生效則1秒後由 allyMaintainPoly 買卷）
         if (ally._mercPolyName && typeof getPolyStateByName === 'function' && typeof findPolyForm === 'function' && findPolyForm(ally._mercPolyName)) {
             if (!ally.buffs) ally.buffs = {};
@@ -759,7 +765,7 @@ function purgeReplacedAllies() {
             }
             snapshotMercPrefs(a);                             // 換成新角色 → 記憶舊角色設定後解散
             _settleAllyExp(a, 'dismiss');
-            removed.push(a._allyName || ('存檔 ' + a._slot));
+            removed.push((typeof escHtml === 'function' ? escHtml(a._allyName || ('存檔 ' + ((typeof _normMercSlot === 'function' && _normMercSlot(a._slot)) || ''))) : '傭兵'));   // 🛡️ logSys innerHTML 跳脫
             return false;
         });
         if (removed.length) {
@@ -770,14 +776,27 @@ function purgeReplacedAllies() {
     } catch (e) {}
 }
 function buildAlly(slotN) {
-    slotN = String(slotN);
+    slotN = (typeof _normMercSlot === 'function') ? _normMercSlot(slotN)
+        : ((Number.isInteger(Number(slotN)) && Number(slotN) >= 1 && Number(slotN) <= ((typeof SAVE_SLOT_MAX === 'number') ? SAVE_SLOT_MAX : 16)) ? String(Number(slotN)) : null);
+    if (!slotN) return null;   // 🛡️ 來源存檔位只准合法編號
     let raw = _saveUnwrap(_lzGet('lineage_idle_save_' + slotN)).payload;   // 🛡️ 先解存檔簽章（招募傭兵讀別的存檔位；不驗章、僅取 payload）
     if (!raw) return null;
     let p; try { p = JSON.parse(raw).p; } catch(e) { return null; }
     if (!p || !['royal','knight','elf','mage','dark','dragon','warrior','illusion'].includes(p.cls)) return null;   // 🛡️ 未知職業傭兵跳過（回 null 由呼叫端解散/不招募），不黑屏
     let ally = JSON.parse(JSON.stringify(p));   // 深拷貝，不動原存檔
-    if (typeof _normSaveName === 'function') ally.name = _normSaveName(ally.name) || null;   // 🛡️ 來源存檔角色名正規化
-    if (typeof _normKnownSkills === 'function') { ally.skills = _normKnownSkills(ally.skills); if (Array.isArray(ally.grantedSkills)) ally.grantedSkills = _normKnownSkills(ally.grantedSkills); }   // 🛡️ 未知技能剔除
+    // 🛡️ 來源存檔全欄位正規化（不只名稱/技能）：lv/hp/exp 等數值夾限、物品白名單
+    //    （含 seteff 陣列/多餘欄位清除）、autoSell/mercPrefs/antharasHelpers 白名單、
+    //    enSeed/uid 安全字元。lv 字串 payload 在此被強制 Number，進不了面板 innerHTML。
+    if (!ally.base || typeof ally.base !== 'object' || Array.isArray(ally.base)
+        || !ally.d || typeof ally.d !== 'object' || Array.isArray(ally.d)
+        || !ally.eq || typeof ally.eq !== 'object' || Array.isArray(ally.eq)) return null;
+    if (typeof _normalizeSaveIdentity === 'function') _normalizeSaveIdentity(ally);
+    else {
+        if (typeof _normSaveName === 'function') ally.name = _normSaveName(ally.name) || null;
+        if (typeof _normKnownSkills === 'function') { ally.skills = _normKnownSkills(ally.skills); if (Array.isArray(ally.grantedSkills)) ally.grantedSkills = _normKnownSkills(ally.grantedSkills); }
+        ally.lv = Math.max(1, Math.min(100, Math.floor(Number(ally.lv) || 1)));
+    }
+    delete ally.mercPrefs; delete ally.antharasHelpers; delete ally.autoSellRules;   // 來源角色的偏好桶不隨傭兵快照傳播
     ally._mercPermanentPotions = true;   // 🤝 全職常駐加速；勇敢/餅乾/慎重依職業於 recomputeStats 套用
     // 安全防護：補齊 calcStats 會取用的欄位，並清掉協力者自身的召喚/夥伴；來源存檔仍在生效的卷軸變身則保留。
     ally.buffs = ally.buffs || {}; ally.statuses = ally.statuses || {}; ally.eq = ally.eq || {}; ally.skills = ally.skills || [];
@@ -805,7 +824,7 @@ function buildAlly(slotN) {
     if (!ok) return null;
     _applyMercCubeRes(ally);   // 🔮 v2.7.96 幻術士傭兵立方屬性抗性 rider（招募快照·比照玩家立方 buff 給 +30 抗性）
     { let _rm = royalAllyMult(); if (_rm !== 1) { ally.mhp = Math.max(1, Math.floor((ally.mhp || 1) * _rm)); ally.mmp = Math.floor((ally.mmp || 0) * _rm); } }   // 👑 王族魅力加成：傭兵 HP/MP ×(1+魅力/200)（招募當下快照·主玩家 player 已於上行還原）
-    ally._slot = slotN; ally._allyName = allyName(ally); ally._atkCd = 0; ally.curHp = ally.mhp;
+    ally._slot = slotN; ally._allyName = (typeof _normSaveName === 'function' ? _normSaveName(allyName(ally), 24) : allyName(ally)) || '傭兵'; ally._atkCd = 0; ally.curHp = ally.mhp;
     ally._mercRelicModelV = 1;
     ally._mercChaModelV = 2;   // 王族魅力只影響帶兵上限；新傭兵快照不含舊版魅力 HP/MP 加成
     ally._downed = false;   // 🤝 Phase 3：倒地旗標（curHp 歸零→true·停止行動/不被選為目標·須隊伍面板手動復活）
@@ -814,13 +833,15 @@ function buildAlly(slotN) {
     ally.exp = 0;   // 🤝 當前等級的經驗進度（升級時歸零再累積）
     ally._expGained = 0;   // 🤝 受雇期間「賺到的經驗總量」（含已被即時升級消耗的）→ 解雇時 delta-merge 加回該存檔角色（多開安全）
     ally._alignmentDelta = 0;   // 🤝 受雇期間實際取得的性向差額；與經驗一起進待領帳本，避免直接覆寫來源角色存檔
-    ally._atkSkill = (ally.config && ally.config.selAtkSkill) || '';   // 攻擊技能選擇（快照；法師施法 / 妖精三重矢）
+    ally._atkSkill = (typeof _normMercSkill === 'function') ? _normMercSkill(ally.config && ally.config.selAtkSkill) : '';   // 攻擊技能選擇（🛡️ 只准 DB 已知技能）
     ally._healSkill = '';   // 🤝 v2.6.53 用戶選A：招募「不自動繼承治癒技」→傭兵預設攻擊優先（不再因來源角色有設治癒魔法就一直自動補血、把攻擊技/攻擊魔法回合吃光）。想要傭兵補血→於隊伍面板「治癒魔法」下拉手動指定(setAllyHealSkill·即時生效)。⚠️只影響「新招募」：已在隊傭兵的 _healSkill 早存於存檔·buildAlly 只在招募跑·不受影響（原：(ally.config&&ally.config.selHealSkill)||''）
-    ally._convertSkill = (ally.config && ally.config.selConvertSkill) || '';   // 🔄 v2.6.4 轉換技能選擇（快照·可於隊伍面板改）：type:'convert' 或 立方和諧
+    ally._convertSkill = (typeof _normMercSkill === 'function') ? _normMercSkill(ally.config && ally.config.selConvertSkill) : '';   // 🔄 v2.6.4 轉換技能選擇（🛡️ 只准 DB 已知技能）
     ally._healHpPct = 70;   // 🤝 治癒施放 HP% 門檻預設（可於隊伍面板改）
     ally.mp = ally.mmp;   // 召喚時滿魔
     { let _w = (ally.eq && ally.eq.wpn) ? DB.items[ally.eq.wpn.id] : null; ally._rapidfire = (_w && _w.isBow && _w.rapidfire) ? _w.rapidfire : 0; }   // 妖精弓：記錄連射發動機率
     applyMercPrefs(ally);   // 🤝 v3.4.23 同一角色（enSeed）先前的喝水＋技能設定記憶→套回（首次招募無記憶則沿用來源快照預設）
+    if (typeof _normMercPrefFields === 'function') _normMercPrefFields(ally, false);   // 🛡️ 套回後再夾限一次
+    ally.lv = Math.max(1, Math.min(100, Math.floor(Number(ally.lv) || 1)));
     return ally;
 }
 // 參戰且未倒地的傭兵共享隊長本次性向事件；記錄各自實際套用的差額，於來源角色載入或回村時領取。

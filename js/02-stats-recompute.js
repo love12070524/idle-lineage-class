@@ -580,7 +580,7 @@ d.mr += (baseMr + bonusMr);
     let _shSets = {};
     if (typeof SHERINE_REMAINS !== 'undefined') for (let _r of SHERINE_REMAINS) {
         let e = p.eq && p.eq[_r.id];
-        if (e && e.seteff) { let g = e.seteff.slice(0, 2); _shSets[g] = (_shSets[g] || 0) + 1; }   // 計件＝帶該套裝名的「遺骸部位數」（8 格各算一件·部位天然不重複）
+        if (e && e.seteff) { let g = (typeof sherineSetGroup === 'function') ? sherineSetGroup(e.seteff) : ((typeof e.seteff === 'string' && typeof SHERINE_EFFECTS !== 'undefined' && SHERINE_EFFECTS.includes(e.seteff.slice(0, 2))) ? e.seteff.slice(0, 2) : ''); if (g) _shSets[g] = (_shSets[g] || 0) + 1; }   // 🛡️ 只計已知組名（陣列 seteff 不得成為 _sherineSetCnt 鍵拼進狀態列）
     }
     let _shN = (g) => (_shSets[g] || 0);
     p._sherineSetCnt = {};   // 🔮 各組件數（部位數）：供狀態面板（n/5 徽章）與裝備欄底色判定使用

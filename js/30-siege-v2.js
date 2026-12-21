@@ -138,13 +138,36 @@ STAGES.push(
         let h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000);
         return `${h} 小時 ${m} 分鐘`;
     }
-    // 攻城 v2 冷卻獨立保存在 player.siegeV2CooldownUntil：舊制攻城會整包覆寫 player.siege，
-    // 只存 s.cooldownUntil 會被舊制洗掉（打 v2 → 打舊制 → 再打四城繞過 72 小時）。
-    // 舊存檔只有 s.cooldownUntil 時在此遷移進獨立欄位，之後以兩者較大值為準、永不倒退。
+    // 攻城 v2 冷卻保存在跨角色共用桶 afk_shared_daily_v1（與競技場/世界王同一 key/格式）：
+    // 只存角色欄位時 8 角色輪替就能繞過 72 小時。player.siegeV2CooldownUntil / s.cooldownUntil
+    // 只作舊存檔遷移來源與共用桶寫入失敗時的後備；一律以三者較大值為準、永不倒退，
+    // 舊制攻城整包覆寫 player.siege 也洗不掉。
+    const SHARED_KEY = 'afk_shared_daily_v1';
+    function sharedRead() {
+        try {
+            let raw = (typeof _lzGet === 'function') ? _lzGet(SHARED_KEY) : localStorage.getItem(SHARED_KEY);
+            if (!raw) return {};
+            let o = JSON.parse(raw);
+            return (o && typeof o === 'object') ? o : {};
+        } catch (e) { return null; }
+    }
+    function sharedWriteCooldown(until) {
+        let o = sharedRead();
+        if (o === null) return false; // 桶損壞不覆寫（避免洗掉競技場/世界王紀錄），角色欄位後備
+        if (num(o.siegeCooldownUntil, 0) >= until) return true;
+        o.siegeCooldownUntil = until;
+        try {
+            let txt = JSON.stringify(o);
+            if (typeof _lzSet === 'function') return !!_lzSet(SHARED_KEY, txt);
+            localStorage.setItem(SHARED_KEY, txt); return true;
+        } catch (e) { return false; }
+    }
     function v2CooldownUntil() {
         let s = player.siege || {};
-        let until = Math.max(num(player.siegeV2CooldownUntil, 0), num(s.cooldownUntil, 0));
+        let o = sharedRead();
+        let until = Math.max(num(player.siegeV2CooldownUntil, 0), num(s.cooldownUntil, 0), o ? num(o.siegeCooldownUntil, 0) : 0);
         if (until > num(player.siegeV2CooldownUntil, 0)) player.siegeV2CooldownUntil = until;
+        if (until > 0) sharedWriteCooldown(until); // 舊角色欄位遷移進共用桶，換角色也擋得住
         return until;
     }
     function eligibility(city) {
@@ -210,7 +233,7 @@ STAGES.push(
         el.innerHTML = `<div class="flex flex-col gap-4 p-2">
             <div class="text-center text-amber-200 font-bold text-lg">宣布城戰</div>
             <div class="siege-castle-grid">${CASTLES.map(c => renderCastleChoice(c, held)).join('')}</div>
-            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程（舊制）；妖魔堡、侏儒城、奇岩城、亞丁城為攻城 v2 五階段（限時 30 分鐘、進場費 1,000,000 金幣、需 Lv.40 與 3 名傭兵、冷卻 72 小時，冷卻獨立保存、打舊制三城不會洗掉），守軍與城主強度依城池遞增，亞丁城最強。</div>
+            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程（舊制）；妖魔堡、侏儒城、奇岩城、亞丁城為攻城 v2 五階段（限時 30 分鐘、進場費 1,000,000 金幣、需 Lv.40 與 3 名傭兵、冷卻 72 小時，冷卻全角色共用保存、換角色或打舊制三城都不會洗掉），守軍與城主強度依城池遞增，亞丁城最強。</div>
         </div>`;
     }
 
@@ -231,7 +254,7 @@ el.innerHTML = `<div class="flex flex-col gap-4 p-2">
                 <div class="bg-slate-800/70 border border-slate-600 rounded p-2"><div class="text-slate-400 text-xs">進場費</div><div class="text-yellow-300 font-bold">1,000,000</div></div>
                 <div class="bg-slate-800/70 border border-slate-600 rounded p-2"><div class="text-slate-400 text-xs">傭兵</div><div class="text-emerald-300 font-bold">${mercs.length} 名</div></div>
             </div>
-             <div class="bg-slate-900/70 border border-amber-700/60 rounded p-3 text-sm text-slate-300 leading-relaxed">限時 30 分鐘，依序突破城外戰線（擊破守軍 50 名）、正門、守護塔防衛線（擊破守軍 50 名）、守護塔與${esc(firstStage.cityName)}城主。${cfg? `守軍與城主強度為肯特基準 ×${cfg.mult}。`: ''}完成或失敗後進入 72 小時冷卻。</div><div class="grid grid-cols-2 gap-2">
+             <div class="bg-slate-900/70 border border-amber-700/60 rounded p-3 text-sm text-slate-300 leading-relaxed">限時 30 分鐘，依序突破城外戰線（擊破守軍 50 名）、正門、守護塔防衛線（擊破守軍 50 名）、守護塔與${esc(firstStage.cityName)}城主。${cfg? `守軍與城主強度為肯特基準 ×${cfg.mult}。`: ''}完成或失敗後進入 72 小時冷卻（全角色共用，換角色不重置）。</div><div class="grid grid-cols-2 gap-2">
                 <button class="btn py-3 bg-slate-700 hover:bg-slate-600 border-slate-500" onclick="openSiegeSelect()">返回</button>
                 <button class="btn py-3 bg-red-950 hover:bg-red-900 border-red-600 text-red-100 font-bold" onclick="siegeV2Begin('${city}')">開始攻城</button></div>
         </div>`;
@@ -483,7 +506,7 @@ stageId:firstStage.id,stageIndex:0,
             kills:0,
             deaths:0,
             result:null,
-            cooldownUntil:Math.max(num(old.cooldownUntil, 0), num(player.siegeV2CooldownUntil, 0)),
+            cooldownUntil:v2CooldownUntil(), // 共用冷卻（含舊欄位遷移）
             accCdUntil:num(old.accCdUntil, 0),
             npcDefenderClanId:defender ? defender.id : null,
             entryGold:ENTRY_GOLD
@@ -497,7 +520,7 @@ let city = s.city || 'kent', cn = cityNameOf(city);
 let defenderId = s.npcDefenderClanId || null;s.active = false;
         s.result = result;
         s.endTime = Date.now();
-        s.cooldownUntil = player.siegeV2CooldownUntil = Date.now() + COOLDOWN_MS; // 獨立欄位同步寫入，舊制覆寫 player.siege 也洗不掉
+        s.cooldownUntil = player.siegeV2CooldownUntil = Date.now() + COOLDOWN_MS; sharedWriteCooldown(s.cooldownUntil); // 共用桶＋獨立欄位同步寫入，換角色/舊制覆寫都洗不掉
         s.stageMobHp = null;
         if ((player._siegeKentDefDownUntil || 0) > 0) {
             player._siegeKentDefDownUntil = 0;
