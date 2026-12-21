@@ -1,13 +1,19 @@
 /* ============================================================================
- * afk-invstable.js — 道具欄操作穩定（蘋果手機選東西亂跳修正，永久生效）
+ * afk-invstable.js — 道具欄操作穩定 v2（蘋果手機選東西亂跳修正，永久生效）
  *
- * 問題：戰鬥中自動撿物/自動販賣會重建道具列表；手指滑動（慣性捲動）或點選
- * 勾選時重建，列表位置跳動、點到的東西跑掉；說明小卡（tooltip）在觸控時
- * 會卡在畫面上擋住列表。
- * 修正：
- * 1) 手指按著、慣性捲動中、或剛放開 0.7 秒內，延後列表重建（最多延 2.5 秒）。
- * 2) 重建前後以「第一個可見物品」為錨點還原捲動位置，物品重排也不跳。
- * 3) 觸控裝置：列表捲動或點別處時隱藏說明小卡，小卡不攔截觸控。
+ * 亂跳根因（遊戲本體機制疊加，非外掛強碰）：
+ * 1) 快速廢品/快速強化每點一下就 renderTabs(true) 整表重建；
+ * 2) 打怪撿物觸發「自動整理」重排物品順序；
+ * 3) 自動販賣定時重建。
+ * 三者讓列表在手指底下重排 → 點到的東西跑掉。
+ *
+ * v2 修正：
+ * - 凍結：道具分頁開著且（快速廢品/快速強化模式中，或 3 秒內有觸控/捲動）時，
+ *   所有列表重建一律延後；安靜滿 3 秒、或結束快速模式、或切離分頁才補重建。
+ * - 即時回饋：凍結期間點選勾選框，立刻翻轉勾選外觀（勾＋框線），不等重建。
+ * - 原地更新：凍結期間每秒只更新數量文字（名稱後綴/角落數字），列的位置不動。
+ * - 補重建時以第一個可見物品為錨點還原捲動位置。
+ * - 說明小卡：捲動/滑動時隱藏，且不攔截觸控。
  * ========================================================================== */
 (function () {
 'use strict';
@@ -15,8 +21,10 @@
 var pointerDown = false;
 var lastScrollAt = 0;
 var lastTouchAt = 0;
-var pendingSince = 0;
+var pending = false;
 var flushTimer = null;
+var renderedQuick = false;
+var QUIET_MS = 3000;
 
 function invVisible() {
   var ids = ['tab-weapons', 'tab-armors', 'tab-items'];
@@ -26,19 +34,24 @@ function invVisible() {
   }
   return false;
 }
-function busy() {
+function quickActive() {
+  try {
+    if (typeof quickJunk !== 'undefined' && Object.values(quickJunk).some(function (x) { return x.active; })) return true;
+    if (typeof quickEnh !== 'undefined' && Object.values(quickEnh).some(function (x) { return x.active; })) return true;
+  } catch (e) {}
+  return false;
+}
+function frozen() {
+  if (!invVisible()) return false;
   var now = Date.now();
-  return pointerDown || (now - lastScrollAt < 700) || (now - lastTouchAt < 350);
+  return pointerDown || quickActive() || (now - lastScrollAt < QUIET_MS) || (now - lastTouchAt < QUIET_MS);
 }
 function hideTip() {
-  try {
-    document.querySelectorAll('.game-tooltip').forEach(function (t) { t.style.display = 'none'; });
-  } catch (e) {}
+  try { document.querySelectorAll('.game-tooltip').forEach(function (t) { t.style.display = 'none'; }); } catch (e) {}
 }
 function scrollerOf(panel) {
   var vp = panel.querySelector('.classic-inventory-viewport');
   if (vp) return vp;
-  // 列表模式（非經典格子皮膚）：找面板內可捲動的容器
   var cands = [panel].concat(Array.from(panel.querySelectorAll('div')));
   for (var i = 0; i < cands.length; i++) {
     var c = cands[i];
@@ -54,9 +67,7 @@ function anchorOf(panel) {
     var items = vp.querySelectorAll('.list-item');
     for (var i = 0; i < items.length; i++) {
       var r = items[i].getBoundingClientRect();
-      if (r.bottom > vTop + 2) {
-        return { vp: vp, uid: items[i].getAttribute('data-tip-uid'), delta: r.top - vTop, scrollTop: vp.scrollTop };
-      }
+      if (r.bottom > vTop + 2) return { vp: vp, uid: items[i].getAttribute('data-tip-uid'), delta: r.top - vTop, scrollTop: vp.scrollTop };
     }
     return { vp: vp, uid: null, delta: 0, scrollTop: vp.scrollTop };
   } catch (e) { return null; }
@@ -68,8 +79,7 @@ function restoreAnchor(a) {
       var el = a.vp.querySelector('.list-item[data-tip-uid="' + a.uid + '"]');
       if (el) {
         var vTop = a.vp.getBoundingClientRect().top;
-        var r = el.getBoundingClientRect();
-        a.vp.scrollTop += (r.top - vTop) - a.delta;
+        a.vp.scrollTop += (el.getBoundingClientRect().top - vTop) - a.delta;
         return;
       }
     }
@@ -90,11 +100,31 @@ function scheduleFlush(orig) {
   if (flushTimer) return;
   flushTimer = setTimeout(function () {
     flushTimer = null;
-    if (!invVisible()) { pendingSince = 0; return; }
-    if (busy() && Date.now() - pendingSince < 2500) { scheduleFlush(orig); return; }
-    pendingSince = 0;
-    try { doRender(orig, window, []); } catch (e) {}
-  }, 160);
+    if (!pending) return;
+    if (frozen()) { scheduleFlush(orig); return; }
+    pending = false;
+    try { renderedQuick = quickActive(); doRender(orig, window, []); } catch (e) {}
+  }, 300);
+}
+// 凍結期間原地更新數量（不動列的位置）
+function refreshCounts() {
+  if (!pending || !invVisible()) return;
+  try {
+    if (typeof player === 'undefined' || !player || !player.inv) return;
+    var byUid = {};
+    player.inv.forEach(function (it) { byUid[String(it.uid)] = it; });
+    document.querySelectorAll('#tab-weapons .list-item, #tab-armors .list-item, #tab-items .list-item').forEach(function (el) {
+      var it = byUid[String(el.getAttribute('data-tip-uid'))];
+      if (!it) return;
+      var nameSpan = el.querySelector('.classic-name-box > span');
+      if (nameSpan && typeof getItemFullName === 'function') {
+        var nm = getItemFullName(it);
+        if (nameSpan.textContent !== nm) nameSpan.textContent = nm;
+      }
+      var corner = el.querySelector('.classic-icon-corner-value.is-count');
+      if (corner && (it.cnt || 1) > 1) corner.textContent = (it.cnt || 1).toLocaleString();
+    });
+  } catch (e) {}
 }
 
 function init() {
@@ -104,14 +134,27 @@ function init() {
   document.addEventListener('touchstart', function () { lastTouchAt = Date.now(); }, { passive: true, capture: true });
   document.addEventListener('scroll', function (e) {
     var t = e.target;
-    if (t && t.closest && t.closest('#tab-weapons,#tab-armors,#tab-items')) {
-      lastScrollAt = Date.now();
-      hideTip();
-    }
+    if (t && t.closest && t.closest('#tab-weapons,#tab-armors,#tab-items')) { lastScrollAt = Date.now(); hideTip(); }
   }, true);
   document.addEventListener('touchmove', function () { hideTip(); }, { passive: true, capture: true });
 
-  // 說明小卡不攔截觸控
+  // 快速模式勾選即時回饋：核心的 onclick 會更新勾選狀態並要求重建（被凍結延後），
+  // 這裡先把外觀翻過來，使用者立刻看得到自己勾了什麼。
+  document.addEventListener('click', function (e) {
+    if (!quickActive()) return;
+    var row = e.target && e.target.closest ? e.target.closest('#tab-weapons .list-item, #tab-armors .list-item, #tab-items .list-item') : null;
+    if (!row) return;
+    var cb = row.querySelector('input[type="checkbox"]');
+    if (!cb) return;
+    cb.checked = !cb.checked;
+    row.classList.toggle('ring-2', cb.checked);
+    if (cb.checked) {
+      row.classList.add('ring-amber-500/70');
+    } else {
+      row.classList.remove('ring-amber-500/70', 'ring-blue-500/70');
+    }
+  }, true);
+
   var st = document.createElement('style');
   st.textContent = '.game-tooltip{pointer-events:none !important}';
   document.head.appendChild(st);
@@ -119,17 +162,20 @@ function init() {
   if (typeof window.renderTabs === 'function' && !window.renderTabs.__afkInvStable) {
     var orig = window.renderTabs;
     window.renderTabs = function () {
-      if (invVisible() && busy()) {
-        if (!pendingSince) pendingSince = Date.now();
-        scheduleFlush(orig);
-        return;
+      // 快速模式開/關的切換要立刻重建（勾選欄出現/消失），不凍結
+      if (quickActive() !== renderedQuick) {
+        renderedQuick = quickActive();
+        pending = false;
+        return doRender(orig, this, arguments);
       }
-      pendingSince = 0;
+      if (frozen()) { pending = true; scheduleFlush(orig); return; }
+      pending = false;
       return doRender(orig, this, arguments);
     };
     window.renderTabs.__afkInvStable = true;
   }
-  console.log('[AFK-invstable] hooks OK — 道具欄操作穩定已啟用。');
+  setInterval(refreshCounts, 1000);
+  console.log('[AFK-invstable] hooks OK — 道具欄操作穩定 v2 已啟用。');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
