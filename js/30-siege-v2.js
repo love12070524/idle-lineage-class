@@ -155,16 +155,47 @@ STAGES.push(
             return (o && typeof o === 'object') ? o : {};
         } catch (e) { return null; }
     }
+
+    // 雙分頁競態合併(與 afk-arena/afk-extras2 同一份邏輯):寫入前重讀最新桶三方合併
+    // (base=本次操作開始時讀到的桶,mine=我要寫的,cur=此刻最新)。我沒改的欄位用 cur
+    // (不洗掉另一分頁剛記的競技場/世界王次數),另一邊沒改的用 mine;兩邊都改同一欄位
+    // 取較嚴格值(冷卻取較晚、日期取較晚、claim token 以先寫入者為準,輸家回讀驗證擋下)。
+    function sharedClone(o) { try { return JSON.parse(JSON.stringify(o || {})); } catch (e) { return {}; } }
+    function sharedDayVal(v) { let m = String(v || '').match(/^(\d+)-(\d+)-(\d+)$/); return m ? (+m[1]) * 372 + (+m[2]) * 31 + (+m[3]) : null; }
+    function sharedEq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    function sharedMerge3(base, mine, cur) {
+        let out = {}, keys = {};
+        [base, mine, cur].forEach(o => { if (o && typeof o === 'object') Object.keys(o).forEach(k => { keys[k] = 1; }); });
+        Object.keys(keys).forEach(k => {
+            let b = base ? base[k] : undefined, m = mine ? mine[k] : undefined, c = cur ? cur[k] : undefined;
+            if (sharedEq(m, b)) { if (c !== undefined) out[k] = c; return; }
+            if (sharedEq(c, b)) { if (m !== undefined) out[k] = m; return; }
+            if (m === undefined) { out[k] = c; return; }
+            if (c === undefined) { out[k] = m; return; }
+            if (m && c && typeof m === 'object' && typeof c === 'object' && !Array.isArray(m) && !Array.isArray(c)) { out[k] = sharedMerge3((b && typeof b === 'object') ? b : {}, m, c); return; }
+            if (typeof m === 'number' && typeof c === 'number') { out[k] = Math.max(m, c); return; }
+            let md = sharedDayVal(m), cd = sharedDayVal(c);
+            if (md !== null && cd !== null) { out[k] = md >= cd ? m : c; return; }
+            out[k] = c;
+        });
+        return out;
+    }
+    function sharedWriteMerged(o, base) {
+        let cur = sharedRead();
+        if (cur === null) return false;
+        try {
+            let txt = JSON.stringify(sharedMerge3(base || {}, o, cur));
+            if (typeof _lzSet === 'function') return !!_lzSet(SHARED_KEY, txt);
+            localStorage.setItem(SHARED_KEY, txt); return true;
+        } catch (e) { return false; }
+    }
     function sharedWriteCooldown(until) {
         let o = sharedRead();
         if (o === null) return false; // 桶損壞不覆寫（避免洗掉競技場/世界王紀錄），角色欄位後備
         if (num(o.siegeCooldownUntil, 0) >= until) return true;
+        let base = sharedClone(o);
         o.siegeCooldownUntil = until;
-        try {
-            let txt = JSON.stringify(o);
-            if (typeof _lzSet === 'function') return !!_lzSet(SHARED_KEY, txt);
-            localStorage.setItem(SHARED_KEY, txt); return true;
-        } catch (e) { return false; }
+        return sharedWriteMerged(o, base); // 合併寫入:不洗掉另一分頁同時記的競技場/世界王次數,冷卻取較晚
     }
     // 宣戰 claim：扣金幣前同步重讀共用桶再寫入（confirm 期間其他分頁可能已宣戰），
     // 寫後回讀驗 token，確認這次 claim 真的落在共用桶上。回 {ok, until} 或 {ok:false, reason}。
@@ -177,13 +208,12 @@ STAGES.push(
         if (existing > now) return { ok:false, reason:'攻城v2冷卻 ' + cooldownText(existing - now) + '（全角色共用，宣戰即起算）' };
         let until = now + COOLDOWN_MS;
         let token = now.toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        let base = sharedClone(o);
         o.siegeCooldownUntil = until;
         o.siegeClaim = { city:city, at:now, until:until, token:token };
-        try {
-            let txt = JSON.stringify(o);
-            let wrote = (typeof _lzSet === 'function') ? !!_lzSet(SHARED_KEY, txt) : (localStorage.setItem(SHARED_KEY, txt), true);
-            if (!wrote) return { ok:false, reason:'攻城共用紀錄寫入失敗，為防平行宣戰繞過 72 小時冷卻，暫不開放宣戰（未扣金幣）' };
-        } catch (e) {
+        // 合併寫入:另一分頁同時宣戰時 claim token 以先寫入者為準,下方回讀驗 token 會擋下輸家;
+        // 競技場/世界王記次也不會被這次寫入洗掉。
+        if (!sharedWriteMerged(o, base)) {
             return { ok:false, reason:'攻城共用紀錄寫入失敗，為防平行宣戰繞過 72 小時冷卻，暫不開放宣戰（未扣金幣）' };
         }
         let back = sharedRead();

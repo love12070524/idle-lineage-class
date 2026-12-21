@@ -653,7 +653,7 @@ function tick() {
     }
     if (state.ticks % 100 === 0) { try { refreshPandoraMarket(false); } catch (e) {} }   // 🔧 潘朵拉黑市：每 10 秒檢查是否到 10 分鐘換商品（含稀有公告）
     if (state._junkSellAt == null) state._junkSellAt = state.ticks + JUNK_AUTOSELL_TICKS;   // 🗑️ 自動賣廢品倒數：預設 10 秒（JUNK_AUTOSELL_TICKS）
-    if (state.ticks >= state._junkSellAt) { try { if (typeof autoSellJunk === 'function' && (!player || player.autoSellOn !== false)) autoSellJunk(); } catch (e) {} state._junkSellAt = state.ticks + JUNK_AUTOSELL_TICKS; }   // 🗑️ 倒數到→若「自動賣出」開啟(player.autoSellOn!==false·預設開)則賣出標示為廢品的物品並重新排程 10 秒；停止賣出時只重排程不賣。玩家手動標示廢品會把此時間往後推 10 秒（_bumpJunkSellTimer）。⚠️自動路徑 autoSellJunk() 不 saveGame（效能·靠其他存檔點落地）
+    if (state.ticks >= state._junkSellAt) { try { if (typeof autoSellJunk === 'function' && (!player || player.autoSellOn !== false)) autoSellJunk(); } catch (e) {} state._junkSellAt = state.ticks + JUNK_AUTOSELL_TICKS; }   // 🗑️ 倒數到→若「自動賣出」開啟(player.autoSellOn!==false·預設開)則賣出標示為廢品的物品並重新排程 10 秒；停止賣出時只重排程不賣。玩家手動標示廢品會把此時間往後推 10 秒（_bumpJunkSellTimer）。⚠️自動路徑 autoSellJunk() 純金幣廢品不 saveGame（效能·靠其他存檔點落地）；含遺物時先移除→存檔成功→才入惡搞幣（交易一致）
     
     if(player.statuses.poison > 0 && state.ticks % player.statuses.poisonTick === 0 && !inAbsBarrier()) {
         applyPoisonTick(player, false);
@@ -1094,12 +1094,18 @@ function pvpClampAlignment(v) {
     v = Math.round(Number(v) || 0);
     return Math.max(PVP_ALIGN_MIN, Math.min(PVP_ALIGN_MAX, v));
 }
+// 🛡️ 名稱正規化（XSS 防線一·入口）：NPC/玩家名稱最終會拼進 innerHTML（js/09 怪物名牌），
+//   存檔被改過時名稱可塞 <svg onload=...> 之類 payload。入口一律剝除注入字元與控制字元；
+//   顯示端 js/09 再 escHtml 跳脫（防線二），兩層都做、任一層漏掉也不執行。
+function pvpSafeName(s, max) {
+    return String(s == null ? '' : s).replace(/[<>&"'`\\]/g, '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max || 24);
+}
 function _pvpNormalizeKillWhisperRecord(raw) {
     if (!raw || !raw.n) return null;
     let whisperSeq = Math.max(0, Math.floor(Number(raw.whisperSeq) || 0));
     let revengeCount = Math.max(0, Math.min(PVP_KILL_WHISPER_REVENGE_MAX, Math.floor(Number(raw.revengeCount) || 0)));
     return {
-        n: String(raw.n).slice(0, 24),
+        n: pvpSafeName(raw.n, 24),
         avatar: TROLL_CLASS_BY_AVATAR[raw.avatar] ? raw.avatar : '男戰士',
         alignmentValue: pvpClampAlignment(raw.alignmentValue),
         levelOffset: Number.isFinite(Number(raw.levelOffset)) ? Math.max(-10, Math.min(10, Math.round(Number(raw.levelOffset)))) : undefined,
@@ -1229,8 +1235,8 @@ function pvpEnsureState() {
     if (player.pvpOn === undefined) player.pvpOn = false;
     if (typeof npcClanWarActive === 'function' && npcClanWarActive(player)) player.pvpOn = true;
     if (!Array.isArray(player.pvpRevengeList)) player.pvpRevengeList = [];
-    player.pvpRevengeList = player.pvpRevengeList.filter(r => r && r.n).slice(0, PVP_REVENGE_MAX).map(r => ({
-        n: String(r.n).slice(0, 24),
+    player.pvpRevengeList = player.pvpRevengeList.filter(r => r && pvpSafeName(r.n, 24)).slice(0, PVP_REVENGE_MAX).map(r => ({
+        n: pvpSafeName(r.n, 24),
         avatar: TROLL_CLASS_BY_AVATAR[r.avatar] ? r.avatar : '男戰士',
         alignmentValue: pvpClampAlignment(r.alignmentValue),
         levelOffset: Number.isFinite(Number(r.levelOffset)) ? Math.max(-10, Math.min(10, Math.round(Number(r.levelOffset)))) : undefined,
@@ -1241,13 +1247,18 @@ function pvpEnsureState() {
     player.pvpRevengeList.forEach(rec => {
         rec.alignmentValue = pvpLockAlignment(rec.n, rec.alignmentValue, rec.clanId);
     });
-    if (Array.isArray(player.trollPlayers)) player.trollPlayers.forEach(rec => {
-        if (rec && rec.n) rec.alignmentValue = pvpLockAlignment(rec.n, rec.alignmentValue, rec.clanId);
-    });
+    if (Array.isArray(player.trollPlayers)) {
+        player.trollPlayers = player.trollPlayers.filter(rec => rec && pvpSafeName(rec.n, 24));
+        player.trollPlayers.forEach(rec => {
+            rec.n = pvpSafeName(rec.n, 24);
+            if (rec.clanName != null) rec.clanName = pvpSafeName(rec.clanName, 20);
+            rec.alignmentValue = pvpLockAlignment(rec.n, rec.alignmentValue, rec.clanId);
+        });
+    }
     let socialByName = Object.create(null);
     (Array.isArray(player.socialNpcContacts) ? player.socialNpcContacts : []).forEach(raw => {
         if (!raw || !raw.n) return;
-        let name = String(raw.n).trim().slice(0, 24);
+        let name = pvpSafeName(raw.n, 24);
         if (!name) return;
         let messages = (Array.isArray(raw.privateMessages) ? raw.privateMessages : []).slice(-12).map(entry => ({
             role:entry && entry.role === 'player' ? 'player' : (entry && entry.role === 'system' ? 'system' : 'npc'),
@@ -1262,7 +1273,7 @@ function pvpEnsureState() {
             alignmentValue:pvpClampAlignment(raw.alignmentValue),
             levelOffset:Number.isFinite(Number(raw.levelOffset)) ? pvpClampLevelOffset(raw.levelOffset) : 0,
             clanId:raw.clanId == null ? null : String(raw.clanId).slice(0, 64),
-            clanName:String(raw.clanName || '').trim().slice(0, 20),
+            clanName:pvpSafeName(raw.clanName || '', 20),
             clanLeader:!!raw.clanLeader,
             blocked:!!raw.blocked,
             privateHatred:Math.max(0, Math.min(100, Math.round(Number(raw.privateHatred) || 0))),
@@ -1436,7 +1447,7 @@ function pvpMarkForChase(entry) {
     let clanId = entry.clanId || (old && old.clanId) || null;
     let alignmentValue = pvpLockAlignment(entry.n, entry.alignmentValue, clanId);
     let rec = {
-        n: String(entry.n).slice(0, 24),
+        n: pvpSafeName(entry.n, 24),
         avatar: TROLL_CLASS_BY_AVATAR[entry.avatar] ? entry.avatar : '男戰士',
         alignmentValue: alignmentValue,
         levelOffset: pvpResolveLevelOffset(entry),
@@ -2158,6 +2169,7 @@ function spawnMob(idx) {
     if(base.pledgeEnemy) applyPledgeEnemyScaling(mapState.mobs[idx]);   // 血盟敵人：依玩家等級縮放
     if(base.trollPlayer) {   // 😤 白目玩家：等級縮放＋名稱=叫賣NPC本人＋戰鬥動態=玩家職業動畫（v3.5.64·assets/anim/玩家<avatar>·從職業動畫產出·idle/attack/hurt/death/skill＋_s 影子全套·動態註冊 MOB_ANIM_ALIAS 真共用）
         let _t = mapState._trollSpawn;
+        if (_t) { _t.n = pvpSafeName(_t.n, 24) || '無名玩家'; if (_t.clanName != null) _t.clanName = pvpSafeName(_t.clanName, 20); }   // 🛡️ 上場前最後正規化（js/24、js/26 塞進來的 entry 可能沒走 pvpEnsureState）
         if (_t && !_t._npcClanAssigned && typeof npcClanAssignOpponent === 'function') {
             _t = npcClanAssignOpponent(_t) || _t;
             mapState._trollSpawn = _t;

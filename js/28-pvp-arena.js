@@ -115,6 +115,12 @@
         };
     }
 
+    // 🛡️ 名片名稱正規化（XSS 防線一·入口）：名片 n/clan/p.name 會變成怪物名牌拼進 innerHTML（js/09），
+    //   貼上 n="<svg onload=...>" 的名片挑戰即執行。入口剝除注入字元與控制字元；顯示端 js/09 再 escHtml（防線二）。
+    function _pvpSafeName(s, max) {
+        return String(s == null ? '' : s).replace(/[<>&"'`\\]/g, '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max || 24);
+    }
+
     // ---------- 防作弊夾擠（名片是別人給的字串·一律不信任）----------
     // ⚠️ 純前端無法做到真正防偽（簽章鹽值內嵌於原始碼）；此處只保證「數值落在遊戲本身可達的範圍內」，
     //    讓改名片的人最多只能造出一個「滿等滿裝」的合法角色，而不是 HP 十億的怪物。
@@ -163,9 +169,10 @@
         });
         p.alignmentValue = (typeof pvpClampAlignment === 'function') ? pvpClampAlignment(p.alignmentValue) : 0;
         card.align = p.alignmentValue;
-        card.n = String(card.n || p.name || '無名').slice(0, 24);
+        card.n = _pvpSafeName(card.n || p.name || '', 24) || '無名';
+        if (p.name != null) p.name = _pvpSafeName(p.name, 24) || card.n;
         card.avatar = (typeof TROLL_CLASS_BY_AVATAR !== 'undefined' && TROLL_CLASS_BY_AVATAR[card.avatar]) ? card.avatar : _pvpFallbackAvatar(p.cls);
-        card.clan = String(card.clan || '').slice(0, 16);
+        card.clan = _pvpSafeName(card.clan || '', 16);
         card.stats = _pvpSanitizeSnapshot(card.stats);
         if (!card.stats) delete card.stats;   // v1 舊名片沒有快照，後續仍走原本重算路徑
         return card;
@@ -909,6 +916,7 @@
         if (!ta) return;
         let res = pvpCardDecode(ta.value);
         if (!res) { alert('名片格式無法辨識。請確認完整複製了 FB5PVP1: 開頭的字串。'); return; }
+        if (!res.signed && !confirm('這張名片沒有簽章（不是由遊戲正常匯出的，可能被編輯過）。仍要挑戰嗎？')) return;
         if (!res.ok && !confirm('這張名片的簽章不符（可能被編輯過）。仍要挑戰嗎？')) return;
         pvpArenaStart(res.card);   // 🙈 v3.7.13 同上：面板收合統一由 pvpArenaStart 負責
     }

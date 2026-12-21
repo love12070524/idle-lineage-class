@@ -2117,8 +2117,10 @@ function sortInventoryNow() {
 
 // 一鍵賣出所有已勾為廢品的武器/防具/飾品（鎖定者不會被賣，因鎖定時已自動取消勾選）
 // ⏲️ 自動賣出廢品：由主迴圈 tick（每 10 秒·JUNK_AUTOSELL_TICKS）呼叫；賣掉所有標示為廢品(且非鎖定/可販售)的物品。無廢品→靜默不洗版。
-//    ⚡ 2026-07-01 效能：自動路徑（manual 未帶）賣出後「不 saveGame」——避免每 10 秒都壓縮整包存檔；賣掉的廢品/金幣靠其他既有存檔點(頭目擊殺/換地圖/裝備/操作/手動存檔)落地，崩潰重載最多回到未賣狀態(廢品仍在→下輪重標再賣·自癒)。手動「一鍵賣出」仍立即 saveGame。
-function autoSellJunk(manual) {   // manual=true → 玩家按「一鍵賣出」立即賣(並存檔)；不帶參數＝主迴圈自動賣(靜默·不存檔)
+//    ⚡ 2026-07-01 效能：自動路徑（manual 未帶）賣金幣廢品後「不 saveGame」——避免每 10 秒都壓縮整包存檔；廢品/金幣同在角色存檔，崩潰重載一起回到未賣狀態(自癒)。
+//    🏺 例外：遺物廢品換的是共用桶惡搞幣（入帳即落盤），與角色存檔是兩份資料——先移除遺物並 saveGame 成功才入帳，
+//       存檔/入帳任一失敗都還原遺物不賣（下輪再試），杜絕「幣已入、物品重載復活」重複販售。手動「一鍵賣出」仍立即 saveGame。
+function autoSellJunk(manual) {   // manual=true → 玩家按「一鍵賣出」立即賣(並存檔)；不帶參數＝主迴圈自動賣(靜默·金幣廢品不存檔，遺物廢品必存檔才入幣)
     if (!player || !Array.isArray(player.inv)) return;
     // 🛡️ 規則視窗開著（草稿制）時，背景自動賣一律停手。
     //    setAutoSellOverride/deleteAutoSellOverride 會把「還沒儲存」的草稿寫進 live player.autoSellRules，
@@ -2134,49 +2136,71 @@ function autoSellJunk(manual) {   // manual=true → 玩家按「一鍵賣出」
     });
     if (toSell.length === 0) { if (manual) logSys('<span class="text-slate-400">目前沒有標記為廢品的物品可賣出（請先在 武器／防具／道具 分頁用「🗑️ 快速廢品」標記）。</span>'); return; }   // 無廢品→自動靜默、手動給提示
     // 🏺 遺物廢品比照手動販售：每件固定 3 惡搞幣、不給金幣（舊版自動賣只給金幣，繞過 3 幣規則）。
-    //    先入幣、成功才移除遺物；幣桶損壞/忙碌/API 不在 → 遺物保留不賣（下輪再試），非遺物照常賣金幣，
-    //    絕不「物品被移除、幣也沒入」兩頭落空。入幣前先驗桶可解析，避免核心 API 以預設值覆寫損壞桶。
+    //    交易一致：先移除物品並 saveGame 成功、才入帳惡搞幣。舊順序先入幣後移除且自動路徑不存檔，
+    //    當機/重載後遺物復活、幣已入共用桶 → 可無限重賣。存檔失敗（死亡/補跑延後/寫入失敗）或
+    //    入帳失敗（幣桶損壞/忙碌/API 不在）→ 還原遺物保留不賣（下輪再試），非遺物照常賣金幣，
+    //    絕不「幣入了物品還在」可重賣，也不「物品沒了幣沒入」兩頭落空（入帳失敗還原後再存檔）。
+    let _isRelic = i => !!(DB.items[i.id] && DB.items[i.id].relic);
+    let _relicSell = toSell.filter(_isRelic);
     let _relicQty = 0;
-    toSell.forEach(i => { if (DB.items[i.id] && DB.items[i.id].relic) _relicQty += Math.min(i.cnt, i._autoSellQty || i.cnt); });
-    let _relicCoins = 0, _relicHeld = false;
-    if (_relicQty > 0) {
-        let _pay = null;
-        try {
-            let _raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
-            let _corrupt = false;
-            if (_raw) {
-                let _payload = _raw;
-                if (typeof _saveUnwrap === 'function') { let _u = _saveUnwrap(_raw); if (!_u || _u.ok === false) _corrupt = true; else _payload = (_u.payload != null) ? _u.payload : _raw; }
-                if (!_corrupt) JSON.parse(_payload);
-            }
-            if (!_corrupt && typeof pandoraAdjustSharedDiamonds === 'function') _pay = pandoraAdjustSharedDiamonds(_relicQty * 3);
-        } catch (e) { _pay = null; }
-        if (_pay && _pay.ok) _relicCoins = _relicQty * 3;
-        else {
-            _relicHeld = true;
-            toSell = toSell.filter(i => !(DB.items[i.id] && DB.items[i.id].relic));
-            let _nowMs = Date.now();
-            if (manual || _nowMs - (window._afkRelicSellWarnAt || 0) > 60000) {
-                window._afkRelicSellWarnAt = _nowMs;
-                logSys('<span class="text-amber-300">🏺 遺物廢品未賣出：惡搞幣入帳失敗（資料損壞或忙碌），物品已保留，稍後自動重試。</span>');
-            }
-            if (toSell.length === 0) return;
-        }
-    }
+    _relicSell.forEach(i => { _relicQty += Math.min(i.cnt, i._autoSellQty || i.cnt); });
+    // 還原快照：遺物交易失敗時把數量/廢品旗標/背包位置原樣放回
+    let _relicSnap = _relicSell.map(i => ({ i, cnt: i.cnt, junk: i.junk, junkSince: i.junkSince, qty: i._autoSellQty, idx: player.inv.indexOf(i) }));
+    let _restoreRelics = () => {
+        _relicSnap.forEach(sn => {
+            sn.i.cnt = sn.cnt; sn.i.junk = sn.junk;
+            if (sn.junkSince == null) delete sn.i.junkSince; else sn.i.junkSince = sn.junkSince;
+            if (sn.qty == null) delete sn.i._autoSellQty; else sn.i._autoSellQty = sn.qty;
+            if (!player.inv.includes(sn.i)) player.inv.splice(Math.max(0, Math.min(sn.idx, player.inv.length)), 0, sn.i);
+        });
+    };
     let totalGold = 0, totalCount = 0;
-    toSell.forEach(i => { let q = Math.min(i.cnt, i._autoSellQty || i.cnt); if (!(DB.items[i.id] && DB.items[i.id].relic)) totalGold += getSellPrice(i) * q; totalCount += q; });
-    let _grantSold = toSell.some(i => DB.items[i.id] && DB.items[i.id].grantSkills);
+    toSell.forEach(i => { let q = Math.min(i.cnt, i._autoSellQty || i.cnt); if (!_isRelic(i)) totalGold += getSellPrice(i) * q; totalCount += q; });
     // ⚠️ uid 精準移除：舊寫法 player.inv.filter(i => i.cnt > 0) 會把「cnt 為 undefined 的舊存檔物品」
     //    連同鎖定件、noSell 任務道具一併靜默刪除，而本函式每 10 秒由 gameLoop 自動跑一次＝無人看管的資料流失。
     let _gone = new Set();
     toSell.forEach(i => { let q = Math.min(i.cnt, i._autoSellQty || i.cnt); i.cnt -= q; delete i._autoSellQty; if (i.cnt > 0) { i.junk = false; delete i.junkSince; } else _gone.add(i.uid); });
     if (_gone.size) player.inv = player.inv.filter(i => !_gone.has(i.uid));
     player.gold += totalGold;
-    logSys(`<span class="text-amber-300">${manual ? '一鍵賣出' : '系統自動賣出'} ${toSell.length} 件(共 ${totalCount} 個)廢品，獲得 <span class="text-yellow-400 font-bold">${totalGold}</span> 金幣${_relicCoins ? `，遺物回收惡搞幣 <span class="text-cyan-300 font-bold">×${_relicCoins}</span>（每件 3 顆）` : ''}。</span>`);
+    let _relicCoins = 0, _relicHeld = false;
+    if (_relicQty > 0) {
+        let _saved = false;
+        try { _saved = typeof saveGame === 'function' && saveGame() === true; } catch (e) { _saved = false; }
+        let _pay = null;
+        if (_saved) {
+            try {
+                // 入幣前先驗桶可解析，避免核心 API 以預設值覆寫損壞桶
+                let _raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
+                let _corrupt = false;
+                if (_raw) {
+                    let _payload = _raw;
+                    if (typeof _saveUnwrap === 'function') { let _u = _saveUnwrap(_raw); if (!_u || _u.ok === false) _corrupt = true; else _payload = (_u.payload != null) ? _u.payload : _raw; }
+                    if (!_corrupt) JSON.parse(_payload);
+                }
+                if (!_corrupt && typeof pandoraAdjustSharedDiamonds === 'function') _pay = pandoraAdjustSharedDiamonds(_relicQty * 3);
+            } catch (e) { _pay = null; }
+        }
+        if (_pay && _pay.ok) _relicCoins = _relicQty * 3;
+        else {
+            _relicHeld = true;
+            _restoreRelics();
+            totalCount -= _relicQty;
+            if (_saved) { try { if (typeof saveGame === 'function') saveGame(); } catch (e) {} }   // 還原後的遺物重新落盤
+            let _nowMs = Date.now();
+            if (manual || _nowMs - (window._afkRelicSellWarnAt || 0) > 60000) {
+                window._afkRelicSellWarnAt = _nowMs;
+                logSys('<span class="text-amber-300">🏺 遺物廢品未賣出：' + (_saved ? '惡搞幣入帳失敗（資料損壞或忙碌）' : '進度存檔未成功') + '，物品已保留，稍後自動重試。</span>');
+            }
+        }
+    }
+    let _soldList = _relicHeld ? toSell.filter(i => !_isRelic(i)) : toSell;
+    if (_soldList.length === 0) { renderTabs(); updateUI(); return; }
+    let _grantSold = _soldList.some(i => DB.items[i.id] && DB.items[i.id].grantSkills);
+    logSys(`<span class="text-amber-300">${manual ? '一鍵賣出' : '系統自動賣出'} ${_soldList.length} 件(共 ${totalCount} 個)廢品，獲得 <span class="text-yellow-400 font-bold">${totalGold}</span> 金幣${_relicCoins ? `，遺物回收惡搞幣 <span class="text-cyan-300 font-bold">×${_relicCoins}</span>（每件 3 顆）` : ''}。</span>`);
     renderTabs();
     updateUI();
     if(_grantSold) { calcStats(); renderSkillSelects(); }
-    if(manual) saveGame();   // ⚡ 只有手動「一鍵賣出」才立即存檔；自動賣出不 saveGame（避免每 10 秒壓縮整包存檔·靠其他存檔點落地）
+    if(manual) saveGame();   // 手動「一鍵賣出」立即存檔；自動路徑金幣廢品不存檔（遺物已在入幣前存檔，見上）
 }
 
 // 🗑️ 自動賣出狀態指示（右上角按鈕）：亮＝自動賣出開啟(每 10 秒)；暗＋文字「停止賣出」＝已暫停。
