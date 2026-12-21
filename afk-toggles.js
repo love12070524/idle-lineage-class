@@ -156,6 +156,9 @@
             + ' style="flex:none;background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:inherit;">'
             + '只看我改過的（' + changedCount() + '）</button></div>'
             + '<div id="afk-tg-list" style="padding:10px 14px;flex:1 1 auto;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">'
+            // 其他設定併入外掛面板（不再另設入口）：容器由 afk-settingsui 填入
+            + '<div data-tggroup="其他設定" style="font-size:12px;color:#7dd3fc;font-weight:700;margin:4px 4px 6px;">其他設定</div>'
+            + '<div id="afk-tg-settings"></div>'
             + '<div id="afk-tg-empty" style="display:none;color:#94a3b8;padding:14px;text-align:center;">目前全部都是預設值。</div>';
 
         if (!registry.length) {
@@ -187,6 +190,12 @@
         card.innerHTML = html;
         ov.appendChild(card);
         document.body.appendChild(ov);
+        // 填入其他設定清單（afk-settingsui 提供；載入順序在 toggles 之後，開啟當下才呼叫）
+        try {
+            var setBox = card.querySelector('#afk-tg-settings');
+            if (setBox && typeof window.__afkSettingsRenderInto === 'function') window.__afkSettingsRenderInto(setBox);
+            else if (setBox) setBox.innerHTML = '<div style="color:#94a3b8;padding:8px;">設定載入中…</div>';
+        } catch (e) {}
 
         function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
         ov.addEventListener('click', function (e) { if (e.target === ov) close(); });

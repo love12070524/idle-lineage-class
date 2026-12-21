@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-7cd736a96814">
+    <meta name="afk-code" content="code-b16e23aa508c">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -624,7 +624,7 @@
          無開關：這是顯示正確性，不是功能。實測 forceDarkModeEnabled+darkModeImagePolicy=smart 可重現、加這行即解。 -->
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
-    <script src="afk-toggles.js?v=0b9ca04670"></script>
+    <script src="afk-toggles.js?v=46083b74d2"></script>
     <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
     <script src="afk-banner.js?v=29fa2d5746"></script>
     <!-- afk-nobanner：隱藏非官方橫幅（預設關；只藏不刪＝不跟 gameLoop 的重掛打架，確認過才生效） -->
@@ -829,21 +829,21 @@
 <script src="afk-hourglass.js?v=b2a5e45e9b"></script>
 <script src="afk-skilltree.js?v=0954ee96ed"></script>
 <script src="afk-hub.js?v=2d5cd0490f"></script>
-<script src="afk-mainbtns.js?v=4b4e038b50"></script>
+<script src="afk-mainbtns.js?v=b0171a37b4"></script>
 <script src="afk-invfilter.js?v=eb1152fe9c"></script>
 <script src="afk-invstable.js?v=b885fe2c6c"></script>
 <script src="afk-relicevo.js?v=76f2331f86"></script>
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->
     <script src="afk-pwa.js?v=7c99ff1108"></script>
-    <script src="afk-settingsui.js?v=967ad2a20e"></script>
+    <script src="afk-settingsui.js?v=0ac2f28b70"></script>
     <script src="afk-sw.js?v=0c1440decf"></script>
     <script src="afk-syncinfo.js?v=ddc2b20afe"></script>
     <script src="afk-analytics.js?v=25e209371f"></script>
     <!-- afk-castles：四城開放+統一城堡 -->
     <script src="afk-castles.js?v=8b8d687e96"></script>
     <script src="afk-skin.js?v=c11a34bfb9"></script>
-<script src="afk-mainframe.js?v=6c97a48dfa"></script>
+<script src="afk-mainframe.js?v=bf8da8d24c"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
 </body>
 </html>

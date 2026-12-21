@@ -146,12 +146,19 @@
   function render() {
     var body = document.getElementById('afk-setui-body');
     if (!body) return;
+    renderInto(body, false);
+  }
+
+  // 併入外掛面板用：把設定清單渲染進指定容器（merged=true 時略過「開外掛面板」類重複項目）
+  function renderInto(body, merged) {
+    if (!body) return;
     var html = '<div class="afk-setui-dash">' +
       '<div class="afk-setui-cell"><div class="k">版本</div><div class="v" id="afk-setui-ver">V5.0</div></div>' +
       '<div class="afk-setui-cell"><div class="k">存檔大小</div><div class="v">' + esc(saveSize()) + '</div></div>' +
       '<div class="afk-setui-cell"><div class="k">效能模式</div><div class="v">' + esc(perfMode()) + '</div></div>' +
       '</div>';
     var items = collectItems();
+    if (merged) items = items.filter(function (it) { return it.label.indexOf('手機效能優化') < 0 && it.label.indexOf('外掛清單') < 0; });
     var order = ['顯示', '效能', '資料', '關於', '其他'];
     order.forEach(function (cat) {
       var rows = items.filter(function (it) { return catOf(it.label) === cat; });
@@ -173,6 +180,7 @@
       btn.addEventListener('click', function () {
         var it = items[+btn.getAttribute('data-idx')];
         closePanel();
+        if (merged) { var ov = document.getElementById('afk-toggles-overlay'); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
         if (it && it.onClick) it.onClick();
       });
     });
@@ -202,6 +210,9 @@
     console.log(TAG + ' hooks OK — 設定介面 C+A 已啟用。');
     return true;
   }
+
+  // 供外掛面板併入設定清單（其他功能不再另設入口）
+  window.__afkSettingsRenderInto = function (el) { injectCSS(); renderInto(el, true); };
 
   function init() {
     if (hook()) return;
