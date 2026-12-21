@@ -34,9 +34,9 @@
         }
     }
 
-    var TAP_MS = 450;      // 兩下間隔上限(比瀏覽器 dblclick 寬,手機較好觸發)
+    var TAP_MS = 550;      // 兩下間隔上限(比瀏覽器 dblclick 寬,手機較好觸發)
     var MODAL_DELAY = 280; // 第一下後等第二下的時間,逾時開物品視窗
-    var DIST = 30;         // 兩下距離上限(px),避免滑動誤判
+    var DIST = 40;         // 兩下距離上限(px),避免滑動誤判
     // 手機版：點一下不開內文，長按才開（雙點使用/裝備照舊）；桌機維持單擊開視窗
     var IS_TOUCH = false;
     try { IS_TOUCH = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window); } catch (e) {}
@@ -103,8 +103,22 @@
         if (e.target.closest('button,input,a,select,textarea')) return;
         var r = resolve(el);
         if (!r) {
-            // 手機版：材料等一般道具點一下也不開內文（長按才開）
-            if (IS_TOUCH && resolveAny(el)) { e.preventDefault(); e.stopPropagation(); }
+            // 手機版：材料等一般道具點二下開內文（點一下不動作、長按也開內文）
+            if (IS_TOUCH) {
+                var ra = resolveAny(el);
+                if (ra) {
+                    e.preventDefault(); e.stopPropagation();
+                    var nowA = Date.now(), xA = e.clientX || 0, yA = e.clientY || 0;
+                    if (pend && pend.uid === ra.uid && pend.src === ra.src && (nowA - pend.t) <= TAP_MS && Math.hypot(xA - pend.x, yA - pend.y) <= DIST) {
+                        clearTimeout(pend.timer); pend = null; openSingle(ra); return;
+                    }
+                    if (Date.now() < _suppressClickUntil) return;
+                    if (pend) { clearTimeout(pend.timer); pend = null; }
+                    var recA = { uid: ra.uid, src: ra.src, x: xA, y: yA, t: nowA, r: ra, timer: null };
+                    recA.timer = setTimeout(function () { if (pend === recA) pend = null; }, MODAL_DELAY);
+                    pend = recA;
+                }
+            }
             return;
         }
         e.preventDefault();

@@ -213,6 +213,47 @@
       };
       window.killMob.__afkAncScroll = true;
     }
+    // 強化視窗新增「賦予卷軸」使用（武器/防具/飾品，背包或身上皆可）
+    window.__afkAncEnhance = function (uid, isEq) {
+      try {
+        var item = isEq ? Object.values(player.eq || {}).find(function (e) { return e && e.uid === uid; }) : (player.inv || []).find(function (i) { return i.uid === uid; });
+        if (!item) return;
+        var d = DB.items[item.id]; if (!d) return;
+        var scrollItem = (player.inv || []).find(function (i) { return BY_ID[i.id]; });
+        if (!scrollItem) { logSys('<span class="text-red-400">沒有賦予卷軸。</span>'); return; }
+        var scroll = BY_ID[scrollItem.id];
+        var key = isEq ? Object.keys(player.eq || {}).find(function (k) { return player.eq[k] === item; }) : null;
+        var t = { key: key, item: item, d: d, cat: catOf(key, d) };
+        applyTo(scrollItem, scroll, t);
+        if (typeof showEnhanceOptions === 'function') showEnhanceOptions(uid, isEq);
+      } catch (e) {}
+    };
+    if (typeof window.showEnhanceOptions === 'function' && !window.showEnhanceOptions.__afkAnc) {
+      var origEnh = window.showEnhanceOptions;
+      window.showEnhanceOptions = function (uid, isEq) {
+        var r = origEnh.apply(this, arguments);
+        try {
+          var item = isEq ? Object.values(player.eq || {}).find(function (e) { return e && e.uid === uid; }) : (player.inv || []).find(function (i) { return i.uid === uid; });
+          var d = item && DB.items[item.id];
+          var act = document.getElementById('modal-actions');
+          if (act && d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc') && !act.querySelector('.afk-anc-enh')) {
+            var scrollItem = (player.inv || []).find(function (i) { return BY_ID[i.id]; });
+            var cnt = scrollItem ? (scrollItem.cnt || 1) : 0;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'afk-anc-enh col-span-2 w-full btn border-amber-600 bg-amber-900 hover:bg-amber-800 py-3 text-base font-bold text-amber-200 shadow';
+            btn.textContent = '使用賦予卷軸（擁有: ' + cnt + '，成功率 15%）';
+            btn.disabled = cnt <= 0;
+            if (cnt <= 0) btn.style.opacity = '.45';
+            btn.addEventListener('click', function () { window.__afkAncEnhance(uid, isEq); });
+            var back = act.querySelector('button[onclick*="returnToItemModal"]');
+            if (back) act.insertBefore(btn, back); else act.appendChild(btn);
+          }
+        } catch (e) {}
+        return r;
+      };
+      window.showEnhanceOptions.__afkAnc = true;
+    }
     console.log('[AFK-ancscroll] hooks OK — 賦予武器強化卷軸已註冊（全怪物 0.1% 掉落）。');
   }
 
