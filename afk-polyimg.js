@@ -11,12 +11,12 @@
 
   var style = document.createElement('style');
   style.textContent =
-    '#poly-modal-list.afk-poly-grid{display:grid !important;grid-template-columns:repeat(3,1fr);gap:6px;grid-auto-rows:max-content;align-content:start;}' +
-    '#poly-modal-list.afk-poly-grid>button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 3px !important;text-align:center;height:auto !important;min-height:118px;}' +
-    '#poly-modal-list.afk-poly-grid .afk-poly-imgwrap{height:84px;width:100%;overflow:hidden;position:relative;flex:none;}' +
-    '#poly-modal-list.afk-poly-grid img{max-width:100%;max-height:84px;width:auto;height:auto;object-fit:contain;image-rendering:pixelated;}' +
-    '#poly-modal-list.afk-poly-grid .afk-poly-lv{font-size:11px;color:#94a3b8;}' +
-    '#poly-modal-list.afk-poly-grid .afk-poly-name{font-size:13px;font-weight:bold;line-height:1.2;}' +
+    '#poly-modal-list.afk-poly-grid{display:grid !important;grid-template-columns:repeat(6,1fr);gap:4px;grid-auto-rows:max-content;align-content:start;}' +
+    '#poly-modal-list.afk-poly-grid>button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 3px !important;text-align:center;height:auto !important;min-height:78px;}' +
+    '#poly-modal-list.afk-poly-grid .afk-poly-imgwrap{height:48px;width:100%;overflow:hidden;position:relative;flex:none;}' +
+    '#poly-modal-list.afk-poly-grid img{max-width:100%;max-height:48px;width:auto;height:auto;object-fit:contain;image-rendering:pixelated;}' +
+    '#poly-modal-list.afk-poly-grid .afk-poly-lv{font-size:9px;color:#94a3b8;}' +
+    '#poly-modal-list.afk-poly-grid .afk-poly-name{font-size:10px;font-weight:bold;line-height:1.15;}' +
     // 全形態盔甲改色分等級（小帆指定「全都改上」）：依等級帶偏色，同圖形態再疊組內階差；清單圖與戰鬥 sprite 同步（filter 由 JS 動態設定）
     '';
   (document.head || document.documentElement).appendChild(style);
@@ -166,7 +166,7 @@
           if (maxX < 0) return;
           var bw = maxX - minX + 1, bh = maxY - minY + 1;
           var wrap = img.parentElement;
-          var wrapW = wrap.clientWidth || 100, wrapH = 84;
+          var wrapW = wrap.clientWidth || 60, wrapH = wrap.clientHeight || 48;
           var s = Math.min(wrapH / bh, wrapW / bw, 3);
           var flip = (img.style.transform || '').indexOf('scaleX(-1)') >= 0;
           img.style.width = Math.round(w * s) + 'px';
