@@ -42,7 +42,7 @@ var out = [];
 try {
 Object.keys(DB.items).forEach(function (id) {
 var d = DB.items[id];
-if (d && d.relic && !d.afkTrue) out.push(id); // 真・進化版不進轉蛋池
+if (d && d.relic && !d.afkTrue && !d.afkWB) out.push(id); // 真・進化版與世界王專屬遺物不進轉蛋池
 });
 } catch (e) {}
 return out;

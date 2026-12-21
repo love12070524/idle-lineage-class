@@ -120,7 +120,6 @@
     } catch (e) {}
     return added;
   }
-  function fullPolyDex(p) { p = p || player; p.afkPolyDex = p.afkPolyDex || {}; var c = 0; if (typeof POLY_TIERS !== 'undefined') POLY_TIERS.forEach(function (t) { t.forms.forEach(function (f) { p.afkPolyDex[f.n] = { count: Math.max(1, (p.afkPolyDex[f.n] || {}).count || 0), rare: Math.max(1, (p.afkPolyDex[f.n] || {}).rare || 0) }; c++; }); }); return c; }
   function fullQuests(p) {
     p = p || player;
     p.trialQ = p.trialQ || {};
@@ -298,7 +297,6 @@ numRow('skillbonus', '技能樹額外點數', cur.skillbonus, [['+10', 10], ['+5
 '<button type="button" class="aa-one" data-one="dropmul">🎲 掉率倍率 ×' + (player.afkDropMul || 1) + '，點按切換 ×1/×2/×5/×10</button>' +
 '<button type="button" class="aa-one" data-one="expmul">✨ 經驗倍率 ×' + (player.afkExpMul || 1) + '，點按切換 ×1/×2/×5/×10</button>' +
 '<button type="button" class="aa-one" data-one="pets">🐾 寵物全滿（全型態＋Lv100）</button>' +
-'<button type="button" class="aa-one" data-one="polydex">🎭 變身圖鑑全開（含稀有）</button>' +
 '<button type="button" class="aa-one" data-one="mobdex">👹 怪物圖鑑全開</button>' +
 '<button type="button" class="aa-one" data-one="quests">📜 任務全部完成</button>' +
 '<button type="button" class="aa-one" data-one="titles">🏆 成就稱號全開（神話）</button>' +
@@ -363,14 +361,13 @@ else if (k === 'allmode') { allMode =!allMode; act('全角色模式：' + (allMo
 else if (k === 'dropmul') { var seq = [1, 2, 5, 10]; var nx = seq[(seq.indexOf(player.afkDropMul || 1) + 1) % seq.length]; act('掉率倍率改為 ×' + nx, function () { return apply(function (p) { p.afkDropMul = nx;});});}
 else if (k === 'expmul') { var seq2 = [1, 2, 5, 10]; var nx2 = seq2[(seq2.indexOf(player.afkExpMul || 1) + 1) % seq2.length]; act('經驗倍率改為 ×' + nx2, function () { return apply(function (p) { p.afkExpMul = nx2;});});}
 else if (k === 'pets') act('寵物全滿（新增 ' + fullPets() + ' 隻，全部Lv100）', function () { return 1;});
-else if (k === 'polydex') act('變身圖鑑全開（含稀有）', function () { fullPolyDex(); return 1;});
 else if (k === 'mobdex') act('怪物圖鑑已全開', function () { return apply(function (p) { p.afkMobDex = p.afkMobDex || {}; Object.keys(DB.mobs || {}).forEach(function (id) { var m = DB.mobs[id]; if (m && m.n && m.race!== '建築' &&!p.afkMobDex[m.n]) p.afkMobDex[m.n] = 1;});});});
 else if (k === 'quests') act('任務全部完成', function () { return apply(function (p) { fullQuests(p);});});
 else if (k === 'titles') act('成就稱號全開', function () { return apply(function (p) { fullTitles(p);});});
 else if (k === 'map') toast('地圖本來就全開，無等級鎖');
 else if (k === 'allmax') {
 act('全部全滿完成', function () {
-var c = apply(function (p) { p.lv = 100; fullSkills(p); fullAttrs(p); fullEnhance(p); fullPolyDex(p); fullQuests(p); fullTitles(p); p.gold = (p.gold || 0) + 100000000; if (p!== player) { p.hp = 999999999; p.mp = 999999999;}});
+var c = apply(function (p) { p.lv = 100; fullSkills(p); fullAttrs(p); fullEnhance(p); fullQuests(p); fullTitles(p); p.gold = (p.gold || 0) + 100000000; if (p!== player) { p.hp = 999999999; p.mp = 999999999;}});
 fullPets(); coins(100000000); return c;
 });
 player.hp = player.mhp; player.mp = player.mmp; renderAdmin();
