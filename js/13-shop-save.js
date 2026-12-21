@@ -67,6 +67,8 @@ const SPECIAL_AREA_BG = {   // 特殊地圖：逐張對應背景
     sunrise_west: 'assets/area/1920x1080/日出之國西之地.jpg',
     sunrise_north: 'assets/area/1920x1080/日出之國北之地.jpg',   // 🌅 日出之國四區（時空裂痕·日本風 1920×1080）
     arena_pvp: 'assets/area/1920x1080/決鬥競技場.jpg',   // ⚔️ v3.7.13 決鬥競技場（不在 MAP_CATEGORIES→mapDisplayName 回 null·同名圖走不到，逐張指定完整路徑）
+    antharas_nest_1: 'assets/area/1920x1080/龍之谷地監1樓.jpg', antharas_nest_2: 'assets/area/1920x1080/龍之谷地監深層.jpg',   // 🐉 侵蝕的安塔瑞斯巢穴入口/通道（無專屬圖，借龍之谷地監）
+    antharas_nest_3: 'assets/area/1920x1080/安塔瑞斯.jpg', antharas_lair: 'assets/area/1920x1080/安塔瑞斯棲息地.jpg',   // 🐉 侵蝕的安塔瑞斯巢穴深處/棲息地（借安塔瑞斯圖）
     pirate_wild: 'assets/area/古魯丁.jpg',      // 🏴‍☠️ 海賊島（野外·借用古魯丁背景）
     pirate_dungeon: 'assets/area/說話之島地監1樓.jpg' // 🏴‍☠️ 海賊島地監（借用說話之島地監1樓背景）
 };
@@ -91,7 +93,7 @@ const AREA_1920 = new Set(['亞丁城鎮','伊娃王國','傲慢之塔','傲慢�
 AREA_1920.add('古魯丁村莊');
 AREA_1920.add('決鬥競技場');
 ['肯特外門區','肯特內城','風木外門區','風木內城','海音外門區','海音內城','時空裂痕戰場','日出之國城墎','日出之國東之地','日出之國西之地','日出之國北之地'].forEach(name => AREA_1920.add(name));
-['侵蝕的安塔瑞斯巢穴入口','侵蝕的安塔瑞斯巢穴通道','侵蝕的安塔瑞斯巢穴深處','侵蝕的安塔瑞斯棲息地'].forEach(name => AREA_1920.add(name));   // 🐉 v3.7.58 安塔瑞斯副本 4 區專屬背景（名稱對應 js/05 ANTHARAS_AREA_NAMES）
+// 🐉 侵蝕的安塔瑞斯副本 4 區無專屬同名圖檔，背景改由 SPECIAL_AREA_BG 逐張借圖（勿把名稱加進 AREA_1920，會指向不存在的檔案）
 function areaBg1920(name) { return (name && AREA_1920.has(name)) ? ('assets/area/1920x1080/' + name + '.jpg') : null; }   // 名稱→1920 路徑(存在才回傳)
 function upgradeAreaPath(path) { if (!path) return path; let m = /^assets\/area\/([^\/]+)\.jpg$/.exec(path); return (m && AREA_1920.has(m[1])) ? ('assets/area/1920x1080/' + m[1] + '.jpg') : path; }   // 舊 assets/area/<名>.jpg fallback 路徑就地升級到 1920×1080(若有新圖)；非此格式(如 castle.png)原樣
 // 🏙️ v3.2.80 安全區逐城 1920×1080 背景(town id → 檔名)：命名差異(村/村莊/城鎮/full-width括號)以此表精準對應；未列者(攻城城堡 town_*_castle 等)退回舊 assets/background 通用圖
