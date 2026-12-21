@@ -90,18 +90,43 @@
     classSkillIds(p).forEach(function (id) { if (p.skills.indexOf(id) < 0) p.skills.push(id); });
     return p.skills.length;
   }
-  /* 讀檔/換角色後自動清理目前角色與傭兵的誤學技能，避免故障存檔繼續壞 */
+  /* 誤學技能一次性完整清除：全部 16 個存檔位都清（傭兵來源存檔不寫回會每次讀檔重現），
+     清完在存檔標記 afkSkillCleaned，之後不再重跑、不再顯示訊息。 */
+  function cleanAllSavesOnce() {
+    var total = 0;
+    try {
+      if (typeof _lzGet === 'function' && typeof _saveUnwrap === 'function' && typeof _saveWrap === 'function' && typeof _lzSet === 'function') {
+        for (var slot = 1; slot <= 16; slot++) {
+          try {
+            var raw = _lzGet('lineage_idle_save_' + slot);
+            if (!raw) continue;
+            var un = _saveUnwrap(raw);
+            if (!un || !un.payload) continue;
+            var payload = JSON.parse(un.payload);
+            var p = payload && payload.p;
+            if (!p || p.afkSkillCleaned) continue;
+            total += cleanSkills(p);
+            p.afkSkillCleaned = 1;
+            _lzSet('lineage_idle_save_' + slot, _saveWrap(JSON.stringify(payload)));
+          } catch (e) {}
+        }
+      }
+    } catch (e) {}
+    return total;
+  }
   function cleanCurrentSkills() {
     try {
       if (typeof player === 'undefined' || !player || !player.cls) return;
-      var removed = cleanSkills(player);
+      var removed = cleanAllSavesOnce();
+      removed += cleanSkills(player);
       (player.allies || []).forEach(function (a) { removed += cleanSkills(a); });
+      player.afkSkillCleaned = 1;
       if (removed > 0) {
         try { if (typeof calcStats === 'function') calcStats(); } catch (e) {}
         try { if (typeof renderSkillSelects === 'function') renderSkillSelects(); } catch (e) {}
         try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
         try { if (typeof saveGame === 'function') saveGame(); } catch (e) {}
-        if (typeof logSys === 'function') logSys('<span class="text-fuchsia-300 font-bold">🛠 已清除 ' + removed + ' 招非本職業技能（管理員技能全滿舊版誤學修正）</span>');
+        if (typeof logSys === 'function') logSys('<span class="text-fuchsia-300 font-bold">🛠 已完整清除 ' + removed + ' 招非本職業技能（全部存檔已修正，之後不會再出現）</span>');
       }
     } catch (e) {}
   }
