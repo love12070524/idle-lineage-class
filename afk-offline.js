@@ -767,8 +767,22 @@
       var eq = [];
       try { for (var k in player.eq) { var e = player.eq[k]; if (e && e.id) eq.push(k + ':' + e.id + ':' + (e.en || 0)); } } catch (e) {}
       eq.sort();
-      return ['v3', mapState.current, player.lv, player.sherineWorld ? 1 : 0, player.sherineMad ? 1 : 0,
-        player.classicMode ? 1 : 0, player.traditionalMode ? 1 : 0, eq.join(',')].join('|');   // v2:2026-07-11 上游大移植(遺物效果/傭兵攻速/能力上限100/藥水隨機)殺速普遍改變,讓全體舊統計失效重取樣;v3:既有存檔的 boss 統計可能是「瞬移逃離被誤記成安全擊殺」的髒值(照它走會把玩家想躲的 BOSS 全部秒殺),一律作廢重取樣
+      // 傭兵組成/形態＋玩家變身形態直接決定殺速，舊簽章沒含 → 換傭兵/換變身仍沿用舊殺速外推整晚。
+      //   傭兵以 enSeed(無則存檔位)識別，含職業/等級/主手武器/維持中的變身形態；剩餘秒數不入簽章(會一直變)。
+      var allies = [], polySig = '';
+      try {
+        (player.allies || []).forEach(function (a) {
+          if (!a) return;
+          var wpn = (a.eq && a.eq.wpn) ? (a.eq.wpn.id + ':' + (a.eq.wpn.en || 0)) : '';
+          var form = (a.poly && a.poly.n && (a._mercPolyAuto || (a.buffs && a.buffs.poly > 0))) ? a.poly.n : '';
+          allies.push([a.enSeed || a._slot || '?', a.cls || '', a.lv || 0, wpn, form].join(':'));
+        });
+        allies.sort();
+        var setPoly = document.getElementById('set-poly');
+        polySig = ((player.buffs && player.buffs.poly > 0 && player.poly) ? player.poly.n : '') + ':' + ((setPoly && setPoly.checked) ? 1 : 0);
+      } catch (e) {}
+      return ['v4', mapState.current, player.lv, player.sherineWorld ? 1 : 0, player.sherineMad ? 1 : 0,
+        player.classicMode ? 1 : 0, player.traditionalMode ? 1 : 0, eq.join(','), polySig, allies.join(',')].join('|');   // v2:2026-07-11 上游大移植(遺物效果/傭兵攻速/能力上限100/藥水隨機)殺速普遍改變,讓全體舊統計失效重取樣;v3:既有存檔的 boss 統計可能是「瞬移逃離被誤記成安全擊殺」的髒值(照它走會把玩家想躲的 BOSS 全部秒殺),一律作廢重取樣;v4:簽章新增傭兵組成/形態與玩家變身形態
     }
     function saveOffStats() {   // 量到新統計就更新快取(隨檢查點/結算尾的 saveGame 固化進存檔)
       try {
@@ -818,6 +832,7 @@
         var d = DB.items[k]; if (!d) continue;
         // 只認消耗品(藥水/卷軸/箭/肉):避免把「掉落的裝備被自動賣廢品」誤判成消耗
         if (!(d.type === 'pot' || d.type === 'scroll' || d.isArrow)) continue;
+        if (k === 'scroll_poly') continue;   // 變形卷軸改由 fastAdvance 依到期時間確定性扣(取樣窗常短於1800秒效期,速率法會量到0→整晚免費變身;也避免與確定性扣款重複扣)
         var used = (sampleCnt0[k] || 0) + ((gainTally[k] || 0) - (sampleGain0[k] || 0)) - (cnt1[k] || 0);
         if (used > 0) consumePerTick[k] = used / winTicks;   // 每「拍」速率:消耗跟時間走(BOSS 一場耗時長、耗得多,按殺算會低估)
       }
@@ -884,6 +899,60 @@
         return true;
       } catch (e) { return false; }
     }
+    // 🌀 變身到期扣款(快速段確定性結算,不走取樣速率):
+    //   玩家:勾「自動使用變形卷軸」時比照線上 autoActions——到期扣背包1張、缺貨自動買1張再扣(fastConsumeOne/fastRefill),
+    //     形態維持不重抽(同原快速段釘住 buff 的統計假設;線上無戒指會重抽,此處不改殺速模型)。
+    //     舊寫法把 buffs.poly 釘在1秒＋靠 consumePerTick 速率扣卷,取樣窗(5~15分)短於效期1800秒時速率=0 → 整晚免費變身。
+    //   傭兵:舊寫法只扣 player.buffs,傭兵 buffs 全凍結 → 變身永不到期、永不續買扣款。比照線上 allyMaintainPoly:
+    //     到期直接扣金幣買卷續同形態(不挪用背包卷軸);金幣不足則變身失效並重算,之後每個事件重試(殺怪賺到錢即續)。
+    //   回 true=有變身失效(玩家需 calcStats;傭兵已各自 _allyLevelRecompute)。
+    function fastPolyAdvance(_secs) {
+      var dur = Math.max(1, Math.floor((DB.items && DB.items.scroll_poly && DB.items.scroll_poly.dur) || 1800));
+      var ended = false;
+      try {
+        if (_maintainedBuffs == null) _maintainedBuffs = maintainedBuffSet();
+        if (_maintainedBuffs.poly && player && player.buffs) {
+          var wasActive = player.buffs.poly > 0;
+          if (wasActive) player.buffs.poly -= _secs;
+          while ((player.buffs.poly || 0) <= 0) {
+            if (!player.poly && typeof getPolyState === 'function') { try { player.poly = getPolyState(); } catch (e) {} }
+            if (!player.poly || !fastConsumeOne('scroll_poly')) {   // 無形態可維持/無卷又買不起 → 失效,下個事件再試
+              player.buffs.poly = 0;
+              if (wasActive) ended = true;
+              break;
+            }
+            player.buffs.poly = (player.buffs.poly || 0) + dur;   // 保留相位:一次推進跨多個效期就扣多張
+            if (!wasActive) { ended = true; wasActive = true; }   // 由無到有也要重算衍生值
+          }
+        }
+      } catch (e) {}
+      try {
+        (player.allies || []).forEach(function (a) {
+          if (!a || a._downed || !a.poly || !a.poly.n) return;   // 倒地傭兵線上不遞減 buff(allyMaintainBuffs 早退),比照辦理
+          if (!a.buffs) a.buffs = {};
+          var was = a.buffs.poly > 0;
+          if (was) a.buffs.poly -= _secs;
+          if (!a._mercPolyAuto) {   // 非自動維持:自然到期失效
+            if (was && a.buffs.poly <= 0) { a.buffs.poly = 0; try { if (typeof _allyLevelRecompute === 'function') _allyLevelRecompute(a); } catch (e) {} }
+            return;
+          }
+          var def = DB.items && DB.items.scroll_poly;
+          var price = def ? ((typeof shopPrice === 'function') ? shopPrice(def.p || 0) : (def.p || 0)) : 0;
+          var renewed = false;
+          while ((a.buffs.poly || 0) <= 0) {
+            if (!def || (player.gold || 0) < price) break;   // 買不起 → 失效,下個事件重試(不洗版警告,回線上由 allyMaintainPoly 提示)
+            player.gold -= price;
+            a.buffs.poly = (a.buffs.poly || 0) + dur;
+            renewed = true;
+          }
+          if ((a.buffs.poly || 0) <= 0) a.buffs.poly = 0;
+          if ((was && a.buffs.poly <= 0) || (!was && renewed)) {   // 失效或復活續上 → 衍生值跟著變
+            try { if (typeof _allyLevelRecompute === 'function') _allyLevelRecompute(a); } catch (e) {}
+          }
+        });
+      } catch (e) {}
+      return ended;
+    }
     function fastAdvance(adv) {   // 推進虛擬時間 adv 拍:done / state.ticks / 消耗品(每拍速率) / 自動賣廢品;回 false = 消耗品斷貨補不上
       done += adv; if (done > totalTicks) done = totalTicks;
       state.ticks += Math.round(adv);   // 絕對拍計數跟上(召喚/buff 的 endTick、賣廢品排程都依此)
@@ -893,19 +962,20 @@
       //   同步扣秒讓 buff 跟時間走:歸零後回線上第一輪 autoActions 即自動重施(含重新召喚),與在線掛機行為一致。
       buffSecAcc += adv / 10;
       var _secs = Math.floor(buffSecAcc);
+      if (_secs > 0) buffSecAcc -= _secs;
+      if (_maintainedBuffs == null) _maintainedBuffs = maintainedBuffSet();   // 每次結算建一次(設定在結算期間不變)
+      var _ended = fastPolyAdvance(_secs);   // 🌀 變身到期扣款/續買(玩家+傭兵);_secs=0 也跑,讓買不起而失效者賺到錢後能續上
       if (_secs > 0 && player && player.buffs) {
-        buffSecAcc -= _secs;
-        if (_maintainedBuffs == null) _maintainedBuffs = maintainedBuffSet();   // 每次結算建一次(設定在結算期間不變)
-        var _ended = false;
         for (var bk in player.buffs) {
+          if (bk === 'poly' && _maintainedBuffs.poly) continue;   // 已由 fastPolyAdvance 確定性扣款,不再釘在1秒
           if (player.buffs[bk] > 0) {
             if (_maintainedBuffs[bk]) { player.buffs[bk] = Math.max(1, player.buffs[bk] - _secs); continue; }   // 🧪 線上會自動續期的 buff → 扣到 1 停住不歸零(見 maintainedBuffSet 註解)
             player.buffs[bk] -= _secs;
             if (player.buffs[bk] <= 0) { player.buffs[bk] = 0; _ended = true; }
           }
         }
-        if (_ended) { try { calcStats(); } catch (e) {} }   // 到期重算(比照 tick() 的 _buffEnded → calcStats)
       }
+      if (_ended) { try { calcStats(); } catch (e) {} }   // 到期/續上重算(比照 tick() 的 _buffEnded → calcStats)
       for (var id in consumePerTick) {   // 消耗品照取樣「每拍」速率扣;斷貨且補不上 → 戰局質變,設 _dryHit 由主迴圈轉「重取樣」
         consumeAcc[id] = (consumeAcc[id] || 0) + consumePerTick[id] * adv;
         while (consumeAcc[id] >= 1) { consumeAcc[id] -= 1; if (!fastConsumeOne(id)) { _dryHit = true; return false; } }
@@ -1048,6 +1118,7 @@
       svcPerEvent = player._offStats.svcE;
       batchPerEvent = Math.max(1, player._offStats.batch || 1);
       consumePerTick = {}; for (var _ck in player._offStats.consume) consumePerTick[_ck] = player._offStats.consume[_ck];
+      delete consumePerTick.scroll_poly;   // 舊快取可能含變形卷軸速率:改確定性到期扣款,不可重複扣(見 fastAdvance)
       consumeAcc = {};
       bossStats = player._offStats.boss || {};
       fastMode = true; fastWhy = 'cache';
@@ -1754,9 +1825,24 @@
     if (typeof settleBackgroundMs === 'function' && typeof queueCatchupMs === 'function') {
       var _sbg = settleBackgroundMs;
       window.settleBackgroundMs = function (ms, reason) {
+        if (catchingUp) return true;   // 結算中:回前景差額不入帳(結算尾 startGameTimers 重設時鐘/債務),避免與離線結算交錯重複計時
         if (window.AFK_TOGGLES && !AFK_TOGGLES.enabled('offline')) return _sbg.apply(this, arguments);   // 關掉本外掛 → 完全回上游行為
         return queueCatchupMs(ms) || true;   // 回 true:讓核心當作「已受理」,不印那句「一次結算失敗」
       };
+    }
+    // 🛡️ 結算重入守衛:runCatchup 只清掉主迴圈 interval,但背景 Worker 心跳(js/01 _bgHeartbeatWorker)、
+    //   回前景 _resumeIncrementalBackground、_ffScheduleNext 都是直呼 gameLoop()/queueCatchupMs(),
+    //   結算 await pace() 讓出期間照樣插進來跑 tick、改 state.ff/inTick、累 _tickDebt → 與結算交錯重複計時。
+    //   結算中一律擋下:這段真實時間本就不該另計(結算尾 startGameTimers 重設 _loopLast/_tickDebt)。
+    if (typeof gameLoop === 'function' && !window.gameLoop.__afkCatchupGuard) {
+      var _gameLoop = window.gameLoop;
+      window.gameLoop = function () { if (catchingUp) return; return _gameLoop.apply(this, arguments); };
+      window.gameLoop.__afkCatchupGuard = true;
+    }
+    if (typeof queueCatchupMs === 'function' && !window.queueCatchupMs.__afkCatchupGuard) {
+      var _queueCatchupMs = window.queueCatchupMs;
+      window.queueCatchupMs = function () { if (catchingUp) return true; return _queueCatchupMs.apply(this, arguments); };   // 回 true=已受理但不入債務,同 settleBackgroundMs 守衛
+      window.queueCatchupMs.__afkCatchupGuard = true;
     }
 
     // ── ff 洩漏守衛(包核心全域,不動核心檔):補跑期間 sprite 幀凍結、戰鬥音效靜音 ──

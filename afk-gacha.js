@@ -8,7 +8,7 @@
 function enabled() { return true; } // 永久生效，不設開關
 
 var PRICE = 100;
-var GEMS = ['gem_red_1', 'gem_blue_1', 'gem_green_1', 'gem_yellow_1'];
+var GEMS = ['gem_ruby_1', 'gem_sapphire_1', 'gem_emerald_1', 'gem_topaz_1'];
 
 function coins() {
 try {

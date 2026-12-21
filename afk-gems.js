@@ -1,5 +1,5 @@
 /* ============================================================================
-* afk-gems.js — 強化石鑲嵌：全怪物掉強化石（一般 1.5%、頭目 20%），鑲進裝備加屬性。
+* afk-gems.js — 強化石鑲嵌：全怪物掉強化石（一般 0.1%、頭目 2%），鑲進裝備加屬性。
 * 紅強化石：傷害+1/2/4｜藍強化石：命中+1/2/4、魔傷+1/2/3
 * 綠強化石：HP+2%/4%/7%｜黃強化石：AC-1/2/3、MR+3/6/10（一/二/三階）
 * 孔數：武器 2、防具 2、飾品 1（含遺物）。拆卸收費 10,000 金幣/件，強化石全數返還。
@@ -80,7 +80,7 @@ var gems = (player.inv || []).filter(function (i) { return GEM_BY_ID[i.id] && (i
 var gemBtns = gems.length? gems.map(function (g) {
 return '<button type="button" class="btn" style="margin:.2em" onclick="window.__afkGemPick(\'' + g.id + '\')">' +
 GEM_BY_ID[g.id].name + ' ×' + g.cnt + '</button>';
-}).join(''): '<span class="text-slate-400">背包裡沒有強化石（全怪物 1.5%、頭目 20% 掉落）。</span>';
+}).join(''): '<span class="text-slate-400">背包裡沒有強化石（全怪物 0.1%、頭目 2% 掉落）。</span>';
 var gear = gearList();
 var gearRows = gear.length? gear.map(function (x) {
 var d = DB.items[x.it.id];

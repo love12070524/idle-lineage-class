@@ -24,10 +24,10 @@ var SHOP = [
 { id: 'scroll_relic_weapon', price: 50000 },
 { id: 'scroll_relic_armor', price: 30000 },
 { id: 'scroll_relic_acc', price: 30000 },
-{ id: 'gem_red_1', price: 20000 },
-{ id: 'gem_blue_1', price: 20000 },
-{ id: 'gem_green_1', price: 20000 },
-{ id: 'gem_yellow_1', price: 20000 },
+{ id: 'gem_ruby_1', price: 20000 },
+{ id: 'gem_sapphire_1', price: 20000 },
+{ id: 'gem_emerald_1', price: 20000 },
+{ id: 'gem_topaz_1', price: 20000 },
 { id: 'panacea_str', price: 100000 },
 { id: 'panacea_dex', price: 100000 },
 { id: 'panacea_con', price: 100000 },
@@ -134,7 +134,7 @@ div.style.cssText = 'padding:1em;line-height:1.8;border-top:1px solid #334155';
 div.innerHTML = '<h3>煉獄／新套裝／惡搞幣</h3>' +
 '<p>煉獄：65 級非經典模式可開，五種難度，討伐目標 1500，神殿可兌換獎勵；低血自動撤退可在外掛清單開。</p>' +
 '<p>新套裝與雙匕首：上游 v4.0 新增，套裝件數達標有額外加成，詳見裝備說明。</p>' +
-'<p>惡搞幣：打怪掉落（一般怪 0.1%、頭目 1%），黑市遺物用惡搞幣購買，販售遺物給惡搞幣比照金幣金額；席琳神殿惡搞幣商店可買遺物卷軸、強化石、萬能藥。</p>';
+'<p>惡搞幣：打怪掉落（一般怪 0.1%、頭目 1%），黑市遺物用惡搞幣購買，販售遺物每件回收 3 惡搞幣；席琳神殿惡搞幣商店可買遺物卷軸、強化石、萬能藥。</p>';
 el.appendChild(div);
 });
 } catch (e) {}
@@ -167,12 +167,16 @@ window.killMob = function (idx) {
 var mob = null;
 try { mob = (typeof mapState !== 'undefined' && mapState.mobs) ? mapState.mobs[idx] : null; } catch (e) {}
 var isBoss = mob && mob._afkWeeklyBoss;
+var wasDead = !mob || !!mob._dead;
 var r = origKill.apply(this, arguments);
-if (isBoss) {
-addCoins(mob && mob._afkBossReward ? mob._afkBossReward : 200000);
+// 真死亡才發獎（已死重複呼叫／變身復活未死都不發），發獎前先清旗標防重複領取
+if (isBoss && !wasDead && mob._dead) {
+mob._afkWeeklyBoss = false;
+var reward = mob._afkBossReward ? mob._afkBossReward : 200000;
+addCoins(reward);
 var ids = ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc'];
 if (typeof gainItem === 'function') gainItem(ids[Math.floor(Math.random() * 3)], 1);
-if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">討伐世界王！惡搞幣 +' + (mob && mob._afkBossReward ? mob._afkBossReward : 200000).toLocaleString() + '（目前 ' + coins().toLocaleString() + '）</span>');
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">討伐世界王！惡搞幣 +' + reward.toLocaleString() + '（目前 ' + coins().toLocaleString() + '）</span>');
 if (typeof saveGame === 'function') saveGame();
 }
 return r;

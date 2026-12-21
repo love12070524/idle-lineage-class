@@ -16,8 +16,9 @@
  *   ① 備份只用**文字建議**(確認框裡提醒「先按上面的匯出」),刻意不做「強制自動下載一份」——
  *      瀏覽器擋下載、玩家按取消、手機存到哪都偵測不到,download() 回 true 只代表「觸發了動作」,
  *      拿它當前置條件是假保證,只換來多兩個對話框。
- *      也刻意不做記憶體快照回滾:整包 localStorage 讀進 JS 是 UTF-16、體積 ×2,加上新包本身,
- *      在 iOS 上等於自找記憶體壓力。
+ *      還原前先做記憶體快照:寫入/驗證失敗自動回滾到還原前資料(代價是短暫多一份記憶體,
+ *      但 clear 後才寫入、配額峰值不疊加;比起還原失敗留半套資料,值得)。
+ *      還原期間暫停 saveGame/pagehide 存檔(守衛包裝),防舊角色在 reload 前把還原結果蓋回去。
  *   ② 寫入前只驗「這是不是我們自己產生的檔、有沒有缺角」——format / schema / keyCount /
  *      每個值都是字串,**全是本檔自己寫進去的欄位**,驗不過一個字都不寫。
  *      🚨 絕不檢查 keys 裡裝什麼(有沒有角色存檔、key 叫什麼):認得內容就是對上游存檔格式
@@ -42,7 +43,10 @@
  *   詳細比較與實測數字見 docs/save-transfer.md。
  *
  *   🚨 這條路會把玩家整包資料送到第三方主機,所以:
- *     ① 面板文字要講明「暫存在網路上、24 小時後自動刪除」——這是玩家決定按不按的依據。
+ *     ① 面板文字要講明「六碼等同完整存檔本身、知道六碼的人就能下載還原全部進度、
+ *        暫存在網路上、24 小時後自動刪除」——這是玩家決定按不按的依據。
+ *        加密評估:用六碼本身或寫死在公開程式裡的金鑰加密都擋不住拿到碼/看過程式的人,
+ *        真加密需要玩家另設密碼或加長代碼(改變操作方式),未經玩家決定不擅自加。
  *     ② 獨立子開關,關掉只剩檔案那半(它是本機、零依賴的保底,永遠不能被雲端取代)。
  *     ③ 對方掛掉/沒網路時訊息要把玩家導回檔案那半,不要只說「失敗」。
  *
@@ -64,7 +68,7 @@
 
   if (window.AFK_TOGGLES) AFK_TOGGLES.register({
     id: 'fullsavecode', parent: 'fullsave', name: '用轉移碼搬家', group: '系統與其他', def: true,
-    desc: '用六碼把資料搬到另一台裝置；資料會暫存在網路上，24 小時後自動刪除'
+    desc: '用六碼把資料搬到另一台裝置；知道六碼的人等同拿到你的完整存檔，資料暫存在網路上，24 小時後自動刪除'
   });
   function codeOn() { try { return !window.AFK_TOGGLES || AFK_TOGGLES.enabled('fullsavecode'); } catch (e) { return true; } }
 
@@ -86,6 +90,26 @@
     var d = new Date(), p = function (n) { return ('0' + n).slice(-2); };
     return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
   }
+
+  // 🛡️ 還原守衛:還原開始到 reload 之間,擋下 saveGame/寵物存檔/pagehide 最終存檔與一般
+  //    _lsSet/_lzSet 寫入,防記憶體裡的舊角色(或心跳登錄)把剛還原的資料蓋回去。
+  //    本檔自己的還原/回滾寫入走 _applying 放行。回滾成功才解除;成功還原則保持到 reload。
+  var _restoring = false, _applying = false;
+  function installSaveGuard() {
+    if (window.__afkFullsaveGuard) return;
+    window.__afkFullsaveGuard = true;
+    ['saveGame', 'petRosterSave', '_flushSaveNow', '_lsSet', '_lzSet'].forEach(function (name) {
+      var orig = window[name];
+      if (typeof orig !== 'function' || orig.__afkFullsaveWrapped) return;
+      var wrapped = function () {
+        if (_restoring && !_applying) return false;
+        return orig.apply(this, arguments);
+      };
+      wrapped.__afkFullsaveWrapped = true;
+      try { window[name] = wrapped; } catch (e) {}
+    });
+  }
+  installSaveGuard();
 
   // 檔案裡只有三個「我們自己寫的」欄位:format(認得是不是我們的檔)、exportedAt(給玩家確認)、
   // keyCount(檔案有沒有被截斷)。keys 內容一律原封不動,不解析、不認識、不判斷。
@@ -202,17 +226,68 @@
     return { ok: true, pack: d };
   }
 
-  // 實際寫入:整個清空再原樣寫回。中途失敗立刻停手,回報寫到第幾個。
-  function applyPack(pack) {
-    var names = Object.keys(pack.keys);
-    try { localStorage.clear(); }
-    catch (e) { return { ok: false, done: 0, err: '清除舊資料時失敗：' + (e && e.message || e) }; }
-    for (var i = 0; i < names.length; i++) {
-      var k = names[i], okw = false;
-      try { okw = _lzSetStoredRaw(k, pack.keys[k]) !== false; } catch (e) { okw = false; }
-      if (!okw) return { ok: false, err: '儲存空間不足' };
-    }
-    return { ok: true, done: names.length };
+  function snapshotAll() {
+    var keys = {}, n = 0;
+    lsKeys().forEach(function (k) { var v = localStorage.getItem(k); if (v != null) { keys[k] = v; n++; } });
+    return { keys: keys, keyCount: n };
+  }
+  function readRaw(k) {
+    try { return typeof window._lsGet === 'function' ? window._lsGet(k) : localStorage.getItem(k); }
+    catch (e) { return null; }
+  }
+  // 整個清空再原樣寫回並逐鍵驗證;alsoRemove＝另一包的鍵清單,清掉不在本包內的殘鍵(桌面 FS 不吃 localStorage.clear)。
+  function writeAll(keys, alsoRemove) {
+    var names = Object.keys(keys), i, k;
+    _applying = true;
+    try {
+      try { localStorage.clear(); }
+      catch (e) { return { ok: false, err: '清除舊資料時失敗：' + (e && e.message || e) }; }
+      if (alsoRemove && typeof window._lzRemoveStored === 'function') {
+        Object.keys(alsoRemove).forEach(function (rk) {
+          if (!Object.prototype.hasOwnProperty.call(keys, rk)) { try { _lzRemoveStored(rk); } catch (e) {} }
+        });
+      }
+      for (i = 0; i < names.length; i++) {
+        k = names[i];
+        var okw = false;
+        try { okw = _lzSetStoredRaw(k, keys[k]) !== false; } catch (e) { okw = false; }
+        if (!okw) return { ok: false, err: '儲存空間不足' };
+      }
+      for (i = 0; i < names.length; i++) {
+        if (readRaw(names[i]) !== keys[names[i]]) return { ok: false, err: '寫入後驗證不一致' };
+      }
+      return { ok: true, done: names.length };
+    } finally { _applying = false; }
+  }
+  // 實際寫入;失敗自動回滾到還原前快照,回報是否回滾成功。
+  function applyPack(pack, snapshot) {
+    var r = writeAll(pack.keys, snapshot && snapshot.keys);
+    if (r.ok) return r;
+    var rb = snapshot ? writeAll(snapshot.keys, pack.keys) : { ok: false };
+    return { ok: false, err: r.err, rolledBack: !!rb.ok };
+  }
+  // 確認框角色清單:只為顯示而解讀存檔位摘要,不作驗證門檻(解不出就標無法辨識,照常可還原)。
+  function packCharacterList(pack) {
+    var CLS = { knight: '騎士', mage: '法師', elf: '妖精', dark: '黑暗妖精', illusion: '幻術士', dragon: '龍騎士', warrior: '戰士', royal: '王族' };
+    var rows = [];
+    Object.keys(pack.keys).forEach(function (k) {
+      var m = k.match(/^lineage_idle_save_(\d+)$/);
+      if (!m) return;
+      var label = '存檔 ' + m[1] + '：無法辨識的角色資料';
+      try {
+        var raw = pack.keys[k];
+        if (raw.slice(0, 4) === 'LZ1:' && window.LZString) raw = LZString.decompressFromUTF16(raw.slice(4));
+        if (typeof window._saveUnwrap === 'function') { var u = _saveUnwrap(raw); raw = u && u.payload; }
+        var p = JSON.parse(raw).p;
+        if (p && p.cls) {
+          var nm = String(p.name || '未命名').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 24);
+          label = '存檔 ' + m[1] + '：' + (CLS[p.cls] || p.cls) + ' Lv.' + (Math.floor(Number(p.lv)) || 1) + ' ' + nm + (p.classicMode ? '（經典）' : '');
+        }
+      } catch (e) {}
+      rows.push({ slot: Number(m[1]), label: label });
+    });
+    rows.sort(function (a, b) { return a.slot - b.slot; });
+    return rows.map(function (r) { return r.label; });
   }
 
   function startRestore() {
@@ -241,19 +316,37 @@
     // 因為角色指紋一樣而放行,開著的分頁每 5 秒就把還原的內容蓋回去,而且畫面照樣顯示還原成功。
     // ⚠️ AFK_UI.confirm 會把 message 先 esc() 再把 \n 換成 <br>(afk-ui.js) → 塞 HTML 標籤會被當文字印出來,
     //    要條列只能用純文字編號。
-    ask('備份檔：' + when + '\n\n1. 請確認已關閉其他遊戲分頁。\n2. 這台裝置原本的紀錄將被覆蓋。',
+    var chars = packCharacterList(pack);
+    ask('備份檔：' + when + '\n\n備份檔中的角色：\n' + (chars.length ? chars.join('\n') : '（沒有角色存檔）')
+      + '\n\n1. 請確認已關閉其他遊戲分頁。\n2. 這台裝置原本的紀錄將被覆蓋。\n3. 還原失敗會自動回滾到目前的資料。',
       function () { runApply(pack); });
   }
 
   function runApply(pack) {
-    note('還原中…請不要關掉頁面。');
-    var r = applyPack(pack);
+    if (_restoring) return;
+    _restoring = true;   // 先停存檔再快照,快照與寫入之間不會被自動存檔/pagehide 插隊
+    window.__afkFullsaveRestoring = true;
+    note('還原中…請不要關掉頁面。（還原期間已暫停自動存檔）');
+    var snapshot;
+    try { snapshot = snapshotAll(); }
+    catch (e) {
+      _restoring = false; window.__afkFullsaveRestoring = false;
+      note('❌ 無法建立還原前快照，未寫入任何資料。', true);
+      return;
+    }
+    var r = applyPack(pack, snapshot);
     if (!r.ok) {
-      note('❌ 還原沒有完成（' + r.err + '）。這台裝置的資料現在是不完整的，請重新匯入一次備份檔，或改用空間比較夠的裝置。', true);
+      if (r.rolledBack) {
+        _restoring = false; window.__afkFullsaveRestoring = false;
+        note('❌ 還原沒有完成（' + r.err + '），已自動回滾到還原前的資料，可以繼續遊玩。', true);
+      } else {
+        // 回滾也失敗:保持停存檔,避免舊角色再覆寫殘缺資料
+        note('❌ 還原沒有完成（' + r.err + '），且自動回滾也失敗。這台裝置的資料現在是不完整的，已暫停存檔避免覆寫；請重新整理後重新匯入備份檔。', true);
+      }
       return;
     }
     note('✅ 已還原，重新載入中…');
-    setTimeout(function () { try { location.reload(); } catch (e) {} }, 900);
+    setTimeout(function () { try { location.reload(); } catch (e) {} }, 900);   // _restoring 保持到 reload,pagehide 不會把舊角色寫回
   }
 
   function ask(message, onOk) {
@@ -280,7 +373,7 @@
       + '<button id="m-fsv-imp" class="fsv-b fsv-danger">📥 還原備份</button>'
       + '</div>'
       + (codeOn() ? ('<div class="fsv-sep">或用轉移碼，不存檔案</div>'
-        + '<div class="fsv-desc">在這台按「產生轉移碼」，到另一台輸入那六碼就搬過去了；資料暫存在網路上，24 小時後自動刪除。</div>'
+        + '<div class="fsv-desc">在這台按「產生轉移碼」，到另一台輸入那六碼就搬過去了。⚠️ 六碼等同完整存檔本身：知道六碼的人就能下載並還原你的全部進度，不要公開貼出或傳給不信任的人。資料暫存在網路上，24 小時後自動刪除。</div>'
         + '<div class="fsv-btns">'
         + '<button id="m-fsv-gen" class="fsv-b fsv-go">🔑 產生轉移碼</button>'
         + '<div id="m-fsv-codebox" class="fsv-codebox"><span id="m-fsv-code" class="fsv-code"></span>'
@@ -310,7 +403,7 @@
       var box = document.getElementById('m-fsv-codebox'), el = document.getElementById('m-fsv-code');
       if (el) el.textContent = code;
       if (box) box.classList.add('show');
-      note('✅ 到另一台裝置輸入這六碼就搬過去了（24 小時內有效）。');
+      note('✅ 到另一台裝置輸入這六碼就搬過去了（24 小時內有效）。⚠️ 六碼等同完整存檔本身，不要公開貼出或傳給不信任的人。');
     }).catch(function (e) {
       // 丟出來的 Error 自己就寫清楚是哪一步壞了(上傳失敗（500）/打包失敗：…)→ 直接用,不要再包一層
       note('❌ ' + (netErrMsg(e) || ((e && e.message || '產生轉移碼失敗') + '。'))

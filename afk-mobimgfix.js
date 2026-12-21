@@ -59,7 +59,7 @@
           if (d && d.relic && !slot.sold) {
             var cost = Math.max(1, Math.round(slot.price / 200000));
             var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
-            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw) : null;
+            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? (_saveUnwrap(raw).payload || '{}') : raw) : null;
             if (!st || (st.diamonds || 0) < cost) {
               if (typeof logSys === 'function') logSys('<span class="text-red-400">惡搞幣不足！黑市遺物需 ' + cost + ' 顆惡搞幣。</span>');
               return;
@@ -88,7 +88,7 @@
         try {
           if (mob && !mob._infernoNoReward && Math.random() < (isBoss ? 0.01 : 0.001)) {
             var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
-            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw) : { diamonds: 0 };
+            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? (_saveUnwrap(raw).payload || '{}') : raw) : { diamonds: 0 };
             st.diamonds = (st.diamonds || 0) + 1;
             if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
             if (typeof logSys === 'function') logSys('<span class="text-cyan-300 font-bold">✦ 獲得惡搞幣 ×1（目前 ' + st.diamonds + ' 顆）</span>');
@@ -103,18 +103,20 @@
       window.sellItem = function (uid, count, unitPrice) {
         var item = (player && player.inv || []).find(function (x) { return x.uid === uid; });
         var d = item && DB.items[item.id];
+        var cntBefore = item ? (item.cnt || 1) : 1;
         var goldBefore = player ? (player.gold || 0) : 0;
         var r = origSell.apply(this, arguments);
         try {
           if (d && d.relic && player && player.gold > goldBefore) {
-            var gained = player.gold - goldBefore;
             player.gold = goldBefore;
-            var coins = gained;
+            // 遺物回收固定每件 3 惡搞幣（不照金幣售價，避免轉蛋抽遺物再賣回的循環套利）
+            var sold = Math.min(Math.max(1, Math.floor(count) || 1), Math.max(1, Math.floor(cntBefore) || 1));
+            var coins = sold * 3;
             var raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
-            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw) : { diamonds: 0 };
+            var st = raw ? JSON.parse(typeof _saveUnwrap === 'function' ? (_saveUnwrap(raw).payload || '{}') : raw) : { diamonds: 0 };
             st.diamonds = (st.diamonds || 0) + coins;
             if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
-            if (typeof logSys === 'function') logSys('<span class="text-cyan-300 font-bold">✦ 販售遺物獲得惡搞幣 ×' + coins + '（目前 ' + st.diamonds + ' 顆）</span>');
+            if (typeof logSys === 'function') logSys('<span class="text-cyan-300 font-bold">✦ 販售遺物獲得惡搞幣 ×' + coins + '（每件 3 顆，目前 ' + st.diamonds + ' 顆）</span>');
             if (typeof saveGame === 'function') saveGame();
             if (typeof updateUI === 'function') updateUI();
           }
