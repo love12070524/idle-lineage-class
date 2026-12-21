@@ -69,6 +69,7 @@ var CATS = [
 { n: '自訂封號', d: '設定頭上顯示的封號', go: function () { if (window.__afkTitleOpen) window.__afkTitleOpen(); } },
 { n: '武器覺醒', d: '+15 以上武器隨機一條詞綴，300 惡搞幣', go: function () { if (window.__afkAwakenOpen) window.__afkAwakenOpen(); } },
 { n: '遺物進化', d: '+20 遺物進化真・版，全數值 +20%，500 惡搞幣', go: function () { if (window.__afkRelicEvoOpen) window.__afkRelicEvoOpen(); } },
+{ n: '戀愛系統', d: '送禮約會提升好感，戀人與結婚加成', go: function () { if (window.__afkRomanceOpen) window.__afkRomanceOpen(); } },
 { n: '裝備染色', d: '裝備換顏色，50 惡搞幣', go: function () { if (window.__afkDyeOpen) window.__afkDyeOpen(); } }
 ] }
 ];
