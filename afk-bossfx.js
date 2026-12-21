@@ -25,11 +25,7 @@
     var vig = document.getElementById('afk-bossfx-vig');
     if (!vig) { vig = document.createElement('div'); vig.id = 'afk-bossfx-vig'; bv.appendChild(vig); }
     if (vig.animate) vig.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: world ? 1100 : 800 });
-    var ban = document.getElementById('afk-bossfx-banner');
-    if (!ban) { ban = document.createElement('div'); ban.id = 'afk-bossfx-banner'; bv.appendChild(ban); }
-    ban.textContent = world ? (m.n || '世界王') : '頭目出現';
-    ban.className = world ? 'gold' : '';
-    if (ban.animate) ban.animate([{ opacity: 0, transform: 'translateX(-50%) scale(1.25)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)', offset: 0.2 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: world ? 2200 : 1600 });
+    // 小帆指定：頭目出場紅字橫幅通知取消（保留震動＋紅光）
   }
   setInterval(function () {
     scans++;
