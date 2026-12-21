@@ -23,7 +23,7 @@ dmgS: 32, dmgL: 32, hit: 20, dmgBonus: 25, mdmg: 8, vampPct: 0.10, mpVampPct: 0.
 procStatusSkill: { skId: SKILL_ID, rate: 40 },
 procSkill: 'sk_earth_collapse', procRateBase: 50, procRatePerEn: 0,
 img: ICON, req: 'all',
-d: '【遺物】霜龍之鱗鍛成的單手聖劍，劍鋒凝著不散的寒霜。全職業可用；攻擊速度比照匕首、施法速度比照法杖。攻擊時 40% 冰凍敵人 5 秒（頭目免疫冰凍）；對冰凍中的目標造成傷害再 +50%；吸血 10%、吸魔 30%；攻擊時 50% 機率觸發大地崩裂（全體地屬性魔法傷害）。取得：管理面板發道具直接發放。'
+d: '【遺物】霜龍之鱗鍛成的單手聖劍，劍鋒凝著不散的寒霜。全職業可用；攻擊速度比照匕首、施法速度比照法杖；不能用任何卷軸強化，只能靠經驗升級。攻擊時 40% 冰凍敵人 5 秒（頭目免疫冰凍）；對冰凍中的目標造成傷害再 +50%；吸血 10%、吸魔 30%；攻擊時 50% 機率觸發大地崩裂（全體地屬性魔法傷害）。取得：管理面板發道具直接發放。'
 };
 }
 } catch (e) {}
@@ -73,6 +73,50 @@ return;
 return _origGain.apply(this, arguments);
 };
 window.gainItem.__afkFrost = true;
+}
+function installEnhBlock() {
+// 成長聖劍不能用任何卷軸強化，只能靠經驗升級
+function isFrostItem(uid, isEq) {
+try {
+var it = isEq ? Object.values(player.eq || {}).find(function (e) { return e && e.uid === uid; }) : (player.inv || []).find(function (i) { return i.uid === uid; });
+return !!(it && it.id === ITEM_ID);
+} catch (e) { return false; }
+}
+['executeEnhance', 'executeAutoSafeEnhance', 'executeCurseDeEnhance'].forEach(function (fn) {
+if (typeof window[fn] === 'function' && !window[fn].__afkFrost) {
+var orig = window[fn];
+window[fn] = function () {
+var uid = fn === 'executeEnhance' ? arguments[1] : arguments[0];
+var isEq = fn === 'executeEnhance' ? arguments[2] : arguments[1];
+if (isFrostItem(uid, isEq)) {
+if (typeof logSys === 'function') logSys('<span class="text-sky-300 font-bold">成長聖劍不能用卷軸強化，只能靠經驗升級。</span>');
+return;
+}
+return orig.apply(this, arguments);
+};
+window[fn].__afkFrost = true;
+}
+});
+if (typeof window.showEnhanceOptions === 'function' && !window.showEnhanceOptions.__afkFrost) {
+var _origShowEnh = window.showEnhanceOptions;
+window.showEnhanceOptions = function (uid, isEq) {
+var r = _origShowEnh.apply(this, arguments);
+var applyBlock = function () {
+try {
+if (isFrostItem(uid, isEq)) {
+var desc = document.getElementById('modal-item-desc');
+if (desc) desc.innerHTML = '成長聖劍不能用任何卷軸強化，只能靠打怪經驗升級（成長等級見道具說明）。';
+var act = document.getElementById('modal-actions');
+if (act) act.querySelectorAll('button').forEach(function (b) { if (!b.classList.contains('afk-anc-enh') && !(b.getAttribute('onclick') || '').includes('returnToItemModal')) b.style.display = 'none'; });
+}
+} catch (e) {}
+};
+applyBlock();
+setTimeout(applyBlock, 0); // 其他外掛（enhcap）後寫入時再蓋回
+return r;
+};
+window.showEnhanceOptions.__afkFrost = true;
+}
 }
 function equipped() {
 try { return !!(player && player.eq && player.eq.wpn && player.eq.wpn.id === ITEM_ID); } catch (e) { return false; }
@@ -171,6 +215,7 @@ else body.appendChild(btn);
 }
 function init() {
 register();
+installEnhBlock();
 wrapAttack('playerAttack');
 wrapAttack('castSkill');
 ensureAdminEntry();
