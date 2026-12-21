@@ -277,7 +277,7 @@ numRow('skillbonus', '技能樹額外點數', cur.skillbonus, [['+10', 10], ['+5
 '<div class="aa-row"><div class="aa-lab">發道具<span class="aa-cur">分類挑選</span></div>' +
 '<div id="aa-give-cats" style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0"></div>' +
 '<input class="aa-sel" id="aa-give-search" placeholder="搜尋名稱（可只打一部分）" style="width:100%;box-sizing:border-box;margin-bottom:6px">' +
-'<div id="aa-give-list" style="max-height:300px;overflow-y:auto"></div>' +
+'<div id="aa-give-list" style="max-height:102px;overflow-y:auto"></div>' +
 '<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><span style="color:#94a3b8;font-size:12px">數量</span>' +
 '<span id="aa-give-qty"></span>' +
 '<input class="aa-in" id="aa-item-cnt" type="number" inputmode="numeric" value="1" style="width:64px"></div></div>' +
@@ -341,7 +341,7 @@ return true;
 });
 if (giveCat === 'recent') ids.sort(function (a, b) { return rec.indexOf(a) - rec.indexOf(b); });
 var total = ids.length;
-var show = ids.slice(0, 80);
+var show = ids.slice(0, 40);
 list.innerHTML = show.map(function (id) {
 var d = DB.items[id];
 var img = (typeof getIconUrl === 'function') ? getIconUrl(d) : '';
