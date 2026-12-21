@@ -241,6 +241,16 @@ window.mercClaimLosesTo.__afkMercs2 = true;
 }
 registerMercWeapons();
 setTimeout(function () { registerMercWeapons(); upgradeMercWeapons(); }, 1500);
+// 載入正規化放行合成傭兵 slot：核心 _normMercSlot 只准數字 1-16，
+// 合成傭兵（afk_merc_shio/yan）在 loadGame 時被判 null 整隻剔除、重開就消失
+if (typeof window._normMercSlot === 'function' && !window._normMercSlot.__afkMercs2) {
+var origNormSlot = window._normMercSlot;
+window._normMercSlot = function (v) {
+if (typeof v === 'string' && /^afk_merc_(shio|yan)$/.test(v)) return v;
+return origNormSlot.apply(this, arguments);
+};
+window._normMercSlot.__afkMercs2 = true;
+}
 console.log('[AFK-mercs2] hooks OK — 新傭兵（深海巫女・汐／熔岩騎士・焰）已就緒。');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
