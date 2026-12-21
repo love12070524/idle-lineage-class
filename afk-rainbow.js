@@ -31,20 +31,47 @@ function isThreeAffix(it) {
 }
 function findItem(uid, src) {
   try {
-    if (src === 'eq') return Object.values(player.eq || {}).find(function (e) { return e && String(e.uid) === String(uid); });
-    return (player.inv || []).find(function (i) { return String(i.uid) === String(uid); });
+    var eq = Object.values(player.eq || {}).find(function (e) { return e && String(e.uid) === String(uid); });
+    if (src === 'eq') return eq;
+    var inv = (player.inv || []).find(function (i) { return String(i.uid) === String(uid); });
+    if (src === 'inv') return inv;
+    if (src === 'wh' && typeof loadWarehouse === 'function') {
+      var w = loadWarehouse();
+      var wh = w && w.items && w.items.find(function (i) { return String(i.uid) === String(uid); });
+      if (wh) return wh;
+    }
+    return inv || eq || null;
   } catch (e) { return null; }
 }
 function scan() {
   try {
     if (typeof player === 'undefined' || !player) return;
-    document.querySelectorAll('#tab-content-panel [data-tip-uid], #equipment-window [data-tip-uid]').forEach(function (row) {
+    document.querySelectorAll('[data-tip-uid]').forEach(function (row) {
       var it = findItem(row.getAttribute('data-tip-uid'), row.getAttribute('data-tip-src'));
       var on = isThreeAffix(it);
       var img = row.querySelector('img');
       if (img) img.classList.toggle('afk-rainbow-icon', on);
       row.classList.toggle('afk-rainbow-name', on);
     });
+    /* 傭兵裝備管理：列無 data-tip-uid，改由穿戴鈕 onclick 的 uid 解析 */
+    document.querySelectorAll('button[onclick*="allyEquipItem"]').forEach(function (b) {
+      var m = /allyEquipItem\('[^']*','([^']*)'\)/.exec(b.getAttribute('onclick') || '');
+      if (!m) return;
+      var uid = m[1];
+      try { uid = decodeURIComponent(uid); } catch (e) {}
+      var it = findItem(uid, 'inv');
+      var row = b.parentElement;
+      if (row) row.classList.toggle('afk-rainbow-name', isThreeAffix(it));
+    });
+    /* 道具詳情視窗圖示 */
+    var modal = document.getElementById('item-modal');
+    if (modal && !modal.classList.contains('hidden') && window.__afkRainbowModalItem) {
+      var on2 = isThreeAffix(window.__afkRainbowModalItem);
+      var mimg = modal.querySelector('#modal-item-name img');
+      if (mimg) mimg.classList.toggle('afk-rainbow-icon', on2);
+      var mname = document.getElementById('modal-item-name');
+      if (mname) mname.classList.toggle('afk-rainbow-name', on2);
+    }
   } catch (e) {}
 }
 function init() {
@@ -56,6 +83,15 @@ function init() {
     var orig = window.renderTabs;
     window.renderTabs = function () { var r = orig.apply(this, arguments); scan(); return r; };
     window.renderTabs.__afkRainbow = true;
+  }
+  if (typeof window.openModal === 'function' && !window.openModal.__afkRainbow) {
+    var origModal = window.openModal;
+    window.openModal = function (item) {
+      var r = origModal.apply(this, arguments);
+      try { window.__afkRainbowModalItem = item; scan(); } catch (e) {}
+      return r;
+    };
+    window.openModal.__afkRainbow = true;
   }
   setInterval(scan, 1200);
   console.log('[AFK-rainbow] hooks OK — 賦予三詞道具七彩霓虹閃爍已啟用。');
