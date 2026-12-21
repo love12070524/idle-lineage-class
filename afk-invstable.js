@@ -26,6 +26,12 @@ var flushTimer = null;
 var renderedQuick = false;
 var QUIET_MS = 3000;
 
+// 固定分類整理（小帆拍板拿掉排序鈕）：排序模式永遠回 category
+if (typeof window.inventorySortMode === 'function' && !window.inventorySortMode.__afkFixed) {
+  window.inventorySortMode = function () { return 'category'; };
+  window.inventorySortMode.__afkFixed = true;
+}
+
 function invVisible() {
   var ids = ['tab-weapons', 'tab-armors', 'tab-items'];
   for (var i = 0; i < ids.length; i++) {
@@ -159,7 +165,7 @@ function init() {
   var st = document.createElement('style');
   st.textContent = '.game-tooltip{pointer-events:none !important}' +
     // 排序鈕（↕）縮成右上角小鈕，避免被殼高度拉成長條（小帆 2026-12-22 回報圈起來太大）
-    '.classic-sort-wrap{width:36px !important;height:36px !important;left:auto !important;right:6px !important;top:6px !important}' +
+    '.classic-sort-wrap{display:none !important}' + // 小帆拍板：拿掉排序鈕，固定分類整理
     '.classic-sort-menu{left:auto !important;right:115% !important;top:0 !important}' +
     '.classic-inventory-scroll{width:30px !important;height:30px !important;right:6px !important}';
   document.head.appendChild(st);
