@@ -397,6 +397,7 @@ let hp = Math.max(1, Math.round((lv * num(u.hpCoef, 10) + num(u.hpFixed, 0)) * m
             race:u.role === 'commander' ? '城主' : '攻城守軍',
             siegeEnemy:true,
             siegeV2:true,
+            noReward:true,   // 🚫 攻城守軍零外掛獎勵統一旗標（城戰獎勵由攻城系統另行結算）
             siegeGenerated:true,
             siegeUnitId:unitId,
              _siegeKentGuard:num(u.lineDrPerUnit, 0) > 0, // 戰線減傷計數（肯特專屬守軍）
@@ -454,6 +455,7 @@ n:cityNameOf(city) + (isGate? '城門': '守護塔'),lv,
             race:'建築',
             siegeEnemy:true,
             siegeV2:true,
+            noReward:true,   // 🚫 攻城建築零外掛獎勵統一旗標
             siegeGenerated:true,
             siegeUnitId:unitId,
             e:'none',
@@ -901,8 +903,20 @@ else finish('win');return true;
         return result;
     };
 
-    global.siegeV2BeginKent = beginKent;
- global.siegeV2Begin = beginSiege;global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次攻城嗎？')) finish('lose', '你已放棄本次攻城。');};global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, cityV2:CITY_V2, eligibility, v2CooldownUntil, claimSiegeCooldown, buildUnit, buildBuilding, beginKent, beginSiege, finish}); // 四城守軍 pool 啟用（js/29 原始表 enabled:false）＋城主數值以肯特城主為基準補齊（原表僅有名稱）
+    // 手動宣戰是共用桶 RMW（claim 冷卻）：blocked 分頁（另一分頁結算中）擋下，不用舊
+    // 狀態改共用桶；正常走 Web Locks 包住資格檢查+claim+扣金幣，雙分頁同時宣戰只會
+    // 一邊先 claim、另一邊進鎖後重讀到冷卻而被擋。不支援 locks 時 fallback 現行
+    // （三方合併+claim token 回讀驗證仍在）。SiegeV2.beginSiege 保留原函式供內部/測試。
+    function beginSiegeGuarded(city) {
+        if (global.__afkBlockedHere && global.__afkBlockedHere()) {
+            alert('另一分頁正在結算這隻角色，本分頁暫停操作；請關閉本分頁，等結算完成後重新載入再玩。');
+            return;
+        }
+        if (global.__afkWithWebLock) return global.__afkWithWebLock(SHARED_KEY, function () { beginSiege(city); });
+        return beginSiege(city);
+    }
+    global.siegeV2BeginKent = function () { return beginSiegeGuarded('kent'); };
+ global.siegeV2Begin = beginSiegeGuarded;global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次攻城嗎？')) finish('lose', '你已放棄本次攻城。');};global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, cityV2:CITY_V2, eligibility, v2CooldownUntil, claimSiegeCooldown, buildUnit, buildBuilding, beginKent, beginSiege, finish}); // 四城守軍 pool 啟用（js/29 原始表 enabled:false）＋城主數值以肯特城主為基準補齊（原表僅有名稱）
 // ＋守軍/城主/城門/守護塔動畫 alias 登記（借既有 assets/anim，顯示名不變）。
 try {
 V2_CITY_ORDER.forEach(city => {

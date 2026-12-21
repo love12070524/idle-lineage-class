@@ -135,6 +135,67 @@ function _itemTransactionNotice(message, persistent) {
 function _itemLockManager() {
   return typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function' ? navigator.locks : null;
 }
+// 🔒 跨分頁 read-modify-write 的 Web Locks 包裝（共用每日桶／惡搞幣桶／離線 claim／完整還原共用）。
+//    localStorage 的同步讀改寫在兩個分頁之間不是原子操作：既有的三方合併與 stamp 鎖只能縮小
+//    競態窗、擋不掉「同時讀到舊值、後寫蓋掉先寫」。手動操作（進競技場／挑戰世界王／宣戰／
+//    惡搞幣商店／買沙漏／完整還原）改走這裡：先取得同名 exclusive lock，整個同步 RMW 在鎖內
+//    跑完才釋放，另一分頁的手動操作排隊等候、進鎖後重讀最新桶。不支援 navigator.locks
+//    （舊瀏覽器／file://）時 fallback 現行邏輯：直接同步執行 fn，既有合併/stamp 鎖照常把關。
+//    回傳 Promise<fn 回傳值>；opts.ifAvailable 且鎖被佔用時回 Promise<opts.busyValue>（不執行 fn）。
+function __afkWithWebLock(name, fn, opts) {
+  let locks = _itemLockManager();
+  if (!locks) {
+    try { return Promise.resolve(fn()); } catch (e) { return Promise.reject(e); }
+  }
+  let reqOpts = { mode: 'exclusive' };
+  if (opts && opts.ifAvailable) reqOpts.ifAvailable = true;
+  let started = false;
+  return locks.request(String(name), reqOpts, function (lock) {
+    if (!lock) return opts ? opts.busyValue : undefined;
+    started = true;
+    return fn();
+  }).catch(function (e) {
+    if (started) throw e;   // fn 自己拋錯不重跑
+    return fn();            // Web Locks 本身失敗 → fallback 現行邏輯直接執行
+  });
+}
+if (typeof window !== 'undefined') window.__afkWithWebLock = __afkWithWebLock;
+// 本分頁是否被離線結算 claim 鎖擋下（blocked）：即時迴圈已停、saveGame 已擋，但手動操作
+// 共用桶（記次／扣幣／宣戰）若不擋，仍會用舊狀態改共用桶、與結算分頁互相覆寫。手動入口
+// 先問這裡，blocked 一律擋下並提示關閉分頁重載。afk-offline 未載入時視為未擋。
+function __afkBlockedHere() {
+  try {
+    return !!(typeof window !== 'undefined' && window.__afk &&
+      typeof window.__afk.isBlockedHere === 'function' && window.__afk.isBlockedHere());
+  } catch (e) { return false; }
+}
+if (typeof window !== 'undefined') window.__afkBlockedHere = __afkBlockedHere;
+// 💾 待補發獎勵的耐久備份（競技場／世界王）：pending 原本只存在 player 物件裡，靠 saveGame
+//    落盤；入帳失敗當下若 saveGame 也失敗（配額／blocked），重整後 pending 消失、但共用桶的
+//    今日次數已記＝獎勵永久遺失。這裡另存一份獨立 localStorage 鍵（不經 saveGame），建立
+//    pending 時同步寫入、補發成功才清除；補發時 player 沒有就從這份還原。存取失敗一律回
+//    false/null，不假裝已備份（呼叫端仍保留 player 內的 pending 與既有重試）。
+function __afkPendingStore(key) {
+  return {
+    get: function () {
+      try {
+        let raw = localStorage.getItem(key);
+        if (!raw) return null;
+        let o = JSON.parse(raw);
+        return (o && typeof o === 'object') ? o : null;
+      } catch (e) { return null; }
+    },
+    set: function (o) {
+      try { localStorage.setItem(key, JSON.stringify(o)); return localStorage.getItem(key) === JSON.stringify(o); }
+      catch (e) { return false; }
+    },
+    clear: function () {
+      try { localStorage.removeItem(key); return localStorage.getItem(key) === null; }
+      catch (e) { return false; }
+    }
+  };
+}
+if (typeof window !== 'undefined') window.__afkPendingStore = __afkPendingStore;
 async function _withItemTransactionLock(action, label) {
   let name = label || '物品操作', locks = _itemLockManager();
   if (!locks) {

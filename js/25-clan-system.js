@@ -262,9 +262,17 @@ function _npcClanNormalizeLeader(raw) {
     };
 }
 
+// 🛡️ NPC 血盟 id 會拼進宣戰/求和按鈕的 onclick 單引號字串：HTML 跳脫（clanEsc）
+ //    在屬性解碼後仍還原成引號、擋不住 JS 字串跳脫，故 id 一律限安全字元
+ //    （自產格式 npc_<mode>_<base36>_<base36>），不合規整盟剔除、渲染端再驗一次。
+const _NPC_CLAN_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+function _npcClanSafeId(v) {
+    return (typeof v === 'string' && _NPC_CLAN_ID_RE.test(v)) ? v : '';
+}
+
 function _npcClanNormalizeEntry(raw, legacyCombinedWar) {
     if (!raw || typeof raw !== 'object') return null;
-    let id = String(raw.id || '').slice(0, 64);
+    let id = _npcClanSafeId(raw.id);
     let name = String(raw.name || '').trim().slice(0, 20);
     if (!id || !name) return null;
     let morale = Math.max(0, Math.min(NPC_CLAN_MORALE_MAX, Math.round(Number(raw.morale) || 0)));
@@ -302,7 +310,7 @@ function _npcClanNormalizeEntry(raw, legacyCombinedWar) {
 
 function _npcClanNormalizeMembership(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    let clanId = raw.clanId == null ? null : String(raw.clanId).slice(0, 64);
+    let clanId = raw.clanId == null ? null : (_npcClanSafeId(raw.clanId) || null);   // 🛡️ 同上：clanId 只准安全字元
     let avatar = (typeof TROLL_CLASS_BY_AVATAR !== 'undefined' && TROLL_CLASS_BY_AVATAR[raw.avatar]) ? raw.avatar : '男戰士';
     return {
         clanId:clanId,
@@ -329,7 +337,7 @@ function _npcClanNormalizeWorld(raw) {
     }
     out.castleOwners = { kent:null, windwood:null, heine:null };
     Object.keys(out.castleOwners).forEach(city => {
-        let id = raw.castleOwners && raw.castleOwners[city] != null ? String(raw.castleOwners[city]).slice(0, 64) : null;
+        let id = raw.castleOwners && raw.castleOwners[city] != null ? (_npcClanSafeId(raw.castleOwners[city]) || null) : null;
         out.castleOwners[city] = id && validIds.has(id) ? id : null;
     });
     out.retiredNames = Array.from(new Set((Array.isArray(raw.retiredNames) ? raw.retiredNames : [])
@@ -1420,8 +1428,8 @@ function openNpcClanMercyMenu(clanId, ev) {
     menu.className = 'pvp-kill-whisper-menu';
     menu.innerHTML =
         `<div class="pvp-kill-whisper-heading">${clanEsc(clan.name)}盟主正在求和</div>` +
-        `<button type="button" onclick="npcClanMercyAction('${clanEsc(clan.id)}','taunt');this.parentElement.remove()">嘲諷對方</button>` +
-        `<button type="button" onclick="npcClanMercyAction('${clanEsc(clan.id)}','release');this.parentElement.remove()">解除敵對</button>`;
+        `<button type="button" onclick="npcClanMercyAction('${_npcClanSafeId(clan.id)}','taunt');this.parentElement.remove()">嘲諷對方</button>` +
+        `<button type="button" onclick="npcClanMercyAction('${_npcClanSafeId(clan.id)}','release');this.parentElement.remove()">解除敵對</button>`;
     document.body.appendChild(menu);
     let x = ev && Number.isFinite(ev.clientX) ? ev.clientX : window.innerWidth / 2;
     let y = ev && Number.isFinite(ev.clientY) ? ev.clientY : window.innerHeight / 2;
@@ -1435,7 +1443,7 @@ function _npcClanMercyWhisper(clan) {
     let name = clanEsc(clan.leader && clan.leader.n ? clan.leader.n : (clan.name + '盟主'));
     let line = clanEsc(_npcClanPick(NPC_CLAN_MERCY_LINES));
     if (player && player.cls === 'royal') {
-        logSys(`<span class="wander-chat-in"><button type="button" class="pvp-kill-whisper-name" onclick="openNpcClanMercyMenu('${clanEsc(clan.id)}',event)">[${name}]</button> ${line}</span>`);
+        logSys(`<span class="wander-chat-in"><button type="button" class="pvp-kill-whisper-name" onclick="openNpcClanMercyMenu('${_npcClanSafeId(clan.id)}',event)">[${name}]</button> ${line}</span>`);
     } else {
         logSys(`<span class="wander-chat-in"><span class="wander-chat-speaker">[${name}]</span> ${line}</span>`);
     }
@@ -1897,17 +1905,17 @@ function _npcClanHostilePanelHtml() {
         let actions = '';
         if (royal && clan.mercy && clan.mercy.pending) {
             actions = `<div class="flex gap-2 shrink-0">
-                <button class="btn px-3 py-2 text-sm font-bold bg-red-900 border-red-600 text-red-100" onclick="npcClanMercyAction('${clan.id}','taunt')">嘲諷</button>
+                <button class="btn px-3 py-2 text-sm font-bold bg-red-900 border-red-600 text-red-100" onclick="npcClanMercyAction('${_npcClanSafeId(clan.id)}','taunt')">嘲諷</button>
                 ${warRemaining > 0
                     ? '<button class="btn px-3 py-2 text-sm font-bold opacity-60 cursor-not-allowed" disabled>尚不可解除</button>'
-                    : `<button class="btn px-3 py-2 text-sm font-bold bg-emerald-900 border-emerald-600 text-emerald-100" onclick="npcClanMercyAction('${clan.id}','release')">解除</button>`}
+                    : `<button class="btn px-3 py-2 text-sm font-bold bg-emerald-900 border-emerald-600 text-emerald-100" onclick="npcClanMercyAction('${_npcClanSafeId(clan.id)}','release')">解除</button>`}
             </div>`;
         } else if (royal && clan.war) {
             actions = warRemaining > 0
                 ? '<button class="btn shrink-0 px-3 py-2 text-sm font-bold opacity-60 cursor-not-allowed" disabled>尚不可解除</button>'
-                : `<button class="btn shrink-0 px-3 py-2 text-sm font-bold bg-emerald-900 border-emerald-600 text-emerald-100" onclick="npcClanSetWar('${clan.id}',false)">停止宣戰</button>`;
+                : `<button class="btn shrink-0 px-3 py-2 text-sm font-bold bg-emerald-900 border-emerald-600 text-emerald-100" onclick="npcClanSetWar('${_npcClanSafeId(clan.id)}',false)">停止宣戰</button>`;
         } else if (royal) {
-            actions = `<button class="btn shrink-0 px-3 py-2 text-sm font-bold bg-red-900 border-red-600 text-red-100" onclick="npcClanSetWar('${clan.id}',true)">宣戰</button>`;
+            actions = `<button class="btn shrink-0 px-3 py-2 text-sm font-bold bg-red-900 border-red-600 text-red-100" onclick="npcClanSetWar('${_npcClanSafeId(clan.id)}',true)">宣戰</button>`;
         }
         return `<div class="border border-slate-700 bg-slate-900/80 rounded p-3 flex items-center justify-between gap-3">
             <div class="min-w-0">

@@ -1928,6 +1928,11 @@
     }
 
     function pandoraAdjustSharedDiamonds(delta) {
+        // blocked 分頁（另一分頁離線結算中）一律不動惡搞幣共用桶：手動消費/入帳都擋，
+        // 待補發會保留 pending 等重載後再補。結算分頁本身不是 blocked，不受影響。
+        if (typeof window !== 'undefined' && window.__afkBlockedHere && window.__afkBlockedHere()) {
+            return { ok: false, blocked: true, error: '另一分頁正在結算，本分頁暫停操作惡搞幣。' };
+        }
         delta = Math.trunc(Number(delta) || 0);
         if (!delta) return { ok: true, diamonds: _readState().diamonds };
         let result = _withStateLock(st => {
@@ -1938,6 +1943,18 @@
         });
         if (result.ok) _rerenderPandora();
         return result;
+    }
+
+    // 手動操作的惡搞幣 RMW 走 Web Locks：整個讀-改-寫（_withStateLock 內的同步流程）
+    // 在 exclusive lock 內跑完，雙分頁手動消費/入帳序列化。不支援 navigator.locks 時
+    // fallback 現行 stamp 鎖。⚠️ 已在同名 Web Lock 內的操作（惡搞幣商店/買沙漏入口）
+    // 不可再呼叫這支，否則同分頁重入同名 exclusive lock 會自我死鎖——那些入口已包鎖，
+    // 內部直接用同步版即可。
+    function pandoraAdjustSharedDiamondsAsync(delta) {
+        if (typeof window !== 'undefined' && window.__afkWithWebLock) {
+            return window.__afkWithWebLock(STORE_KEY, function () { return pandoraAdjustSharedDiamonds(delta); });
+        }
+        return Promise.resolve(pandoraAdjustSharedDiamonds(delta));
     }
 
     function pandoraRestoreSharedDiamonds(amount) {
@@ -1980,6 +1997,7 @@
     window.pandoraTestSetDiamonds = pandoraTestSetDiamonds;
     window.pandoraGetSharedDiamonds = pandoraGetSharedDiamonds;
     window.pandoraAdjustSharedDiamonds = pandoraAdjustSharedDiamonds;
+    window.pandoraAdjustSharedDiamondsAsync = pandoraAdjustSharedDiamondsAsync;
     window.pandoraRestoreSharedDiamonds = pandoraRestoreSharedDiamonds;
 
     setTimeout(wanderingBuyerSystemTick, 1500);

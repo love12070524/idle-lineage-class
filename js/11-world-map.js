@@ -679,6 +679,12 @@ function openSiegeSelect(faction, targetEl) {
         </div>`;
 }
 function startSiege(faction, city) {
+    // blocked 分頁（另一分頁離線結算中）手動宣戰擋下：舊制獲勝會寫血盟共用桶占領城池，
+    // 不能用結算前的舊狀態操作共用資料。
+    if (typeof window !== 'undefined' && window.__afkBlockedHere && window.__afkBlockedHere()) {
+        alert('另一分頁正在結算這隻角色，本分頁暫停操作；請關閉本分頁，等結算完成後重新載入再玩。');
+        return;
+    }
     city = SIEGE_CITY[city] ? city : 'kent';
     let cfg = SIEGE_CITY[city];
     if (typeof mercenaryRoleBattleBlocked === 'function' && mercenaryRoleBattleBlocked(cfg.outer)) return;
@@ -1802,7 +1808,7 @@ function interactNPC(npcId, townId) {
             <div class="flex flex-col items-center justify-center h-full text-slate-500 py-12">
                 <span class="text-6xl mb-4">🚧</span>
                 <span class="text-xl font-bold text-slate-400">系統建置中</span>
-                <span class="text-sm mt-2">此 NPC 的 [${npc.title}] 功能將在後續版本開放。</span>
+                <span class="text-sm mt-2">此 NPC 的 [${escHtml(npc.title)}] 功能將在後續版本開放。</span>
             </div>
         `;
     }
@@ -2239,11 +2245,11 @@ function renderTownNPCMap(townId) {
             el.className = 'town-npc wandering-player';
             el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.zIndex = Math.round(p.y * 10);
             let align = (typeof pvpClampAlignment === 'function') ? pvpClampAlignment(npc.alignmentValue) : Math.max(-32767, Math.min(32767, Math.round(Number(npc.alignmentValue) || 0)));
-            let nameHtml = (typeof pvpNameHtml === 'function') ? pvpNameHtml(npc.n, align, 'tn-name') : '<span class="tn-name">' + npc.n + '</span>';
+            let nameHtml = (typeof pvpNameHtml === 'function') ? pvpNameHtml(npc.n, align, 'tn-name') : '<span class="tn-name">' + escHtml(npc.n) + '</span>';   // 🛡️ 叫賣玩家名來自其他存檔位，未跳脫不得拼 innerHTML
             let crownHtml = _townCastleCrownHtml(npc);
             if (crownHtml) el.classList.add('has-castle-crown');
             el.innerHTML =
-                '<div class="tn-label">' + nameHtml + '<span class="tn-title">[' + (npc.title || '玩家收購') + ']</span></div>' +
+                '<div class="tn-label">' + nameHtml + '<span class="tn-title">[' + escHtml(npc.title || '玩家收購') + ']</span></div>' +
                 crownHtml +
                 '<img class="tn-shadow" src="' + shadow0 + '" alt="" onload="this.parentElement.classList.add(\'has-tn-shadow\')" onerror="this.remove()">' +
                 '<img class="tn-body" src="' + body0 + '" alt="">';
@@ -2274,7 +2280,7 @@ function renderTownNPCMap(townId) {
         let crownHtml = _townCastleCrownHtml(npc);
         if (crownHtml) el.classList.add('has-castle-crown');
         el.innerHTML =
-            '<div class="tn-label"><span class="tn-name">' + npc.n + '</span><span class="tn-title">' + npc.title + '</span></div>' +
+            '<div class="tn-label"><span class="tn-name">' + escHtml(npc.n) + '</span><span class="tn-title">' + escHtml(npc.title) + '</span></div>' +   // 🛡️ npc.n 可能是盟主名（讀其他存檔位原始 name，未正規化），一律跳脫
             crownHtml +
             (cat.shadow === false ? '' : '<img class="tn-shadow" src="assets/npc/' + cat.g + '/idle_s_0.png" alt="" onload="this.parentElement.classList.add(\'has-tn-shadow\')" onerror="this.remove()">') +
             '<img class="tn-body"' + (cat.tint ? (' style="filter:' + cat.tint + '"') : '') + ' src="assets/npc/' + cat.g + '/idle_0.png" alt="">' +

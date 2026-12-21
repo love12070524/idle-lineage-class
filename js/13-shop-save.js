@@ -755,9 +755,90 @@ function _normalizeSaveTypes(p, ms, hpKey){
         for (let k of ['summon','charmed']) if (record(p[k]))
             for (let nk of ['lv','hp','mhp','mp','mmp','exp','curHp'])
                 if (p[k][nk] !== undefined) p[k][nk] = _normSaveNum(p[k][nk], 0, 0, _SAVE_NUM_MAX, false);
+        // 🛡️ 外掛紀錄欄位（afk-extras2 本機紀錄/寵物傭兵強化、成就/管理面板同讀）：
+        //    未正規化時字串原樣拼進 innerHTML 即載入後開面板觸發 XSS，一律強制整數夾限。
+        //    上限比照各功能規則（轉生 /10、寵物/傭兵強化上限 20），其餘給寬鬆天花板。
+        for (let [k, max] of [['afkTowerBest', _SAVE_NUM_MAX], ['afkEliteKills', _SAVE_NUM_MAX],
+                ['rebirth', 10], ['afkPetEnh', 20], ['afkAllyEnh', 20]])
+            if (p[k] !== undefined) p[k] = _normSaveNum(p[k], 0, 0, max, true);
+        // 🛡️ 每日懸賞（afk-bounty）：label/got/need/streak/totalDone 直接拼進委託面板與
+        //    logSys innerHTML。任務白名單重建（kind 只准三種、label/target 去注入字元、
+        //    數值整數夾限）；date 格式不合規清空，讓 ensure() 跨日邏輯自行重產。
+        if (p.afkBounty !== undefined) {
+            if (!record(p.afkBounty)) delete p.afkBounty;
+            else {
+                let b = p.afkBounty;
+                b.date = (typeof b.date === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(b.date)) ? b.date : '';
+                b.streak = _normSaveNum(b.streak, 0, 0, _SAVE_NUM_MAX, true);
+                b.totalDone = _normSaveNum(b.totalDone, 0, 0, _SAVE_NUM_MAX, true);
+                b.allClaimed = !!b.allClaimed;
+                b.tasks = (Array.isArray(b.tasks) ? b.tasks : []).filter(record).slice(0, 10).map(t => ({
+                    kind: ['race', 'boss', 'total'].includes(t.kind) ? t.kind : 'total',
+                    target: _normSaveName(t.target, 12),
+                    label: _normSaveName(t.label, 40),
+                    need: _normSaveNum(t.need, 1, 1, _SAVE_NUM_MAX, true),
+                    got: _normSaveNum(t.got, 0, 0, _SAVE_NUM_MAX, true),
+                    claimed: !!t.claimed
+                }));
+                if (!b.tasks.length) delete p.afkBounty;   // 任務全壞→刪掉讓 ensure() 重產，不留空白面板
+            }
+        }
+        // 🛡️ PVP 決鬥戰績（js/28 面板/結果窗）：wins/losses/streak/best 未正規化時
+        //    字串拼進 innerHTML 即 XSS；history 對手名同理，白名單重建。
+        if (p.pvpArena !== undefined) {
+            if (!record(p.pvpArena)) delete p.pvpArena;
+            else {
+                let a = p.pvpArena;
+                for (let k of ['wins', 'losses', 'streak', 'best'])
+                    a[k] = _normSaveNum(a[k], 0, 0, _SAVE_NUM_MAX, true);
+                a.history = (Array.isArray(a.history) ? a.history : []).filter(record).slice(0, 20).map(h => ({
+                    n: _normSaveName(h.n, 24), w: !!h.w,
+                    t: _normSaveNum(h.t, 0, 0, Number.MAX_SAFE_INTEGER, true)
+                }));
+            }
+        }
     }
     if (record(ms)) {
         if (ms.mobs != null && !Array.isArray(ms.mobs)) ms.mobs = [];
+        if (Array.isArray(ms.mobs)) {
+            // 🛡️ 場上怪物（載入即 renderMobs）：uid 拼進 data-uid 屬性、img 拼進
+            //    img src/data-fb，未正規化＝載入即觸發 XSS。uid 安全字元＋去重重發；
+            //    img 只准站內 assets/ 圖檔路徑或嚴格 charset 的 data:image base64
+            //    （afk-monskin 換膚圖），其餘刪除→mobStillImg 以怪名退回預設圖。
+            //    渲染會拼的數值（weakExpose/hardSkin/_yScat/lv）一併夾限。
+            let _mobSeen = new Set();
+            ms.mobs = ms.mobs.slice(0, 20).map(m => {
+                if (!record(m)) return null;
+                m.uid = _normSaveUid(m.uid, _mobSeen);
+                if (typeof m.img !== 'string'
+                    || !(/^assets\/[^\s"'<>`\\|]+\.(?:png|jpe?g|gif|webp)$/i.test(m.img) && !m.img.split('/').includes('..'))
+                    && !/^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(m.img))
+                    delete m.img;
+                if (m.lv !== undefined) m.lv = _normSaveNum(m.lv, 1, 1, 10000, true);
+                if (m.weakExpose !== undefined) m.weakExpose = _normSaveNum(m.weakExpose, 0, 0, 9999, true);
+                if (m.hardSkin !== undefined) m.hardSkin = _normSaveNum(m.hardSkin, 0, 0, _SAVE_NUM_MAX, false);
+                if (m._yScat !== undefined) m._yScat = _normSaveNum(m._yScat, 0, 0, 200, true);
+                if (typeof m._npcClanName === 'string') m._npcClanName = _normSaveName(m._npcClanName, 20);
+                else if (m._npcClanName !== undefined) delete m._npcClanName;
+                // 世界王獎勵額會拼進 logSys 並入帳（afk-extras2）：字串一律夾成數值
+                if (m._afkBossReward !== undefined) m._afkBossReward = _normSaveNum(m._afkBossReward, 0, 0, 1e12, true);
+                if (m._afkWeeklyBoss !== undefined) m._afkWeeklyBoss = !!m._afkWeeklyBoss;
+                // 煉獄徽章（js/34 infernoBadge）把 _infernoLabel/_infernoDragon.skn 原樣拼進
+                // title/文字、_infernoTraits 逐一查表：入口先去注入字元＋只留已知特性 id
+                if (typeof m._infernoLabel === 'string') m._infernoLabel = _normSaveName(m._infernoLabel, 24);
+                else if (m._infernoLabel !== undefined) delete m._infernoLabel;
+                if (m._infernoTraits !== undefined)
+                    m._infernoTraits = (Array.isArray(m._infernoTraits) ? m._infernoTraits : [])
+                        .filter(id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(id)
+                            && (typeof INFERNO_TRAITS === 'undefined' || Object.prototype.hasOwnProperty.call(INFERNO_TRAITS, id)))
+                        .slice(0, 16);
+                if (m._infernoRank !== undefined) m._infernoRank = _normSaveNum(m._infernoRank, 0, 0, 99, true);
+                if (record(m._infernoDragon) && typeof m._infernoDragon.skn === 'string')
+                    m._infernoDragon.skn = _normSaveName(m._infernoDragon.skn, 12);
+                else if (m._infernoDragon !== undefined && !record(m._infernoDragon)) delete m._infernoDragon;
+                return m;
+            });
+        }
         if (typeof ms.current !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(ms.current)) ms.current = 'training';
     }
     return p;
@@ -2529,16 +2610,24 @@ function _loadGameInner() {
 // 🛡️ 壞存檔防卡死：遷移段任一步拋錯（未驗欄位型別錯等）不得半載入卡在黑屏。
 //    進場前快照 player/mapState/畫面顯隱，失敗整體還原並回到載入畫面，原始存檔不動。
 function loadGame() {
-    let _prevPlayer = (typeof player !== 'undefined') ? player : null;
-    let _prevMap = (typeof mapState !== 'undefined') ? mapState : null;
+    // 深拷貝快照:只存參照/淺拷貝時，遷移段就地改的巢狀物件（player.inv/eq、mapState.mobs、
+    // state 的巢狀旗標、寵物名冊條目、倉庫 uid 集合）會連快照一起被改，回滾等於沒回滾。
+    let _deep = (v) => {
+        if (v == null || typeof v !== 'object') return v;
+        try { if (typeof structuredClone === 'function') return structuredClone(v); } catch(_e) {}
+        try { return JSON.parse(JSON.stringify(v)); } catch(_e) {}
+        return Array.isArray(v) ? v.slice() : Object.assign({}, v);
+    };
+    let _prevPlayer = (typeof player !== 'undefined') ? _deep(player) : null;
+    let _prevMap = (typeof mapState !== 'undefined') ? _deep(mapState) : null;
     let _prevRunning = (typeof state !== 'undefined' && state) ? state.running : false;
-    let _prevState = (typeof state !== 'undefined' && state) ? Object.assign({}, state) : null;
+    let _prevState = (typeof state !== 'undefined' && state) ? _deep(state) : null;
     let _prevUiReady = (typeof _uiConfigReady !== 'undefined') ? _uiConfigReady : false;
     let _prevSlot = (typeof currentSlot !== 'undefined') ? currentSlot : null;
     let _prevPet = null;
     try {
         if (typeof _petRoster !== 'undefined') _prevPet = {
-            roster: Array.isArray(_petRoster) ? _petRoster.slice() : _petRoster,
+            roster: _deep(_petRoster),
             key: (typeof _petRosterKey !== 'undefined') ? _petRosterKey : null,
             dirty: (typeof _petRosterDirty !== 'undefined') ? _petRosterDirty : false
         };
@@ -2547,18 +2636,30 @@ function loadGame() {
     try {
         _prevWh = {
             ok: (typeof _whLoadOk !== 'undefined') ? _whLoadOk : undefined,
-            uids: (typeof _whLoadUids !== 'undefined') ? _whLoadUids : undefined,
-            snap: (typeof _whLastSnapshot !== 'undefined') ? _whLastSnapshot : undefined
+            uids: (typeof _whLoadUids !== 'undefined') ? _deep(_whLoadUids) : undefined,
+            snap: (typeof _whLastSnapshot !== 'undefined') ? _deep(_whLastSnapshot) : undefined
         };
     } catch(e) {}
     let _prevOutbox = null;
-    try { if (typeof _mercLedgerOutbox !== 'undefined' && Array.isArray(_mercLedgerOutbox)) _prevOutbox = _mercLedgerOutbox.slice(); } catch(e) {}
+    try { if (typeof _mercLedgerOutbox !== 'undefined' && Array.isArray(_mercLedgerOutbox)) _prevOutbox = _deep(_mercLedgerOutbox); } catch(e) {}
     let _domSnap = {};
     try {
-        for (let id of ['creation-screen','game-screen','main-menu','creation-panel','load-select-panel']) {
+        for (let id of ['creation-screen','game-screen','main-menu','creation-panel','load-select-panel','btn-revive','btn-revive-inplace','siege-timer']) {
             let el = document.getElementById(id);
             if (el) _domSnap[id] = el.classList.contains('hidden');
         }
+    } catch(e) {}
+    // DOM config 快照:載入段會把新角色 config 寫進設定 DOM（set-*/sel-*/auto-sk-* 與地圖選單），
+    // 只還原畫面顯隱的話，失敗回滾後 DOM 仍是新角色設定，下一次 saveGame 就把別人的設定
+    // 寫進原角色存檔。逐一記錄有 id 的 input/select/textarea 的 value/checked（含 set-pot
+    // 的顏色 class），回滾時逐一還原；載入期間新產生的 auto-sk-* 勾選（快照沒有的）一律取消。
+    let _configSnap = [], _configSnapIds = new Set(), _bodyClassSnap = null;
+    try {
+        if (document.body) _bodyClassSnap = document.body.className;
+        document.querySelectorAll('input[id],select[id],textarea[id]').forEach(el => {
+            _configSnap.push({ id: el.id, value: el.value, checked: !!el.checked, cls: el.className });
+            _configSnapIds.add(el.id);
+        });
     } catch(e) {}
     // 🛡️ 共用桶 raw 快照:遷移段會寫倉庫/圖鑑/寵物桶(及存檔位本身、血盟/傭兵帳本/心跳登錄),
     //    只還原 player/mapState 會留下半套桶資料。字串為不可變參照,快照不複製內容。
@@ -2679,7 +2780,21 @@ function loadGame() {
                 let el = document.getElementById(id);
                 if (el) el.classList.toggle('hidden', _domSnap[id]);
             }
-            if (document.body) document.body.classList.remove('game-bg-dim', 'sherine-world', 'sherine-mad');
+            if (document.body) {
+                if (_bodyClassSnap !== null) document.body.className = _bodyClassSnap;
+                else document.body.classList.remove('game-bg-dim', 'sherine-world', 'sherine-mad');
+            }
+            // DOM config 還原（見快照處註解）
+            for (let _c of _configSnap) {
+                let el = document.getElementById(_c.id);
+                if (!el) continue;
+                try { el.value = _c.value; } catch(_e) {}
+                try { el.checked = _c.checked; } catch(_e) {}
+                if (_c.id === 'set-pot') el.className = _c.cls;
+            }
+            document.querySelectorAll('input[id^="auto-sk-"]').forEach(el => {
+                if (!_configSnapIds.has(el.id)) el.checked = false;
+            });
         } catch(_e) {}
         // 載入前本來就在遊戲中 → 把計時器還原成一組;在載入畫面 → 維持停止,不讓空殼被自動存檔
         try {

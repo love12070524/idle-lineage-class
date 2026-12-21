@@ -320,6 +320,7 @@
         mob.n = card.n;
         mob.race = '玩家';
         mob.exp = 0; mob.goldMin = 0; mob.goldMax = 0;
+        mob.noGold = true; mob.noReward = true;   // 🚫 決鬥零獎勵統一旗標：核心金幣/掉落(js/05)與外掛擊殺獎勵(coreNoReward)共用判定，勿只靠 exp/gold=0（trollPlayer 管線仍會噴裝/掉遺物）
         mob.trollPlayer = true;
         mob._pvpDuelFoe = true;                       // ⚔️ 決鬥對手標記（killMob 包裝據此判勝）
         mob._pvpCls = String(card.cls || '');         // 🔮 v3.7.15 對手職業（法師 AI 用·見 pvpDuelBestSpellKey）
@@ -578,7 +579,7 @@
                 '<div class="mb-2" style="font-size:40px;line-height:1;">' + icon + '</div>' +
                 '<div class="text-2xl font-bold mb-2 ' + color + '">' + title + '</div>' +
                 '<div class="text-sm text-slate-200">對手：' + _pvpEsc(foeName || '') + '</div>' +
-                '<div class="text-xs text-slate-400 mb-4">目前戰績 ' + (a.wins || 0) + ' 勝 ' + (a.losses || 0) + ' 敗・連勝 ' + (a.streak || 0) + '</div>' +
+                '<div class="text-xs text-slate-400 mb-4">目前戰績 ' + _pvpNum(a.wins) + ' 勝 ' + _pvpNum(a.losses) + ' 敗・連勝 ' + _pvpNum(a.streak) + '</div>' +
                 '<div class="flex gap-3">' +
                     '<button type="button" class="btn flex-1 py-2 font-bold" onclick="pvpResultContinue()">繼續</button>' +
                     '<button type="button" class="btn flex-1 py-2 font-bold" onclick="pvpResultReturn()">回村莊</button>' +
@@ -752,6 +753,8 @@
     }, 1000);
 
     // ---------- 面板 UI（純 JS 生成·不動 HTML）----------
+    // 🛡️ 戰績數值顯示轉型：存檔 wins/losses 等若為字串，原樣拼 innerHTML 即 XSS
+    function _pvpNum(v) { let n = Number(v); return (Number.isFinite(n) && n > 0) ? Math.floor(n) : 0; }
     function _pvpEsc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -816,15 +819,15 @@
         let html = '';
         // 戰績
         html += '<div class="' + CARD + ' text-center" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">' +
-            '<div><div class="text-xs text-slate-400">勝</div><b class="text-emerald-300 text-lg">' + (a.wins || 0) + '</b></div>' +
-            '<div><div class="text-xs text-slate-400">敗</div><b class="text-rose-300 text-lg">' + (a.losses || 0) + '</b></div>' +
-            '<div><div class="text-xs text-slate-400">連勝</div><b class="text-amber-300 text-lg">' + (a.streak || 0) + '</b></div>' +
-            '<div><div class="text-xs text-slate-400">最高連勝</div><b class="text-violet-300 text-lg">' + (a.best || 0) + '</b></div>' +
+            '<div><div class="text-xs text-slate-400">勝</div><b class="text-emerald-300 text-lg">' + _pvpNum(a.wins) + '</b></div>' +
+            '<div><div class="text-xs text-slate-400">敗</div><b class="text-rose-300 text-lg">' + _pvpNum(a.losses) + '</b></div>' +
+            '<div><div class="text-xs text-slate-400">連勝</div><b class="text-amber-300 text-lg">' + _pvpNum(a.streak) + '</b></div>' +
+            '<div><div class="text-xs text-slate-400">最高連勝</div><b class="text-violet-300 text-lg">' + _pvpNum(a.best) + '</b></div>' +
             '</div>';
         // 進行中
         if (_duel) {
             html += '<div class="' + CARD + '">' +
-                '<b class="text-rose-300">決鬥進行中：</b><span class="text-sm text-slate-200">' + _pvpEsc(_duel.name) + '（戰力 ' + (_duel.power || 0).toLocaleString() + '）</span>' +
+                '<b class="text-rose-300">決鬥進行中：</b><span class="text-sm text-slate-200">' + _pvpEsc(_duel.name) + '（戰力 ' + _pvpNum(_duel.power).toLocaleString() + '）</span>' +
                 '<div class="' + NOTE + ' mt-2">關閉本視窗即可觀戰。擊敗對手＝勝；自己倒下＝敗。</div>' +
                 '</div>';
         }
