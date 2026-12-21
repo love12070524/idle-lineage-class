@@ -107,7 +107,7 @@ if (isFrostItem(uid, isEq)) {
 var desc = document.getElementById('modal-item-desc');
 if (desc) desc.innerHTML = '成長聖劍不能用任何卷軸強化，只能靠打怪經驗升級（成長等級見道具說明）。';
 var act = document.getElementById('modal-actions');
-if (act) act.querySelectorAll('button').forEach(function (b) { if (!b.classList.contains('afk-anc-enh') && !(b.getAttribute('onclick') || '').includes('returnToItemModal')) b.style.display = 'none'; });
+if (act) Array.prototype.forEach.call(act.children, function (c) { if (!c.classList.contains('afk-anc-enh')) c.style.display = 'none'; });
 }
 } catch (e) {}
 };
