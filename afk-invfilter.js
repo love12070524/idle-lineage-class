@@ -52,10 +52,12 @@ function applyFilter(panel) {
   var cat = state[panel.id] || 'all';
   panel.querySelectorAll('.list-item').forEach(function (el) {
     var id = itemIdOfEl(el);
-    el.style.display = (!id || matchCat(cat, id)) ? '' : 'none';
+    if (!id || matchCat(cat, id)) el.style.removeProperty('display');
+    else el.style.setProperty('display', 'none', 'important');
   });
   panel.querySelectorAll('.classic-grid-empty').forEach(function (el) {
-    el.style.display = cat === 'all' ? '' : 'none';
+    if (cat === 'all') el.style.removeProperty('display');
+    else el.style.setProperty('display', 'none', 'important');
   });
   panel.querySelectorAll('.afk-invfilter-btn').forEach(function (b) {
     var on = b.getAttribute('data-cat') === cat;
@@ -67,7 +69,7 @@ function applyFilter(panel) {
 function injectBar(panel) {
   if (!panel || panel.querySelector('.afk-invfilter-bar')) return;
   var bar = document.createElement('div');
-  bar.className = 'afk-invfilter-bar';
+  bar.className = 'afk-invfilter-bar classic-list-toolbar';
   bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;padding:6px 4px 2px';
   CATS.forEach(function (c) {
     var b = document.createElement('button');
@@ -94,6 +96,7 @@ function refreshAll() {
   });
 }
 window.__afkInvFilterSet = function (panelId, cat) { state[panelId] = cat; var p = document.getElementById(panelId); if (p) applyFilter(p); };
+window.__afkInvFilterRefresh = function () { refreshAll(); };
 
 function init() {
   if (typeof window.renderTabs === 'function' && !window.renderTabs.__afkInvFilter) {

@@ -157,8 +157,18 @@ function init() {
   }, true);
 
   var st = document.createElement('style');
-  st.textContent = '.game-tooltip{pointer-events:none !important}';
+  st.textContent = '.game-tooltip{pointer-events:none !important}' +
+    // 排序鈕（↕）縮成右上角小鈕，避免被殼高度拉成長條（小帆 2026-12-22 回報圈起來太大）
+    '.classic-sort-wrap{width:36px !important;height:36px !important;left:auto !important;right:6px !important;top:6px !important}' +
+    '.classic-sort-menu{left:auto !important;right:115% !important;top:0 !important}' +
+    '.classic-inventory-scroll{width:30px !important;height:30px !important;right:6px !important}';
   document.head.appendChild(st);
+
+  var wasVisible = false;
+  function chromeRefresh() {
+    try { if (typeof window.__afkInvFilterRefresh === 'function') window.__afkInvFilterRefresh(); } catch (e) {}
+    try { if (typeof window.__afkISearchRefresh === 'function') window.__afkISearchRefresh(); } catch (e) {}
+  }
 
   if (typeof window.renderTabs === 'function' && !window.renderTabs.__afkInvStable) {
     var orig = window.renderTabs;
@@ -167,9 +177,14 @@ function init() {
       if (quickActive() !== renderedQuick) {
         renderedQuick = quickActive();
         pending = false;
+        wasVisible = invVisible();
         return doRender(orig, this, arguments);
       }
-      if (frozen()) { pending = true; scheduleFlush(orig); return; }
+      // 分頁剛切入（搜尋框/篩選列要出現）立刻重建，不被凍結擋住
+      var vis = invVisible();
+      if (vis && !wasVisible) { wasVisible = true; pending = false; return doRender(orig, this, arguments); }
+      wasVisible = vis;
+      if (frozen()) { pending = true; chromeRefresh(); scheduleFlush(orig); return; }
       pending = false;
       return doRender(orig, this, arguments);
     };

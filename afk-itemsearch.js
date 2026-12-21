@@ -104,6 +104,7 @@
     window.switchTab = wrappedSwitch;
   }
 
+  window.__afkISearchRefresh = function () { try { ensureBox(); syncVisible(); if (norm(q.trim())) filterAll(); } catch (e) {} };
   injectCss();
   ensureBox();
   if (typeof window.renderTabs === 'function') {
