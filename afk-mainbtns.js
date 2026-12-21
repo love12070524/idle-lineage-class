@@ -28,6 +28,7 @@
 
   function inStandaloneView() { try { return !!new URLSearchParams(location.search).get('view'); } catch (e) { return false; } }
 
+  var lastSig = '';
   function sync() {
     removeMainEntries();
     var wrap = document.getElementById('afk-stg-wrap');
@@ -36,6 +37,13 @@
     if (!wrap || !gear) return;
     if (wrap.parentNode !== document.body) document.body.appendChild(wrap);
     wrap.classList.add('afk-mainbtns-moved');
+    // 只有在外掛鈕位置/大小或顯示狀態真的變了才重套樣式，避免每秒重置造成閃爍跳動
+    var gs0 = document.getElementById('game-screen');
+    var inGame0 = gs0 && !gs0.classList.contains('hidden');
+    var r0 = tg ? tg.getBoundingClientRect() : null;
+    var sig = [r0 ? Math.round(r0.bottom) + 'x' + Math.round(r0.width) + 'x' + Math.round(r0.height) : 'notg', inGame0 ? 'g' : 'h', inStandaloneView() ? 's' : ''].join('|');
+    if (sig === lastSig && gear.style.width) return;
+    lastSig = sig;
     // 位置：外掛鈕正下方；按鈕恢復原版樣式（深藍底/灰邊/圓角8），外框大小與外掛鈕相同
     var top = 26, w = 0, h = 0;
     if (tg) {
@@ -43,7 +51,7 @@
       if (r.height > 0) { top = Math.round(r.bottom + 2); w = Math.round(r.width); h = Math.round(r.height); }
     }
     wrap.style.cssText = 'position:fixed;left:2px;top:' + top + 'px;z-index:100001;display:flex;flex-direction:column;align-items:flex-start;';
-    gear.style.cssText = 'background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;font-weight:bold;padding:0;cursor:pointer;font-family:inherit;line-height:1.2;white-space:nowrap;box-sizing:border-box;display:flex;align-items:center;justify-content:center;' + (w ? 'width:' + w + 'px;height:' + h + 'px;' : 'padding:5px 14px;font-size:13px;');
+    gear.style.cssText = 'background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;font-weight:bold;padding:0;cursor:pointer;font-family:inherit;line-height:1.2;white-space:nowrap;box-sizing:border-box;display:flex;align-items:center;justify-content:center;transition:none !important;animation:none !important;' + (w ? 'width:' + w + 'px;height:' + h + 'px;' : 'padding:5px 14px;font-size:13px;');
     // 皮膚外掛（afk-skin）以 !important 覆寫主頁按鈕，關鍵屬性也要用 !important 才壓得過
     ['background', 'border', 'border-radius', 'color', 'padding'].forEach(function (prop) {
       gear.style.setProperty(prop, gear.style.getPropertyValue(prop), 'important');
