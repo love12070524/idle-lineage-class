@@ -101,7 +101,6 @@ function init() {
     window.renderTabs = function () { var r = orig.apply(this, arguments); try { refreshAll(); } catch (e) {} return r; };
     window.renderTabs.__afkInvFilter = true;
   }
-  setInterval(function () { try { refreshAll(); } catch (e) {} }, 2000);
   console.log('[AFK-invfilter] hooks OK — 道具欄篩選已就緒。');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

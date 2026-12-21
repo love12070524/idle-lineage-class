@@ -36,14 +36,34 @@
     if (!wrap || !gear) return;
     if (wrap.parentNode !== document.body) document.body.appendChild(wrap);
     wrap.classList.add('afk-mainbtns-moved');
-    // 位置：外掛鈕正下方；外框大小與外掛鈕相同
-    var top = 26, w = 0;
+    // 位置：外掛鈕正下方；按鈕恢復原版樣式（深藍底/灰邊/圓角8），外框大小與外掛鈕相同
+    var top = 26, w = 0, h = 0;
     if (tg) {
       var r = tg.getBoundingClientRect();
-      if (r.height > 0) { top = Math.round(r.bottom + 2); w = Math.round(r.width); }
+      if (r.height > 0) { top = Math.round(r.bottom + 2); w = Math.round(r.width); h = Math.round(r.height); }
     }
     wrap.style.cssText = 'position:fixed;left:2px;top:' + top + 'px;z-index:100001;display:flex;flex-direction:column;align-items:flex-start;';
-    gear.style.cssText = 'background:rgba(15,23,42,.92);border:1px solid #64748b;color:#e2e8f0;border-radius:4px;padding:2px 5px;font-size:7px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.5);font-family:inherit;box-sizing:border-box;' + (w ? 'width:' + w + 'px;' : '');
+    gear.style.cssText = 'background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;font-weight:bold;padding:0;cursor:pointer;font-family:inherit;line-height:1.2;white-space:nowrap;box-sizing:border-box;display:flex;align-items:center;justify-content:center;' + (w ? 'width:' + w + 'px;height:' + h + 'px;' : 'padding:5px 14px;font-size:13px;');
+    // 皮膚外掛（afk-skin）以 !important 覆寫主頁按鈕，關鍵屬性也要用 !important 才壓得過
+    ['background', 'border', 'border-radius', 'color', 'padding'].forEach(function (prop) {
+      gear.style.setProperty(prop, gear.style.getPropertyValue(prop), 'important');
+    });
+    if (w) {
+      gear.style.setProperty('width', w + 'px', 'important');
+      gear.style.setProperty('height', h + 'px', 'important');
+    }
+    // 字體自動縮放（原版 13px 起往下找，最小 7px；外框寬度固定與外掛鈕相同）
+    if (w) {
+      var fs = 13;
+      gear.style.setProperty('font-size', fs + 'px', 'important');
+      var guard = 0;
+      while (fs > 7 && guard++ < 8) {
+        var range = document.createRange();
+        range.selectNodeContents(gear);
+        if (range.getBoundingClientRect().width <= w - 4) break;
+        fs -= 1; gear.style.setProperty('font-size', fs + 'px', 'important');
+      }
+    }
     // 只在首頁顯示（比照外掛鈕：進遊戲或獨立查詢頁就藏）
     var gs = document.getElementById('game-screen');
     var inGame = gs && !gs.classList.contains('hidden');
