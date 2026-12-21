@@ -23,13 +23,8 @@
 
 
   /* 正面夾對照表（3.4.20 實圖比對）：清單圖一律用正面圖 */
-  var FRONT_SFX = {
-    '人形殭屍': '2', '反王肯恩': '2', '史巴托': '2', '多羅': '2', '妖魔巡守': '2', '小惡魔': '2', '巨人': '2',
-    '巴列斯': '2', '格利芬': '2', '歐姆民兵': '2', '死亡': '2', '死亡騎士': '2', '炎魔': '2', '獨眼巨人': '2',
-    '白金騎士': '2', '羅孚妖魔': '2', '賽尼斯': '2', '重裝歐姆': '2', '阿吐巴妖魔': '2', '食屍鬼': '2',
-    '骷髏': '2', '骷髏弓箭手': '2', '骷髏斧手': '2', '黑暗妖精刺客': '2', '黑暗精靈': '2', '黑暗騎士': '2', '黑騎士': '2',
-    '巴風特': 'F', '惡魔': 'F', '狼人': 'F', '石頭高崙': 'F', '紙人': 'F', '萊肯': 'F'
-  };
+  var FLIP_LEFT = { '亞力安': 1, '人形殭屍': 1, '侏儒': 1, '克特': 1, '卡司特王': 1, '卡士柏': 1, '反王肯恩': 1, '史巴托': 1, '哥布林': 1, '地靈': 1, '多羅': 1, '獨眼巨人': 1, '死亡騎士': 1, '烈焰的死亡騎士': 1, '真死亡騎士 冥皇丹特斯': 1, '食屍鬼': 1, '騎士范德': 1, '骷髏': 1, '骷髏弓箭手': 1, '骷髏斧手': 1 }; // 小帆指定：側面圖統一面朝左，原圖朝右者水平翻轉
+  var FRONT_SFX = { '死亡騎士': 'F', '烈焰的死亡騎士': 'F', '白金騎士': 'F', '真死亡騎士 冥皇丹特斯': 'F', '銀光騎士': 'F', '黃金騎士': 'F', '黑暗騎士': 'F' }; // 小帆指定：清單圖統一側面（原夾多為側面，騎士類原夾是正面故用 F 夾側面）
 
   var ANIM_FORMS = {'安塔瑞斯':1,'林德拜爾':1,'吉爾塔斯':1,'伊弗利特':1,'冰之女王':1,'傲慢的潔尼斯女王':1,'暗殺軍王史雷佛':1,'魔獸軍王巴蘭卡':1,'法令軍王蕾雅':1,'闇黑君王':1,'血騎士':1,'魂騎士':1,'暗黑火焰戰士':1,'暗黑火焰弓箭手':1,'黑暗復仇者':1,'黑法師':1,'魔族暗殺團':1,'哈汀之影':1,'邪惡的鐮刀死神':1,'不滅的巫妖':1,'不死的木乃伊王':1,'梅杜莎':1,'奇美拉':1,'骨龍':1,'翼龍':1,'白面金毛九尾狐・玉藻':1,'暗黑思克巴女皇':1,'大地荒龍':1,'深淵之主':1,'混沌':1};
   var FLAME_FORMS = {'烈焰死騎':1,'冰焰死騎':1,'雷焰死騎':1,'聖焰死騎':1,'血焰死騎':1,'幻紫焰死騎':1,'翡翠焰死騎':1,'櫻焰死騎':1,'暗影焰死騎':1,'星辰焰死騎':1};
@@ -80,7 +75,7 @@
     else if (lv >= 40) { hue = 55; sat = 1.5; bri = 1.04; }
     else if (lv >= 30) { hue = 20; sat = 1.35; bri = 1.02; }
     hue += armorRank(name) * 45;
-    return 'hue-rotate(' + hue + 'deg) saturate(' + sat + ') brightness(' + bri + ')';
+    return 'none'; // 小帆指定全部原色，不改色
   }
   function formLv(name) {
     var f = (typeof findPolyForm === 'function') ? findPolyForm(name) : null;
@@ -135,9 +130,19 @@
       }
       if (_form && (_form.classMorph || _form.keepClassAppearance)) btn.setAttribute('data-afk-filter', 'none'); // 職業圖不套盔甲改色（與戰鬥畫面一致）
       btn.innerHTML =
-        '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
+        '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + (FLIP_LEFT[folder] ? ';transform:scaleX(-1)' : '') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
         '<span class="afk-poly-name ' + ((_form && _form.c) || '') + '"' + ((_form && _form._afkColor) ? ' style="color:' + _form._afkColor + '"' : '') + '>' + name + '</span>';
+      // 小帆指定：等級沒到的形態一樣顯示圖片，但不能使用（變灰＋標示等級不足）
+      var _plv = (typeof player !== 'undefined' && player && player.lv) || 0;
+      if (lv2 > _plv) {
+        btn.removeAttribute('onclick');
+        btn.style.opacity = '0.45';
+        btn.style.filter = 'grayscale(0.6)';
+        btn.style.cursor = 'not-allowed';
+        var _nm = btn.querySelector('.afk-poly-name');
+        if (_nm) _nm.innerHTML += '<span style="display:block;font-size:10px;color:#f87171">等級不足</span>';
+      }
     });
     list.classList.add('afk-poly-grid');
   }
