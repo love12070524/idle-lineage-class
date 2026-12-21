@@ -190,6 +190,22 @@
       wrappedChange._afkMobilePerf2 = true;
       window.changeMap = wrappedChange;
     }
+    // iOS 畫面跳動修正：Safari 工具列收合會改變 dvh 高度使整頁跳動；
+    // 改用 svh（工具列顯示時的穩定高度）鎖定遊戲高度，並禁止頁面彈性捲動。
+    s.textContent += 'html,body{overscroll-behavior:none !important}';
+    s.textContent += '#game-screen,#creation-screen{height:100svh !important;max-height:100svh !important}';
+    s.textContent += 'body{position:fixed !important;inset:0 !important;width:100% !important}';
+    // 蘋果手機專屬優化（3.4.76）：
+    // 點擊即時反應（去掉雙擊縮放等待與藍色高亮）、輸入框不自動放大畫面、
+    // 底部導覽避開 iPhone 底部橫條、避免長按跳出選字選單、戰鬥圖層 GPU 加速。
+    s.textContent += '*{-webkit-tap-highlight-color:transparent !important}';
+    s.textContent += 'body,button,.list-item{touch-action:manipulation !important}';
+    s.textContent += 'html{-webkit-text-size-adjust:100% !important}';
+    s.textContent += 'input,select,textarea{font-size:16px !important}';
+    s.textContent += '#game-screen{-webkit-touch-callout:none !important;-webkit-user-select:none !important;user-select:none !important}';
+    s.textContent += 'input,textarea{-webkit-user-select:text !important;user-select:text !important}';
+    s.textContent += '.mob-target,.party-sprite,.player-morph-sprite{transform:translateZ(0)}';
+    s.textContent += 'nav,footer,#bottom-nav,.bottom-nav{padding-bottom:env(safe-area-inset-bottom,0px) !important}';
     console.log(TAG + ' hooks OK — 手機效能優化已套用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
