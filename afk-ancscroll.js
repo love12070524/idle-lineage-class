@@ -180,7 +180,7 @@
         var r = origKill.apply(this, arguments);
         try {
           // 真死亡才擲：變身/復活/木人場攔截後 _dead 會被還原；建築與無獎勵衍生怪不掉
-          if (enabled() && mob && !wasDead && mob._dead && mob.race !== '建築' && !mob._infernoNoReward &&
+          if (enabled() && mob && !wasDead && mob._dead && !mob._infernoReviveAt && mob.race !== '建築' && !mob._infernoNoReward &&
               Math.random() < DROP_RATE && typeof gainItem === 'function') {
             var keys = Object.keys(SCROLLS);
             gainItem(SCROLLS[keys[Math.floor(Math.random() * keys.length)]].id, 1);

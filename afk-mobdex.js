@@ -6,14 +6,32 @@
     if (!player.afkMobDex) player.afkMobDex = {};
     return player.afkMobDex;
   }
-  function distinct() { return Object.keys(dex()).length; }
+  // 真實怪物名集合(DB.mobs):衍生/改名怪(菁英前綴、支配的、世界王・、PVP 卡名、煉獄分身)
+  // 不是新物種,不可計入收集種數/加成;舊存檔已寫入的幻影鍵也一律不計。
+  var _nameSet = null, _nameSetSize = -1;
+  function mobNames() {
+    var mobs = (typeof DB !== 'undefined' && DB.mobs) ? DB.mobs : {};
+    var ids = Object.keys(mobs);
+    if (!_nameSet || ids.length !== _nameSetSize) {
+      _nameSet = {};
+      ids.forEach(function (id) { var m = mobs[id]; if (m && m.n && m.race !== '建築') _nameSet[m.n] = true; });
+      _nameSetSize = ids.length;
+    }
+    return _nameSet;
+  }
+  function distinct() {
+    var names = mobNames(), d = dex(), n = 0;
+    Object.keys(d).forEach(function (k) { if (names[k] && d[k] > 0) n++; });
+    return n;
+  }
   function bonus() { return Math.min(10, Math.floor(distinct() / 50)); }
   function allMobs() {
-    var list = [];
+    var list = [], seen = {};
     if (typeof DB !== 'undefined' && DB.mobs) {
       Object.keys(DB.mobs).forEach(function (id) {
         var m = DB.mobs[id];
-        if (m && m.n && m.race !== '建築') list.push(m);
+        // 同名多定義只算一種,面板分母與 distinct() 同口徑
+        if (m && m.n && m.race !== '建築' && !seen[m.n]) { seen[m.n] = true; list.push(m); }
       });
     }
     list.sort(function (a, b) { return (a.lv || 0) - (b.lv || 0); });
@@ -28,10 +46,14 @@
       var wasDead = !m || !!m._dead;
       var r = origKill(idx, opts);
       try {
-        if (m && !wasDead && m._dead && m.n && player && player.cls && m.race !== '建築') { // 只記真的擊殺，舊版無死亡檢查會虛增
+        // 只記真的擊殺的真實物種:煉獄衍生怪(_infernoNoReward)不計;改名怪以原名計
+        // (_afkOrigName),無原名且不在 DB.mobs 的名字(世界王・/支配的/PVP 卡名)不計。
+        var _dexName = m && (m._afkOrigName || m.n);
+        if (m && !wasDead && m._dead && !m._infernoReviveAt && _dexName && player && player.cls && m.race !== '建築' &&
+            !m._infernoNoReward && mobNames()[_dexName]) {
           var d = dex();
           var before = bonus();
-          d[m.n] = (d[m.n] || 0) + 1;
+          d[_dexName] = (d[_dexName] || 0) + 1;
           var after = bonus();
           if (after > before && typeof logSys === 'function') {
             logSys('<span class="text-amber-300 font-bold">怪物圖鑑收集 ' + distinct() + ' 種！傷害加成提升為 +' + after + '。</span>');

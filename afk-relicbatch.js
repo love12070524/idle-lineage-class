@@ -1,5 +1,5 @@
 /* ==========================================================================
- * afk-relicbatch.js — 遺物整理:重複的一次清掉,可以賣金幣或回收換龍鑽
+ * afk-relicbatch.js — 遺物整理:重複的一次清掉,統一回收換惡搞幣（每件 3 顆）
  *
  * 玩家要什麼:「有了更好的遺物,一般的想賣掉換鑽石」。而遺物特別容易堆——它們幾乎都
  *   `noEnhance`、`gachaWeight 0`,只會越打越多;afk-relicaffix 上線後同一件遺物的每個詞綴
@@ -12,43 +12,43 @@
  *   某個 id 全部清掉 → 它回到抽獎池 → 變成「花一堆遺物換一次搜尋、搜回剛剛丟掉的那件」。
  *   所以清單上直接把那一件標成「保留」且不可選,玩家看得到自己留了什麼。
  *
- * 定價:回收 3 顆龍鑽/件,白板與三詞綴同價。
+ * 定價:回收 3 顆惡搞幣/件,白板與三詞綴同價（與手動販售/自動賣廢品的遺物回收規則一致）。
  *   為什麼是 3(實測,別憑感覺改):唯一的鑽石出口是遺物布告欄搜尋 100 鑽/次、3 欄 × 24h 冷卻
  *   → 每天最多花 300 鑽;龍鑽收購 NPC 實測給 ~80 鑽/天(5 份真實存檔 × 各 2 萬位模擬;
  *   afk-buyercompat 上線後又 +33~47%)。重度玩家掉 16.67 件遺物/天 → 3 顆/件 = 50 鑽/天
  *   = NPC 管道的 0.63×、每日上限的 17%:是有感的被動保底,但蓋不過 NPC。
  *   5 顆/件會變成 83 鑽/天 → 直接打平 NPC,那條管道就沒意義了,所以 3 是唯一站得住的整數。
  * ❌ 刻意不依詞綴數階梯定價:詞綴是我方外掛自己加的,拿它當定價基礎＝用自己的規則替自己的
- *   規則背書,而且會變成「洗詞綴賺鑽」的誘因。金幣那邊已經有核心的 ×10 了(getSellPrice)。
+ *   規則背書,而且會變成「洗詞綴賺幣」的誘因。
  *
- * 賣金幣走核心 getSellPrice(js/10:1811),我們一個數字都沒定:定價 30% × 每種詞綴 ×10。
- *   所以帶詞綴的賣金幣遠比換鑽划算(三詞綴 300 萬金 vs 3 顆鑽),白板才適合回收——
- *   這個取捨是核心既有的定價造成的,面板把兩個數字並排讓玩家自己挑。
+ * ❌ 不提供賣金幣選項:核心 getSellPrice 對遺物詞綴每種 ×10,三詞綴遺物批量賣金幣可達
+ *   數百萬金,等於繞過「遺物回收每件 3 惡搞幣」規則（手動/自動賣遺物都只給 3 幣、不給金幣）。
+ *   批量整理統一每件 3 惡搞幣;getSellPrice 只用來排序決定「保留哪一件」,不作發放金額。
  *
- * 🚨 龍鑽在潘朵拉那份**跨角色共用資料**(js/24,與角色存檔不同份)。動了就要對帳:
+ * 🚨 惡搞幣在潘朵拉那份**跨角色共用資料**(js/24,與角色存檔不同份)。動了就要對帳:
  *   加鑽 → 消耗物品 → 存檔;任何一步失敗就整串退回去(含把鑽石扣回來)。順序照 afk-dograce:
  *   **先加鑽**,萬一中途整個分頁掛掉,玩家是「拿了鑽石但東西還在」而不是「東西沒了什麼都沒拿」。
  *
- * 不做逐件「換龍鑽」按鈕:那顆會長在 js/10 openModal 的 `#modal-actions`,而那正是
+ * 不做逐件「換惡搞幣」按鈕:那顆會長在 js/10 openModal 的 `#modal-actions`,而那正是
  *   afk-sellguard 存在的理由(手機點兩下裝備、第二下落在販賣鈕上,實測賣掉過玩家的斗篷);
  *   何況疊數逼近件數時逐件按等於要按幾百次,根本沒解決玩家的痛點。
  *
  * 優雅降級:缺 player / DB / isRelic / getSellPrice 就 console.warn 後安靜停用。
- *   龍鑽 API(pandoraGetSharedDiamonds / pandoraAdjustSharedDiamonds)不在時**只收起換鑽那顆鈕**,
- *   賣金幣照常可用。
+ *   惡搞幣 API(pandoraGetSharedDiamonds / pandoraAdjustSharedDiamonds)不在時回收鈕停用,
+ *   不退回賣金幣（那正是要堵的繞過路徑）。
  * 掛接:遺物收集冊頁首 ＋ 自動化分頁的「🔌 外掛」列;排在 afk-relicaffix 之後(它也包
  *   renderRelicBook,我方後包＝在最外層,插入點不會被它的說明行擠掉)。
  * ========================================================================== */
 (function () {
   'use strict';
 
-  var DIA_PER_RELIC = 3;   // 每件遺物回收給幾顆龍鑽(依據見檔頭;要改先讀那段)
+  var DIA_PER_RELIC = 3;   // 每件遺物回收給幾顆惡搞幣(依據見檔頭;要改先讀那段)
   var KEEP_PER_ID = 1;     // 每個遺物 id 至少留幾件(寫死,不做選項;原因見檔頭)
 
   if (window.AFK_TOGGLES) {
     AFK_TOGGLES.register({
       id: 'relicbatch', name: '遺物整理', group: '遊戲介面', def: true,
-      desc: '重複的遺物一次清掉，可以賣金幣或回收換龍鑽；每個遺物一定會留最好的一件'
+      desc: '重複的遺物一次清掉，統一回收換惡搞幣（每件 3 顆）；每個遺物一定會留最好的一件'
     });
   }
   function on() {
@@ -95,7 +95,7 @@
     if (it.attr) out += '<i class="rb-pill rb-pill-attr">屬性</i>';
     return out;
   }
-  function sellPriceOf(it) { try { return Math.max(0, Math.floor(getSellPrice(it) || 0)); } catch (e) { return 0; } }
+  function sellPriceOf(it) { try { return Math.max(0, Math.floor(getSellPrice(it) || 0)); } catch (e) { return 0; } } // 只作保留排序參考，絕不作發放金額（遺物統一每件 3 惡搞幣）
   function entryCnt(it) {
     var n = Math.floor(Number(it && it.cnt));
     return (isFinite(n) && n >= 1) ? n : 1;
@@ -109,7 +109,7 @@
     } catch (e) { return []; }
   }
 
-  // ── 龍鑽(潘朵拉共用資料) ──────────────────────────────────
+  // ── 惡搞幣(潘朵拉共用資料) ────────────────────────────────
   function diaReady() {
     return typeof window.pandoraGetSharedDiamonds === 'function' && typeof window.pandoraAdjustSharedDiamonds === 'function';
   }
@@ -119,12 +119,12 @@
     return isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
   }
   function diaAdjust(delta) {
-    if (!diaReady()) return { ok: false, error: '龍之鑽石系統未就緒。' };
+    if (!diaReady()) return { ok: false, error: '惡搞幣系統未就緒。' };
     var r = window.pandoraAdjustSharedDiamonds(delta) || {};
     if (r.ok) return { ok: true };
-    return { ok: false, error: r.error || (r.busy ? '共用資料忙碌中，請稍後再試。' : '龍之鑽石異動失敗。') };
+    return { ok: false, error: r.error || (r.busy ? '共用資料忙碌中，請稍後再試。' : '惡搞幣異動失敗。') };
   }
-  // 動過共用鑽石就得確認角色存檔真的落盤,否則兩份資料不同步。saveGame 回非 true 一律當沒成功。
+  // 動過共用惡搞幣就得確認角色存檔真的落盤,否則兩份資料不同步。saveGame 回非 true 一律當沒成功。
   function persistOk() {
     try { return typeof saveGame === 'function' && saveGame() === true; }
     catch (e) { console.warn('[AFK-relicbatch] saveGame failed', e); return false; }
@@ -196,13 +196,13 @@
     return g.variants.filter(function (v) { return v.avail > 0; });
   }
   function selTotals() {
-    var n = 0, gold = 0;
+    var n = 0;
     groups.forEach(function (g) {
       g.variants.forEach(function (v) {
-        if (v.avail > 0 && sel[rowKey(g.id, v.key)]) { n += v.avail; gold += v.avail * v.gold; }
+        if (v.avail > 0 && sel[rowKey(g.id, v.key)]) n += v.avail;
       });
     });
-    return { n: n, gold: gold, dia: n * DIA_PER_RELIC };
+    return { n: n, dia: n * DIA_PER_RELIC }; // 統一每件 3 惡搞幣，不給金幣
   }
 
   // ── 版面 ──────────────────────────────────────────────────
@@ -227,7 +227,7 @@
             '<button class="rb-chip" data-f="all" type="button">全部</button>' +
           '</div>' +
         '</div>' +
-        '<div class="rb-note">每個遺物會自動留最好的 1 件，標「保留」的那列不會被清掉。</div>' +
+        '<div class="rb-note">每個遺物會自動留最好的 1 件，標「保留」的那列不會被清掉。回收統一每件 3 惡搞幣（不給金幣，與手動販售遺物相同）。</div>' +
         '<div class="rb-acts">' +
           '<button id="rb-all" class="rb-mini" type="button">全選</button>' +
           '<button id="rb-plain" class="rb-mini" type="button">只選白板</button>' +
@@ -237,8 +237,7 @@
         '<div class="rb-foot">' +
           '<div class="rb-sum" id="rb-sum"></div>' +
           '<div class="rb-btns">' +
-            '<button id="rb-sell" class="rb-go rb-go-gold" type="button" disabled>賣出換金幣</button>' +
-            '<button id="rb-dia" class="rb-go rb-go-dia" type="button" disabled>回收換龍鑽</button>' +
+            '<button id="rb-dia" class="rb-go rb-go-dia" type="button" disabled>回收換惡搞幣（每件 3 顆）</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -246,8 +245,7 @@
 
     m.addEventListener('click', function (e) { if (e.target === m) close(); });
     document.getElementById('rb-x').addEventListener('click', close);
-    document.getElementById('rb-sell').addEventListener('click', function () { runAction('gold'); });
-    document.getElementById('rb-dia').addEventListener('click', function () { runAction('dia'); });
+    document.getElementById('rb-dia').addEventListener('click', function () { runAction(); });
 
     document.getElementById('rb-all').addEventListener('click', function () {
       visibleGroups().forEach(function (g) { selectableRows(g).forEach(function (v) { sel[rowKey(g.id, v.key)] = true; }); });
@@ -313,14 +311,13 @@
     var sum = document.getElementById('rb-sum');
     if (sum) {
       sum.innerHTML = t.n
-        ? '已選 <b>' + t.n + '</b> 件　<span class="rb-gold">💰 ' + t.gold.toLocaleString() + '</span>　<span class="rb-dia">🔷 ' + t.dia + '</span>'
+        ? '已選 <b>' + t.n + '</b> 件　<span class="rb-dia">🔷 惡搞幣 ' + t.dia + '（每件 3 顆）</span>'
         : '<span class="rb-dim">點一列來選取</span>';
     }
-    var bd = document.getElementById('rb-dia'), bs = document.getElementById('rb-sell');
-    if (bs) bs.disabled = !t.n;
-    if (bd) { bd.disabled = !t.n; bd.style.display = diaReady() ? '' : 'none'; }
+    var bd = document.getElementById('rb-dia');
+    if (bd) bd.disabled = !t.n || !diaReady();
     var bal = document.getElementById('rb-bal');
-    if (bal) bal.innerHTML = diaReady() ? '🔷 <b>' + diaBalance().toLocaleString() + '</b>' : '';
+    if (bal) bal.innerHTML = diaReady() ? '🔷 惡搞幣 <b>' + diaBalance().toLocaleString() + '</b>' : '惡搞幣系統未就緒';
   }
 
   function renderGroup(g) {
@@ -359,8 +356,7 @@
         '</span>' +
         // 整列都被保留(avail 0)就不印價格——那是「拿不到的錢」,寫出來只會誤導
         (v.avail > 0
-          ? '<span class="rb-v-price"><i class="rb-gold">💰 ' + (v.gold * v.avail).toLocaleString() + '</i>' +
-            (diaReady() ? '<i class="rb-dia">🔷 ' + (v.avail * DIA_PER_RELIC) + '</i>' : '') + '</span>'
+          ? '<span class="rb-v-price"><i class="rb-dia">🔷 ' + (v.avail * DIA_PER_RELIC) + '</i></span>'
           : '<span class="rb-v-price"></span>') +
       '</div>';
     }).join('');
@@ -368,13 +364,13 @@
   }
 
   // ── 執行 ──────────────────────────────────────────────────
-  // 依「目前選取」重新從實際資料取件(不用畫面上的快照),回傳 { ok, taken, gold, restore }
+  // 依「目前選取」重新從實際資料取件(不用畫面上的快照),回傳 { ok, taken, restore }
   function consumeSelected() {
     var p = P();
     if (!p || !Array.isArray(p.inv)) return { ok: false, error: '角色資料尚未就緒。' };
 
     var want = Object.create(null);   // id\0vkey -> 還要拿幾件
-    var goldSum = 0, takenTotal = 0;
+    var takenTotal = 0;
     groups.forEach(function (g) {
       g.variants.forEach(function (v) {
         if (v.avail > 0 && sel[rowKey(g.id, v.key)]) want[rowKey(g.id, v.key)] = v.avail;
@@ -394,7 +390,7 @@
       if (!want[k]) continue;
       var take = Math.min(entryCnt(it), want[k]);
       if (take <= 0) continue;
-      want[k] -= take; takenTotal += take; goldSum += take * sellPriceOf(it);
+      want[k] -= take; takenTotal += take;
       var left = entryCnt(it) - take;
       if (left <= 0) removeInv.push(it); else it.cnt = left;
     }
@@ -416,7 +412,7 @@
         if (!want[wk]) continue;
         var wtake = Math.min(entryCnt(wi), want[wk]);
         if (wtake <= 0) continue;
-        want[wk] -= wtake; takenTotal += wtake; goldSum += wtake * sellPriceOf(wi);
+        want[wk] -= wtake; takenTotal += wtake;
         var wleft = entryCnt(wi) - wtake;
         if (wleft <= 0) removeWh.push(wi); else wi.cnt = wleft;
       }
@@ -437,38 +433,32 @@
         try { if (typeof saveWarehouse === 'function') saveWarehouse(whBefore); } catch (e) {}
       }
     }
-    return { ok: true, taken: takenTotal, gold: goldSum, restore: restoreAll };
+    return { ok: true, taken: takenTotal, restore: restoreAll };
   }
 
-  function runAction(mode) {
+  function runAction() {
     if (!loaded()) return;
     var t = selTotals();
-    if (!t.n) return;
-    if (mode === 'dia' && !diaReady()) return;
+    if (!t.n || !diaReady()) return;
 
-    var msg = mode === 'dia'
-      ? '回收 ' + t.n + ' 件遺物，換 ' + t.dia + ' 顆龍之鑽石？'
-      : '賣出 ' + t.n + ' 件遺物，換 ' + t.gold.toLocaleString() + ' 金幣？';
-    var go = function () { doAction(mode); };
+    var msg = '回收 ' + t.n + ' 件遺物，換 ' + t.dia + ' 顆惡搞幣（每件 3 顆）？';
+    var go = function () { doAction(); };
     if (window.AFK_UI && typeof AFK_UI.confirm === 'function') {
-      AFK_UI.confirm({ title: mode === 'dia' ? '回收換龍鑽' : '賣出換金幣', message: msg + '\n交出去就拿不回來。', okText: '確定', cancelText: '取消', danger: true, onOk: go });
+      AFK_UI.confirm({ title: '回收換惡搞幣', message: msg + '\n交出去就拿不回來。', okText: '確定', cancelText: '取消', danger: true, onOk: go });
     } else if (typeof confirm === 'function') {
       if (confirm(msg + ' 交出去就拿不回來。')) go();
     } else { go(); }
   }
 
-  function doAction(mode) {
+  function doAction() {
     var t = selTotals();
     var p = P();
     if (!p || !t.n) return;
 
-    // 🚨 先加鑽再消耗:萬一中途整個分頁掛掉,玩家是「拿了鑽石但東西還在」,而不是「東西沒了卻什麼都沒拿」。
-    var diaGiven = 0;
-    if (mode === 'dia') {
-      var r = diaAdjust(t.dia);
-      if (!r.ok) { toast(r.error || '龍之鑽石異動失敗。', true); return; }
-      diaGiven = t.dia;
-    }
+    // 🚨 先加幣再消耗:萬一中途整個分頁掛掉,玩家是「拿了惡搞幣但東西還在」,而不是「東西沒了卻什麼都沒拿」。
+    var r = diaAdjust(t.dia);
+    if (!r.ok) { toast(r.error || '惡搞幣異動失敗。', true); return; }
+    var diaGiven = t.dia;
 
     var res = consumeSelected();
     if (!res.ok) {
@@ -477,11 +467,12 @@
       return;
     }
 
-    var goldBefore = Math.max(0, Math.floor(Number(p.gold) || 0));
-    if (mode === 'gold') p.gold = goldBefore + res.gold;
+    if (res.taken !== t.n) {   // 實際取件少於選取（資料已變動）：差額幣退回，嚴格每件 3 顆不多發
+      var refund = (t.n - res.taken) * DIA_PER_RELIC;
+      if (refund > 0 && diaAdjust(-refund).ok) diaGiven -= refund;
+    }
 
-    if (!persistOk()) {   // 存檔沒落盤 → 整串退回去(鑽石也要扣回來,否則兩份資料不同步)
-      if (mode === 'gold') p.gold = goldBefore;
+    if (!persistOk()) {   // 存檔沒落盤 → 整串退回去(惡搞幣也要扣回來,否則兩份資料不同步)
       res.restore();
       if (diaGiven) diaAdjust(-diaGiven);
       toast('存檔失敗，什麼都沒有變動。', true);
@@ -491,9 +482,7 @@
     sel = Object.create(null);
     try { if (typeof renderTabs === 'function') renderTabs(true); } catch (e) {}
     try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
-    toast(mode === 'dia'
-      ? '整理了 ' + res.taken + ' 件遺物，獲得龍之鑽石 × ' + diaGiven + '。'
-      : '整理了 ' + res.taken + ' 件遺物，獲得 ' + res.gold.toLocaleString() + ' 金幣。');
+    toast('整理了 ' + res.taken + ' 件遺物，獲得惡搞幣 × ' + diaGiven + '（每件 3 顆）。');
     scan();
     render();
   }
@@ -704,7 +693,7 @@
     }, 250);
     injectAutoNav();
     window.AFK_RELICBATCH = { open: open, close: close };
-    console.log('[AFK-relicbatch] hooks OK — 遺物整理（賣金幣／回收換龍鑽 ' + DIA_PER_RELIC + ' 顆・每個遺物自動留 ' + KEEP_PER_ID + ' 件）'
+    console.log('[AFK-relicbatch] hooks OK — 遺物整理（統一回收換惡搞幣 ' + DIA_PER_RELIC + ' 顆/件・每個遺物自動留 ' + KEEP_PER_ID + ' 件）'
       + (okBook ? '' : '・收集冊入口未掛上'));
   }
 

@@ -71,7 +71,7 @@ var mob = (typeof mobs !== 'undefined' && mobs[idx]) || (typeof mapState !== 'un
 var wasDead = mob && mob._dead;
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && mob && !wasDead && mob._dead && !mob._infernoNoReward && mob.race !== '建築') {
+if (enabled() && mob && !wasDead && mob._dead && !mob._infernoReviveAt && !mob._infernoNoReward && mob.race !== '建築') {
 if (mob._afkElite) { if (Math.random() < 0.03) drop(); }
 else if (mob.boss) { if (Math.random() < 0.10) drop(); }
 }

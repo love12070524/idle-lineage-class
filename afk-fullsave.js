@@ -6,26 +6,27 @@
  *   (afk-reissueid 的警語就是叫玩家每隻各匯一次)。這裡一次搬完整台的遊戲資料。
  *   方案與取捨見 docs/save-transfer.md「方案①」。
  *
- * 🚨 整包搬,不挑 key——連白名單都不要:
- *   一度寫成「只搬 lineage_idle_/fb5_/afk_/dograce_ 前綴」,已否決。任何形式的清單都要跟著
- *   上游走,作者哪天新增一個 key 我們不會知道,漏搬是**安靜失效**(玩家搬完、玩一陣子才發現
- *   東西不見,而且查不出來)。正確性論證很硬:B 變成 A 的完整複本,A 跑得動 B 就跑得動。
- *   → 匯出 localStorage 全部 key,還原時把現有的全部清掉再原樣寫回。新增功能自動涵蓋,零維護。
+ * 🚨 只搬本遊戲鍵前綴(lineage_idle_/lineage_vfx_/fb5_/afk_/afk<大寫>/dograce_):
+ *   同 origin 可能住著其他工具的資料,整包搬+clear() 會把別人的鍵一起打包上傳轉移碼、
+ *   還原時整批清掉。遊戲鍵全走上述前綴(核心與外掛皆然);新功能若新增前綴外的新鍵,
+ *   必須同步擴充 GAME_KEY_RE,否則該鍵不會被搬——這是刻意的取捨,寧可漏搬自家新鍵,
+ *   也不可動到同 origin 其他資料。還原只移除/覆寫遊戲前綴鍵,其他鍵原封不動。
  *
  * 還原的安全設計(每一條都是「弄壞玩家存檔」的防線):
  *   ① 備份只用**文字建議**(確認框裡提醒「先按上面的匯出」),刻意不做「強制自動下載一份」——
  *      瀏覽器擋下載、玩家按取消、手機存到哪都偵測不到,download() 回 true 只代表「觸發了動作」,
  *      拿它當前置條件是假保證,只換來多兩個對話框。
  *      還原前先做記憶體快照:寫入/驗證失敗自動回滾到還原前資料(代價是短暫多一份記憶體,
- *      但 clear 後才寫入、配額峰值不疊加;比起還原失敗留半套資料,值得)。
+ *      但先移除殘鍵再寫入、配額峰值不疊加;比起還原失敗留半套資料,值得)。
  *      還原期間暫停 saveGame/pagehide 存檔(守衛包裝),防舊角色在 reload 前把還原結果蓋回去。
  *   ② 寫入前只驗「這是不是我們自己產生的檔、有沒有缺角」——format / schema / keyCount /
  *      每個值都是字串,**全是本檔自己寫進去的欄位**,驗不過一個字都不寫。
  *      🚨 絕不檢查 keys 裡裝什麼(有沒有角色存檔、key 叫什麼):認得內容就是對上游存檔格式
  *      做假設,作者改個名字就會把所有合法備份檔擋在門外,而且是在玩家換裝置時才爆。
- *   ③ clear() 全清再原樣寫回(配額峰值最低);中途寫失敗立刻停手並明講要用備份檔救回來。
+ *   ③ 只移除不在備份包內的遊戲前綴殘鍵再原樣寫回(不用 clear(),不碰其他 origin 資料);
+ *      移除/寫入/驗證任一失敗立刻停手並明講要用備份檔救回來,絕不報假成功。
  *      在途的背景壓縮不會來搗亂:worker 回來時會比對 _lsGet(key) 是不是它記得的原值
- *      (js/00-data.js:136),clear 過或已被新值覆蓋都對不上 → 自己 return 不寫。
+ *      (js/00-data.js:136),鍵被移除或已被新值覆蓋都對不上 → 自己 return 不寫。
  *   ④ 寫入一律走 _lzSetStoredRaw(原值原樣直寫+bump rev 讓在途壓縮失效)。
  *      不可用 _lzSet:它先寫明文再背景壓縮,明文可能當場撐爆 5MB 配額。
  *   ⑤ 入口在首頁設定選單(afk-storage,掛在 #main-menu)→ 天然只有主選單開得到,
@@ -80,45 +81,43 @@
   var FORMAT = 'idle-lineage-full';
   var SCHEMA = 1;
 
-  // 🖥️ 桌面版資料在 FS（window.fableStore / _FS），不在 localStorage：快照/打包只讀
-  //    localStorage 會漏掉桌面存檔，還原失敗時回滾也救不回來。列舉 FS 全部鍵
-  //    （支援 keys/list/all/entries/getAll/dump 任一列舉介面）與 localStorage 取聯集，
-  //    值一律經 _lsGet 讀（FS 優先），確保桌面與網頁版快照都是完整一份。
-  function fsStore() {
-    try { if (typeof window !== 'undefined' && window.fableStore) return window.fableStore; } catch (e) {}
-    try { if (typeof _FS !== 'undefined' && _FS) return _FS; } catch (e) {}
-    return null;
-  }
-  function fsKeys() {
-    var fs = fsStore(), out = [];
-    if (!fs) return out;
-    var add = function (k) { if (typeof k === 'string' && k && out.indexOf(k) < 0) out.push(k); };
-    try {
-      var raw = null;
-      if (typeof fs.keys === 'function') raw = fs.keys();
-      else if (typeof fs.list === 'function') raw = fs.list();
-      else if (typeof fs.all === 'function') raw = fs.all();
-      else if (typeof fs.getAll === 'function') raw = fs.getAll();
-      else if (typeof fs.dump === 'function') raw = fs.dump();
-      else if (typeof fs.entries === 'function') raw = fs.entries();
-      if (raw) {
-        if (Array.isArray(raw)) raw.forEach(function (e) { add(Array.isArray(e) ? e[0] : e); });
-        else if (typeof raw === 'object') Object.keys(raw).forEach(add);
-      }
-    } catch (e) {}
-    return out;
+  // 🔑 本遊戲鍵前綴:核心 lineage_idle_/lineage_vfx_/fb5_,外掛 afk_/afk<大寫駝峰>/dograce_。
+  //    同 origin 其他工具的鍵不打包、不上傳、不清除。
+  var GAME_KEY_RE = /^(lineage_idle_|lineage_vfx_|fb5_|afk_|afk[A-Z]|dograce(_|$))/;
+  function isGameKey(k) { return typeof k === 'string' && GAME_KEY_RE.test(k); }
+
+  // 🖥️ 桌面版資料在 FS(window.fableStore),核心只保證 get/set/remove/has/sign,
+  //    **沒有列舉介面**。舊寫法猜 keys/list/all/entries/getAll/dump 任一介面,猜不到就
+  //    只剩 localStorage 的舊鍵 → 快照/打包靜默漏掉桌面存檔,還原回滾還報成功。
+  //    現在:偵測到 FS 就明確失敗(打包/快照拋錯、還原在寫入前中止),不猜、不漏、不假成功。
+  //    桌面版要支援完整備份,須先由核心提供正式的列舉介面。
+  function assertEnumerable() {
+    var fs = null;
+    try { if (typeof window !== 'undefined' && window.fableStore) fs = window.fableStore; } catch (e) {}
+    if (!fs) { try { if (typeof _FS !== 'undefined' && _FS) fs = _FS; } catch (e) {} }
+    if (fs) throw new Error('桌面版存檔無法列舉全部資料，完整備份/還原在此版本停用，未寫入任何資料。');
   }
   function lsKeys() {
+    assertEnumerable();
     var out = [];
-    try {
-      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && out.indexOf(k) < 0) out.push(k); }
-    } catch (e) {}
-    fsKeys().forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+    // 列舉失敗(隱私模式/配額異常)必須拋錯:吞掉錯誤回空清單＝打包出一份空備份還報成功。
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && isGameKey(k) && out.indexOf(k) < 0) out.push(k);
+    }
     return out;
   }
   function readStored(k) {
-    try { return typeof window._lsGet === 'function' ? window._lsGet(k) : localStorage.getItem(k); }
-    catch (e) { return null; }
+    // 嚴格讀取:讀不到/型別錯一律拋錯,由呼叫端明確失敗;不可回 null 讓漏鍵被當不存在。
+    var v = (typeof window._lsGetStrict === 'function') ? window._lsGetStrict(k) : localStorage.getItem(k);
+    if (typeof v !== 'string') throw new Error('備份資料讀取不完整（鍵 ' + k + ' 無法讀取），已中止，未寫入任何資料。');
+    return v;
+  }
+  // 打包/快照共用:列舉到的每個遊戲鍵都必須讀得到,漏一鍵整包失敗,不產出殘缺備份。
+  function collectKeys() {
+    var keys = {}, names = lsKeys();
+    names.forEach(function (k) { keys[k] = readStored(k); });
+    return { keys: keys, keyCount: names.length };
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
   function stamp() {
@@ -168,9 +167,9 @@
   // 檔案裡只有三個「我們自己寫的」欄位:format(認得是不是我們的檔)、exportedAt(給玩家確認)、
   // keyCount(檔案有沒有被截斷)。keys 內容一律原封不動,不解析、不認識、不判斷。
   function buildPack() {
-    var keys = {}, n = 0;
-    lsKeys().forEach(function (k) { var v = readStored(k); if (v != null) { keys[k] = String(v); n++; } });
-    return { format: FORMAT, schema: SCHEMA, exportedAt: new Date().toISOString(), keyCount: n, keys: keys };
+    var c = collectKeys();   // 漏鍵/桌面 FS 在此拋錯 → 匯出/轉移碼明確失敗,不產出殘缺包
+    if (!c.keyCount) throw new Error('找不到任何遊戲存檔資料，未產生備份。');
+    return { format: FORMAT, schema: SCHEMA, exportedAt: new Date().toISOString(), keyCount: c.keyCount, keys: c.keys };
   }
 
   // 🔁 與核心 exportSave(js/13:558)同一套,不要自己另立一種:showSaveFilePicker 可用就用
@@ -267,6 +266,7 @@
   // 🚨 絕不檢查 keys 裡面裝什麼(有沒有角色存檔、key 叫什麼名字):那是對上游存檔格式的假設,
   //    作者哪天改名,所有合法備份檔都會被拒收,而且是在玩家換裝置時才炸。
   function validate(text) {
+    if (typeof text !== 'string' || text.length > 67108864) return { ok: false, err: '備份檔過大或無法讀取，請重新匯出一份。' };
     var d;
     try { d = JSON.parse(text); } catch (e) { d = null; }
     // 空檔也走這條(Android 下載到「下載」資料夾有變成 0 byte 的情形)→ 訊息要涵蓋,不然玩家只會以為自己選錯檔
@@ -277,29 +277,48 @@
     var names = Object.keys(keys);
     if (!names.length || (d.keyCount != null && d.keyCount !== names.length)) return { ok: false, err: '備份檔不完整，請重新匯出一份。' };
     for (var i = 0; i < names.length; i++) if (typeof keys[names[i]] !== 'string') return { ok: false, err: '備份檔不完整，請重新匯出一份。' };
+    // 舊版整包備份可能混入同 origin 其他工具的鍵:還原時只寫遊戲前綴鍵,其餘一律不碰。
+    var gameKeys = {};
+    names.forEach(function (k) { if (isGameKey(k)) gameKeys[k] = keys[k]; });
+    if (!Object.keys(gameKeys).length) return { ok: false, err: '備份檔裡沒有遊戲存檔資料，請重新匯出一份。' };
+    d.keys = gameKeys;
+    d.keyCount = Object.keys(gameKeys).length;
     return { ok: true, pack: d };
   }
 
   function snapshotAll() {
-    var keys = {}, n = 0;
-    lsKeys().forEach(function (k) { var v = readStored(k); if (v != null) { keys[k] = String(v); n++; } });
-    return { keys: keys, keyCount: n };
+    return collectKeys();   // 快照漏鍵必須拋錯中止還原,不可拿殘缺快照回滾還報成功
   }
   function readRaw(k) {
-    try { return typeof window._lsGet === 'function' ? window._lsGet(k) : localStorage.getItem(k); }
-    catch (e) { return null; }
+    // 驗證用:不存在回 null;讀取錯誤往外拋,由 writeAll 判失敗(不可吞成 null 誤判已移除)。
+    var v = (typeof window._lsGetStrict === 'function') ? window._lsGetStrict(k) : localStorage.getItem(k);
+    return (v == null) ? null : v;
   }
-  // 整個清空再原樣寫回並逐鍵驗證;alsoRemove＝另一包的鍵清單,清掉不在本包內的殘鍵(桌面 FS 不吃 localStorage.clear)。
+  // 只動遊戲前綴鍵:先移除不在本包內的殘鍵(alsoRemove=另一包鍵清單,與現存列舉取聯集),
+  // 再原樣寫回並逐鍵驗證,最後確認沒有殘留遊戲鍵。任一步失敗回 ok:false,絕不假成功。
+  // 不用 localStorage.clear():同 origin 其他工具的資料必須原封不動。
   function writeAll(keys, alsoRemove) {
-    var names = Object.keys(keys), i, k;
+    var names = Object.keys(keys).filter(isGameKey), i, k;
+    if (names.length !== Object.keys(keys).length) return { ok: false, err: '備份包含非遊戲資料鍵' };
     _applying = true;
     try {
-      try { localStorage.clear(); }
-      catch (e) { return { ok: false, err: '清除舊資料時失敗：' + (e && e.message || e) }; }
-      if (alsoRemove && typeof window._lzRemoveStored === 'function') {
-        Object.keys(alsoRemove).forEach(function (rk) {
-          if (!Object.prototype.hasOwnProperty.call(keys, rk)) { try { _lzRemoveStored(rk); } catch (e) {} }
-        });
+      var removeSet = {};
+      try {
+        lsKeys().forEach(function (rk) { if (!Object.prototype.hasOwnProperty.call(keys, rk)) removeSet[rk] = true; });
+      } catch (e) { return { ok: false, err: '列舉現有資料失敗：' + (e && e.message || e) }; }
+      if (alsoRemove) Object.keys(alsoRemove).forEach(function (rk) {
+        if (isGameKey(rk) && !Object.prototype.hasOwnProperty.call(keys, rk)) removeSet[rk] = true;
+      });
+      var removeNames = Object.keys(removeSet);
+      for (i = 0; i < removeNames.length; i++) {
+        k = removeNames[i];
+        try {
+          if (typeof window._lzRemoveStored === 'function') _lzRemoveStored(k);
+          else localStorage.removeItem(k);
+        } catch (e) { return { ok: false, err: '移除舊資料失敗（鍵 ' + k + '）' }; }
+        var left;
+        try { left = readRaw(k); } catch (e) { return { ok: false, err: '移除後驗證失敗（鍵 ' + k + '）' }; }
+        if (left !== null) return { ok: false, err: '舊資料移除不乾淨（鍵 ' + k + '）' };
       }
       for (i = 0; i < names.length; i++) {
         k = names[i];
@@ -308,8 +327,14 @@
         if (!okw) return { ok: false, err: '儲存空間不足' };
       }
       for (i = 0; i < names.length; i++) {
-        if (readRaw(names[i]) !== keys[names[i]]) return { ok: false, err: '寫入後驗證不一致' };
+        var got;
+        try { got = readRaw(names[i]); } catch (e) { return { ok: false, err: '寫入後驗證讀取失敗' }; }
+        if (got !== keys[names[i]]) return { ok: false, err: '寫入後驗證不一致' };
       }
+      try {
+        var residual = lsKeys().filter(function (rk) { return !Object.prototype.hasOwnProperty.call(keys, rk); });
+        if (residual.length) return { ok: false, err: '還原後仍有殘留舊資料（' + residual.length + ' 鍵）' };
+      } catch (e) { return { ok: false, err: '還原後驗證失敗：' + (e && e.message || e) }; }
       return { ok: true, done: names.length };
     } finally { _applying = false; }
   }
@@ -385,7 +410,7 @@
     try { snapshot = snapshotAll(); }
     catch (e) {
       _restoring = false; window.__afkFullsaveRestoring = false;
-      note('❌ 無法建立還原前快照，未寫入任何資料。', true);
+      note('❌ 無法建立還原前快照，未寫入任何資料。（' + (e && e.message || e) + '）', true);
       return;
     }
     var r = applyPack(pack, snapshot);

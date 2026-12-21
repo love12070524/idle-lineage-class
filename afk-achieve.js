@@ -144,7 +144,7 @@ var mob = null, wasDead = true;
 try { mob = mapState.mobs[idx]; wasDead =!mob ||!!mob._dead;} catch (e) {}
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && mob &&!wasDead && mob._dead &&!mob._infernoNoReward &&
+if (enabled() && mob &&!wasDead && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward &&
 mob.race!== '建築' && mob.race!== '寶箱' && player && player.cls) {
 var c = ctr();
 c.kills++;

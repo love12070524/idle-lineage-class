@@ -955,9 +955,23 @@
       return ended;
     }
     var _fastInfernoDebtTicks = 0;   // 🔥 煉獄死亡副作用結算扣減(見 fastKillMob):累積的時間債務,下一次 fastAdvance 一併推進
+    // 🔥 債務結清:快速段結束/轉全模擬/重取樣前,把未付債務換成「無收益的時間推進」,
+    //    否則債務在模式切換時蒸發(全模擬照樣用剩餘時間打怪拿獎勵,扣減等於沒扣)。
+    function fastFlushDebt() {
+      if (!(_fastInfernoDebtTicks > 0)) return;
+      var pay = Math.min(_fastInfernoDebtTicks, Math.max(0, totalTicks - done));
+      _fastInfernoDebtTicks -= pay;
+      done += pay;
+      state.ticks += Math.round(pay);
+    }
     function fastAdvance(adv) {   // 推進虛擬時間 adv 拍:done / state.ticks / 消耗品(每拍速率) / 自動賣廢品;回 false = 消耗品斷貨補不上
-      if (_fastInfernoDebtTicks > 0) { adv += _fastInfernoDebtTicks; _fastInfernoDebtTicks = 0; }
-      done += adv; if (done > totalTicks) done = totalTicks;
+      // 🔥 溢出防護:adv+債務不得超過剩餘離線時間。舊寫法只夾 done,state.ticks/buff/消耗品/
+      //    變身扣款照全額推進 → 超出離線窗多扣卷多耗藥。超出部分保留為債務(不靜默歸零),
+      //    由後續 fastAdvance/fastFlushDebt 結清;窗尾真的無時間可付時才自然截止。
+      var _want = adv + _fastInfernoDebtTicks;
+      adv = Math.min(_want, Math.max(0, totalTicks - done));
+      _fastInfernoDebtTicks = Math.max(0, _want - adv);
+      done += adv;
       state.ticks += Math.round(adv);   // 絕對拍計數跟上(召喚/buff 的 endTick、賣廢品排程都依此)
       // ⏳ 玩家 buff 是「秒數」計時、只在 tick() 每秒遞減 → 快速段不跑 tick() 會凍結。
       //   凍結的後果:召喚物依絕對 endTick 在快速段照樣到期消失,但召喚 buff 的秒數還是正的
@@ -1047,7 +1061,7 @@
       window.__afkFastKill = true;
       try { killMob(idx); } finally { window.__afkFastKill = false; }
       try {
-        if (_fm && !_fWasDead && _fm._dead && player && player.sherineInferno && _fm._infernoTraits) {
+        if (_fm && !_fWasDead && _fm._dead && !_fm._infernoReviveAt && player && player.sherineInferno && _fm._infernoTraits) { // 不死首次死亡（待復活）不記債務，真死亡才記一次，避免雙扣
           if (_fm._infernoTraits.indexOf('curse') >= 0) _fastInfernoDebtTicks += 10;
           if (_fm._infernoTraits.indexOf('explode') >= 0) _fastInfernoDebtTicks += 20;
           _fastInfernoDebtTicks += _fRevenge * 5;
@@ -1089,7 +1103,18 @@
         if (typeof infernoTraitTick === 'function') {
           for (var i = 0; i < mapState.mobs.length; i++) {
             var m = mapState.mobs[i];
-            if (m && m._infernoReviveAt && state.ticks >= m._infernoReviveAt) infernoTraitTick(m);   // 到期復活(30% HP 回場,之後照一般怪被殺、第二次死亡才給獎勵,同線上)
+            if (!m) continue;
+            // 🐲 龍威:快速段不模擬怪傷/回血,照 castMobMagic 會單向磨血(同自爆排空/詛咒債務的道理)。
+            //    改以時間債務結算:跳拍跨過幾次施放就扣幾份(每次 +10 拍,同死亡詛咒),計時器照常往後推,不凍結。
+            if (m._infernoDragonAt && state.ticks >= m._infernoDragonAt && !m._dead && m.curHp > 0) {
+              var _casts = Math.floor((state.ticks - m._infernoDragonAt) / 100) + 1;
+              m._infernoDragonAt += _casts * 100;
+              _fastInfernoDebtTicks += _casts * 10;
+            }
+            // 🔥 復活/淨化/複製到期都要補:舊寫法只補復活,淨化(解異常)/複製(分身補位)在快速段全凍結。
+            if ((m._infernoReviveAt && state.ticks >= m._infernoReviveAt) ||
+                (m._infernoCleanseAt && state.ticks >= m._infernoCleanseAt) ||
+                (m._infernoCloneAt && state.ticks >= m._infernoCloneAt)) infernoTraitTick(m);
           }
         }
         if (typeof infernoWorldTick === 'function' && _fastInfernoTickAt !== state.ticks) {
@@ -1100,6 +1125,7 @@
     }
     function fastEventStep() {   // ⚡ 事件驅動快速段的一步:原作排程出怪 → 殺「最早出生」那隻(或推進到下一個出怪時點);回 false = 退回全模擬
       try {
+        if (_fastInfernoDebtTicks > 0 && !fastAdvance(0)) return false;   // 債務推進中消耗品斷貨 → 同一般斷貨走重取樣   // 🔥 先付清上一步的債務(BOSS 即殺在 advance 後才產生債務),再打下一批;否則債務拖到事件尾才付、甚至模式切換時蒸發
         fastInfernoTimers();   // 🔥 先結算到期的煉獄計時(復活怪回場/候補補位),再排程出怪與選目標
         maybeSpawnMobs();   // 核心 js/03 與 tick() 同一份排程:空格排 delay、到時 spawnMob——出怪延遲/長老之室節流/後排格/加速效果全照原作
         if (player.dead) return true;   // 自爆把人炸死:不算步驟異常,交主迴圈撞死即停
@@ -1285,7 +1311,7 @@
           if (fastMode) {
             // ⚔ 軍王之室:鑰匙用完 → 核心 kbVictoryTeleport 已把人傳回村(mapState 變了)→ 剩餘時間在村莊,收快速段
             if (isKing && !kingLeftRoom && mapState && mapState.current !== huntMap) {
-              kingLeftRoom = true; fastMode = false; fastOff = true; fastWhy = 'king-left';
+              kingLeftRoom = true; fastFlushDebt(); fastMode = false; fastOff = true; fastWhy = 'king-left';
               console.info('[AFK] ⚔ 軍王之室:鑰匙用完被傳回村,剩餘離線時間無戰鬥收益。');
               continue;
             }
@@ -1320,7 +1346,7 @@
               }
               if (fastBossUid == null && player.lv !== lastLv) {   // BOSS 經驗大,常直接升級 → 重新取樣殺速
                 lastLv = player.lv;
-                fastMode = false; fastWhy = 'levelup'; sampleGrew = false; sampleEnd = done + FAST_RESAMPLE_TICKS;
+                fastFlushDebt(); fastMode = false; fastWhy = 'levelup'; sampleGrew = false; sampleEnd = done + FAST_RESAMPLE_TICKS;
                 beginSample(done);
               }
               continue;
@@ -1332,19 +1358,19 @@
             if (!fastEventStep()) {
               if (_dryHit) {
                 _dryHit = false;
-                fastMode = false; fastWhy = 'dry'; sampleGrew = false; hpFloorFixed = true;
+                fastFlushDebt(); fastMode = false; fastWhy = 'dry'; sampleGrew = false; hpFloorFixed = true;
                 sampleEnd = done + FAST_SAMPLE_TICKS;
                 beginSample(done);
                 console.info('[AFK] ⚡ 消耗品斷貨(戰局質變):退出快速段重新取樣(固定 70% 血量門檻),新戰局撐得穩再回快速。');
                 continue;
               }
-              fastMode = false; fastOff = true; fastWhy = 'error';
+              fastFlushDebt(); fastMode = false; fastOff = true; fastWhy = 'error';
               console.info('[AFK] ⚡ 快速結算退回全模擬(步驟異常),剩餘時間照真模擬。');
               continue;
             }
             if (player.lv !== lastLv) {   // 升級 → 戰力變了 → 重新取樣殺速
               lastLv = player.lv;
-              fastMode = false; fastWhy = 'levelup'; sampleGrew = false; sampleEnd = done + FAST_RESAMPLE_TICKS;
+              fastFlushDebt(); fastMode = false; fastWhy = 'levelup'; sampleGrew = false; sampleEnd = done + FAST_RESAMPLE_TICKS;
               beginSample(done);
             }
             continue;

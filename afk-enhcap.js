@@ -254,7 +254,7 @@
         try { mob = mapState.mobs[idx]; wasDead = !mob || !!mob._dead; } catch (e) {}
         var r = origKill.apply(this, arguments);
         try {
-          if (enabled() && mob && !wasDead && mob._dead && mob.race !== '建築' && !mob._infernoNoReward &&
+          if (enabled() && mob && !wasDead && mob._dead && !mob._infernoReviveAt && mob.race !== '建築' && !mob._infernoNoReward &&
               typeof gainItem === 'function') {
             // 單次擲骰、一次掉一種：武器 1%、盔甲 0.5%、飾品 0.5%（合計 2%）
             var roll = Math.random(), acc = 0;

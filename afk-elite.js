@@ -133,7 +133,7 @@ var displayName = mob && mob.n;
 if (mob && mob._afkOrigName) mob.n = mob._afkOrigName; // 還原原名，專屬掉落表才查得到
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && elite && mob._dead &&!mob._infernoNoReward) {
+if (enabled() && elite && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward) {
 player.afkEliteKills = (player.afkEliteKills || 0) + 1;
 var scroll = SCROLLS[Math.floor(Math.random() * SCROLLS.length)];
 if (typeof gainItem === 'function' && DB.items[scroll]) gainItem(scroll, 1);

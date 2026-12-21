@@ -24,21 +24,69 @@ if (typeof _lzSet !== 'function') return false;
 return !!_lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
 } catch (e) { return false; }
 }
-// 世界王獎勵入帳失敗的待補發：成功才清除（含遺物卷軸一併補），定時/開面板/再挑戰時重試。
+// 世界王獎勵入帳失敗的待補發（含遺物卷軸一併補），定時/開面板/再挑戰時重試。
+// 冪等:卷軸先入背包、清 pending、存檔成功(卷軸+清除同一次存檔原子落盤)才入帳惡搞幣——
+// 舊順序在入帳後、存檔前當機/重整會讓 pending 復活,幣與卷軸一起重複補發。
+// 入帳失敗還原 pending(scroll 已給的不重給,scrolls 計數)並再存檔。
 function retryWorldBossReward() {
 try {
 var p = (typeof player !== 'undefined' && player) ? player.afkWorldBossPending : null;
 if (!p || !(p.reward > 0)) return true;
-if (!addCoins(p.reward)) return false;
-player.afkWorldBossPending = null;
+var scrolls = (typeof p.scrolls === 'number') ? p.scrolls : (p.scrollDone ? 0 : 1);
 var ids = ['scroll_relic_weapon', 'scroll_relic_armor', 'scroll_relic_acc'];
-if (typeof gainItem === 'function') gainItem(ids[Math.floor(Math.random() * 3)], 1);
-if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">討伐世界王獎勵補發成功！惡搞幣 +' + p.reward.toLocaleString() + '（目前 ' + coins().toLocaleString() + '）＋遺物卷軸一張</span>');
+if (typeof gainItem === 'function') for (var i = 0; i < scrolls; i++) gainItem(ids[Math.floor(Math.random() * 3)], 1);
+p.scrolls = 0; delete p.scrollDone;
+player.afkWorldBossPending = null;
+if (typeof saveGame === 'function' && saveGame() !== true) { player.afkWorldBossPending = p; return false; }
+if (!addCoins(p.reward)) {
+player.afkWorldBossPending = p;
 if (typeof saveGame === 'function') saveGame();
+return false;
+}
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">討伐世界王獎勵補發成功！惡搞幣 +' + p.reward.toLocaleString() + '（目前 ' + coins().toLocaleString() + '）' + (scrolls ? '＋遺物卷軸 ×' + scrolls : '') + '</span>');
 return true;
 } catch (e) { return false; }
 }
 function weekKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+// 跨角色共用每日桶（與競技場 afk-arena、攻城 js/30 共用同一 key/格式）：世界王每日次數存這裡，
+// 8 角色輪領不能重置（惡搞幣本來就是共用桶，次數也必須共用）。舊 player.afkWeeklyBoss 只作遷移/後備。
+var SHARED_KEY = 'afk_shared_daily_v1';
+function sharedRead() {
+try {
+var raw = (typeof _lzGet === 'function') ? _lzGet(SHARED_KEY) : localStorage.getItem(SHARED_KEY);
+if (!raw) return {};
+var o = JSON.parse(raw);
+return (o && typeof o === 'object') ? o : {};
+} catch (e) { return null; } // 桶損壞回 null：fail-closed 視同今日已挑戰，不退回角色欄位重開輪領
+}
+function sharedWrite(o) {
+try {
+var txt = JSON.stringify(o);
+if (typeof _lzSet === 'function') return !!_lzSet(SHARED_KEY, txt);
+localStorage.setItem(SHARED_KEY, txt); return true;
+} catch (e) { return false; }
+}
+function worldBossDoneToday() {
+var o = sharedRead();
+if (o === null) return true;
+return o.worldBossDay === weekKey() || !!(typeof player !== 'undefined' && player && player.afkWeeklyBoss === weekKey());
+}
+function markWorldBossToday() { // 成功回傳記次前的值（供生成失敗退回）；false=寫入失敗
+var o = sharedRead();
+if (o === null) return false;
+var prev = o.worldBossDay;
+o.worldBossDay = weekKey();
+if (!sharedWrite(o)) { if (typeof player !== 'undefined' && player) player.afkWeeklyBoss = weekKey(); return false; }
+if (typeof player !== 'undefined' && player) player.afkWeeklyBoss = weekKey();
+return prev;
+}
+function unmarkWorldBoss(prev) {
+if (prev === weekKey()) return;
+var o = sharedRead(); if (o === null) return;
+if (prev === undefined || prev === null) delete o.worldBossDay; else o.worldBossDay = prev;
+sharedWrite(o);
+try { if (typeof player !== 'undefined' && player && player.afkWeeklyBoss === weekKey()) delete player.afkWeeklyBoss; } catch (e) {}
+}
 var SHOP = [
 { id: 'scroll_relic_weapon', price: 50000 },
 { id: 'scroll_relic_armor', price: 30000 },
@@ -105,17 +153,20 @@ if (typeof updateUI === 'function') updateUI();
 };
 function bossHTML() {
 retryWorldBossReward();
-var done = player && player.afkWeeklyBoss === weekKey();
+var done = worldBossDoneToday();
 return '<div style="padding:1em;line-height:1.9"><h3>每日世界王討伐</h3>' +
-'<p>每日可挑戰一次強化頭目（世界王成功生成才計算今日次數，生成失敗不扣次數），勝利獎勵惡搞幣 150,000～300,000（依當日世界王種類）＋遺物卷軸隨機一張，每日更新種類與獎勵、每日重置挑戰次數。</p>' +
-(done ? '<p class="text-slate-400">今日已挑戰，明天再來。</p>' :
+'<p>每日可挑戰一次強化頭目（全角色共用每日 1 次，換角色不重置；世界王成功生成才計算今日次數，生成失敗不扣次數），勝利獎勵惡搞幣 150,000～300,000（依當日世界王種類）＋遺物卷軸隨機一張，每日更新種類與獎勵、每日重置挑戰次數。</p>' +
+(done ? '<p class="text-slate-400">今日已挑戰（全角色共用），明天再來。</p>' :
 '<button type="button" class="btn" onclick="window.__afkWeeklyBoss()">挑戰世界王</button>') + '</div>';
 }
 window.__afkWeeklyBoss = function () {
+var markPrev = weekKey();
 try {
-if (!player || player.afkWeeklyBoss === weekKey()) return;
+if (!player || worldBossDoneToday()) { if (player && typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">每日世界王今日已挑戰（全角色共用），明天再來。</span>'); return; }
 retryWorldBossReward();
-var fail = function () { if (typeof logSys === 'function') logSys('<span class="text-red-400">世界王生成失敗，今日次數未扣除，可再試一次。</span>'); };
+markPrev = markWorldBossToday(); // 先記共用次數再生成：生成成功才保留，失敗退回（見 fail）
+if (markPrev === false) { if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">世界王共用挑戰紀錄寫入失敗，為防輪領暫不開放挑戰，請稍後再試。</span>'); return; }
+var fail = function () { unmarkWorldBoss(markPrev); if (typeof logSys === 'function') logSys('<span class="text-red-400">世界王生成失敗，今日次數未扣除，可再試一次。</span>'); };
 // 先正確切到新兵修練場（changeMap 只吃 force 布林、目標讀選單，舊寫法 changeMap('training')
 // 等於 force='training'、根本沒換圖，600ms 後還會覆寫當前地圖的怪）；生怪成功才扣今日次數。
 if (typeof setMapSelectors === 'function') setMapSelectors('training');
@@ -129,10 +180,10 @@ mob.hp = mob.mhp = mob.curHp = Math.floor((mob.mhp || mob.hp || mob.curHp || 100
 if (Array.isArray(mob.dmg)) mob.dmg = [Math.max(1, Math.floor(mob.dmg[0] * 2)), Math.max(1, Math.floor(mob.dmg[1] * 2))];
 else if (mob.dmg) mob.dmg = Math.floor(mob.dmg * 2);
 if (typeof renderMobs === 'function') renderMobs();
-player.afkWeeklyBoss = weekKey(); // 生怪成功才扣今日次數（重整/失敗不吃次數）
+// 生怪成功：共用次數已於生成前記下並保留（失敗已由 fail 退回）；player 欄位為鏡像後備
 if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">每日世界王討伐出現了！</span>');
 if (typeof saveGame === 'function') saveGame();
-} catch (e) { if (typeof logSys === 'function') logSys('<span class="text-red-400">世界王生成失敗，今日次數未扣除，可再試一次。</span>');}
+} catch (e) { unmarkWorldBoss(markPrev); if (typeof logSys === 'function') logSys('<span class="text-red-400">世界王生成失敗，今日次數未扣除，可再試一次。</span>');}
 };
 function init() {
 // 0 缺圖修補：無專屬圖示的技能借用相近既有圖示（2026-12-20 圖檔稽核）
@@ -190,7 +241,7 @@ var isBoss = mob && mob._afkWeeklyBoss;
 var wasDead = !mob || !!mob._dead;
 var r = origKill.apply(this, arguments);
 // 真死亡才發獎（已死重複呼叫／變身復活未死都不發），發獎前先清旗標防重複領取
-if (isBoss && !wasDead && mob._dead) {
+if (isBoss && !wasDead && mob._dead && !mob._infernoReviveAt) { // 不死首次死亡（待復活）不發獎，真死亡才發
 var reward = mob._afkBossReward ? mob._afkBossReward : 200000;
 if (addCoins(reward)) {
 mob._afkWeeklyBoss = false; // 入帳成功才清旗標
@@ -200,7 +251,14 @@ if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold"
 } else {
 // 入帳失敗：不假裝成功，獎勵存待補發（旗標轉移到 pending 防重複領），定時自動重試補發
 mob._afkWeeklyBoss = false;
-if (typeof player !== 'undefined' && player) player.afkWorldBossPending = { reward: reward, day: weekKey() };
+if (typeof player !== 'undefined' && player) { // 舊 pending 未補掉時累加幣與卷軸,不可覆蓋遺失
+var _oldP = player.afkWorldBossPending;
+if (_oldP && _oldP.reward > 0) {
+_oldP.reward += reward;
+_oldP.scrolls = ((typeof _oldP.scrolls === 'number') ? _oldP.scrolls : (_oldP.scrollDone ? 0 : 1)) + 1;
+delete _oldP.scrollDone;
+} else player.afkWorldBossPending = { reward: reward, scrolls: 1, day: weekKey() };
+}
 if (typeof logSys === 'function') logSys('<span class="text-red-400 font-bold">討伐世界王！但惡搞幣 +' + reward.toLocaleString() + ' 入帳失敗，已記錄待補發，將自動重試。</span>');
 }
 if (typeof saveGame === 'function') saveGame();

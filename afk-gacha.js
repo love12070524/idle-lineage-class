@@ -32,8 +32,8 @@ var txt = (un && typeof un === 'object') ? un.payload : un;
 var st = txt ? JSON.parse(txt) : { diamonds: 0 };
 st.diamonds = (st.diamonds || 0) + n;
 if (st.diamonds < 0) return false;
-if (typeof _lzSet === 'function') _lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st));
-return true;
+if (typeof _lzSet !== 'function') return false;
+return !!_lzSet('fb5_pandora_relic_market_v1', typeof _saveWrap === 'function' ? _saveWrap(JSON.stringify(st)) : JSON.stringify(st)); // 後備寫入失敗不可報成功
 } catch (e) { return false; }
 }
 

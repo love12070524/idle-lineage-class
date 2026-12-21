@@ -1,5 +1,8 @@
 /* afk-domtower.js — 傲慢之塔101~200樓擴充（見 extendPride）＋支配傲慢之塔:左邊地區下拉獨立地區「支配傲慢之塔」,
-   右邊10層:10/20/30...90樓/頂樓(對應原傲慢塔2~10...91~100段怪,段頭目降小怪)。永久生效。 */
+   右邊10層:10/20/30...90樓/頂樓(對應原傲慢塔2~10...91~100段怪,段頭目降小怪)。永久生效。
+   進入門檻與原傲慢塔同段一致（prideReq）：10樓需曾擊敗潔尼斯女王，20~頂樓需持有對應
+   11/21/.../91F 傳送符/支配符/移動卷軸（僅移動卷軸時進場消耗一張，js/11 changeMap 處理），
+   不可無符直達高樓層刷怪。 */
 (function () {
 'use strict';
 var SEGMENTS = ['pride_2_10','pride_11_20','pride_21_30','pride_31_40','pride_41_50',
@@ -164,9 +167,12 @@ DB.maps['dom_pride_' + (i + 1)] = pool;
 if (typeof SPECIAL_AREA_BG !== 'undefined') SEG_BG.forEach(function (bg, i) { SPECIAL_AREA_BG['dom_pride_' + (i + 1)] = 'assets/area/1920x1080/' + bg + '.jpg'; });
 if (typeof MAP_CATEGORIES !== 'undefined' && Array.isArray(MAP_CATEGORIES.tower)) {
 for (var f = 1; f <= 10; f++) {
+// prideReq 與原傲慢塔同段一致：dom 10樓=pride_2_10（潔尼斯）、20樓=11F、...、頂樓=91F。
+// MAP_REGIONS 只存 {v,t}，門檻由 MAP_CATEGORIES 解析（js/11 regionMapList/mapOptDisabled/changeMap 閘門）。
+var req = f === 1 ? 'jenis' : (f - 1) * 10 + 1;
 var ex = MAP_CATEGORIES.tower.find(function (m) { return m.v === 'dom_pride_' + f; });
-if (ex) ex.t = LABELS[f - 1];
-else MAP_CATEGORIES.tower.push({ v: 'dom_pride_' + f, t: LABELS[f - 1], c: '#f0abfc' });
+if (ex) { ex.t = LABELS[f - 1]; ex.prideReq = req; }
+else MAP_CATEGORIES.tower.push({ v: 'dom_pride_' + f, t: LABELS[f - 1], c: '#f0abfc', prideReq: req });
 }
 }
 if (typeof MAP_REGIONS !== 'undefined') {

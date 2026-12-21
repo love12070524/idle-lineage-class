@@ -67,7 +67,7 @@ var mob = (typeof mapState !== 'undefined' && mapState.mobs && mapState.mobs[idx
 var wasDead = mob && mob._dead;
 var r = origKill.apply(this, arguments);
 try {
-if (mob && !wasDead && mob._dead && !mob._infernoNoReward && mob.race !== '建築') {
+if (mob && !wasDead && mob._dead && !mob._infernoReviveAt && !mob._infernoNoReward && mob.race !== '建築') {
 if (mob._afkElite) { if (Math.random() < topUpP(0.01)) dropFromPool(POOLS.elite); }
 else if (mob.boss) {
 if (typeof infernoActive === 'function' && infernoActive()) { if (Math.random() < topUpP(0.05)) dropFromPool(POOLS.inferno); }

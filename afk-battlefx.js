@@ -58,7 +58,7 @@
         var wasDead = !mob || !!mob._dead;
         var r = origKill.apply(this, arguments);
         try {
-          if (!mob || wasDead || !mob._dead) return r; // 沒真的死（變身/復活/重複呼叫）不計連擊、不放粒子
+          if (!mob || wasDead || !mob._dead || mob._infernoReviveAt) return r; // 沒真的死（變身/不死待復活/重複呼叫）不計連擊、不放粒子
           combo += 1;
           showCombo();
           clearTimeout(comboTimer);

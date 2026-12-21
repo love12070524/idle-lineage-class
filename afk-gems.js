@@ -219,7 +219,7 @@ var mob = null, wasDead = true;
 try { mob = mapState.mobs[idx]; wasDead =!mob ||!!mob._dead;} catch (e) {}
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && mob &&!wasDead && mob._dead &&!mob._infernoNoReward &&
+if (enabled() && mob &&!wasDead && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward &&
 mob.race!== '建築' && mob.race!== '寶箱' && typeof gainItem === 'function') {
 if (Math.random() < (mob.boss? BOSS_DROP_RATE: DROP_RATE)) {
 var type = GEM_TYPES[Math.floor(Math.random() * GEM_TYPES.length)];

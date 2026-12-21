@@ -173,7 +173,7 @@ var isTowerMob =!!(mob && mob._afkTower &&!wasDead);
 if (mob && mob._afkOrigName) mob.n = mob._afkOrigName;
 var r = origKill.apply(this, arguments);
 try {
-if (inTower() && isTowerMob && mob._dead) {
+if (inTower() && isTowerMob && mob._dead && !mob._infernoReviveAt) { // 不死首次死亡（待復活）不計層數
 player.afkTower.kills++;
 if (player.afkTower.kills >= needFor(player.afkTower.floor)) advanceFloor();
 else logSys('<span class="text-slate-300">🗼 試煉塔 ' + player.afkTower.floor + ' 層進度 ' + player.afkTower.kills + '/' + needFor(player.afkTower.floor) + '</span>');

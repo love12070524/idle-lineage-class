@@ -143,7 +143,7 @@
         var isBoss = !!(mob && (mob.boss || mob.isBoss));
         var r = origKill.apply(this, arguments);
         try {
-          if (mob && !wasDead && mob._dead && !mob._infernoNoReward && mob.race !== '建築' &&
+          if (mob && !wasDead && mob._dead && !mob._infernoReviveAt && !mob._infernoNoReward && mob.race !== '建築' &&
               Math.random() < (isBoss ? 0.01 : 0.001)) {
             var grant = function (tries) {
               var res = adjustCoins(1);
