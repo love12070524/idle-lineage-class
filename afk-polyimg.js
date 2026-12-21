@@ -117,10 +117,25 @@
       var lv2 = lvM ? parseInt(lvM[1], 10) : 0;
       btn.setAttribute('data-afk-filter', (ANIM_FORMS[name] || FLAME_FORMS[name]) ? 'none' : armorFilter(name, lv2));
       var folder = formFolder(name);
-      var img = (name === '變形怪首領' || ANIM_FORMS[name]) ? 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png' : 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
       var _ff = (typeof findPolyForm === 'function') ? findPolyForm(name) : null; var _form = _ff && _ff.form;
+      // 夏納（維持職業外觀）／真夏納（職業式變身）沒有 morphanim 圖，走 classanim：依玩家 avatar、正面（d5 南向）、unarmed 全職業皆有（3.4.64 修破圖）
+      var _av = (typeof player !== 'undefined' && player && player.avatar) || (typeof ATK_AV_BY_CLS !== 'undefined' && typeof player !== 'undefined' && player && ATK_AV_BY_CLS[player.cls]) || '王子';
+      var img, fbImg = '';
+      if (_form && _form.classMorph) {
+        img = 'assets/classanim/' + encodeURIComponent(name + _av + 'd5') + '/unarmed_idle_0.png';
+        fbImg = 'assets/classanim/' + encodeURIComponent(name + _av) + '/unarmed_idle_0.png';
+      } else if (_form && _form.keepClassAppearance) {
+        img = 'assets/classanim/' + encodeURIComponent(_av + 'd5') + '/unarmed_idle_0.png';
+        fbImg = 'assets/classanim/' + encodeURIComponent(_av) + '/unarmed_idle_0.png';
+      } else if (name === '變形怪首領' || ANIM_FORMS[name]) {
+        img = 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png';
+      } else {
+        img = 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
+        if (FRONT_SFX[folder]) fbImg = 'assets/morphanim/' + encodeURIComponent(folder) + '/idle_0.png';
+      }
+      if (_form && (_form.classMorph || _form.keepClassAppearance)) btn.setAttribute('data-afk-filter', 'none'); // 職業圖不套盔甲改色（與戰鬥畫面一致）
       btn.innerHTML =
-        '<span class="afk-poly-imgwrap"><img src="' + img + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'assets/classanim/royal_m/idle_0.png\';}else{this.style.display=\'none\';}"></span>' +
+        '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
         '<span class="afk-poly-name ' + ((_form && _form.c) || '') + '"' + ((_form && _form._afkColor) ? ' style="color:' + _form._afkColor + '"' : '') + '>' + name + '</span>';
     });

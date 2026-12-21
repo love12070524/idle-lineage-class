@@ -29,13 +29,37 @@ return name;
 }
 var ANIM_FORMS = {'安塔瑞斯':1,'林德拜爾':1,'吉爾塔斯':1,'伊弗利特':1,'冰之女王':1,'傲慢的潔尼斯女王':1,'暗殺軍王史雷佛':1,'魔獸軍王巴蘭卡':1,'法令軍王蕾雅':1,'闇黑君王':1,'血騎士':1,'魂騎士':1,'暗黑火焰戰士':1,'暗黑火焰弓箭手':1,'黑暗復仇者':1,'黑法師':1,'魔族暗殺團':1,'哈汀之影':1,'邪惡的鐮刀死神':1,'不滅的巫妖':1,'不死的木乃伊王':1,'梅杜莎':1,'奇美拉':1,'骨龍':1,'翼龍':1,'白面金毛九尾狐・玉藻':1,'暗黑思克巴女皇':1,'大地荒龍':1,'深淵之主':1,'混沌':1};
 function formImg(name) {
+// 夏納（維持職業外觀）／真夏納（職業式變身）沒有 morphanim 圖，走 classanim：依玩家 avatar、正面（d5 南向）、unarmed 全職業皆有（3.4.64 修破圖）
+try {
+var _f = (typeof findPolyForm === 'function') ? findPolyForm(name) : null;
+var _form = _f && _f.form;
+if (_form && (_form.classMorph || _form.keepClassAppearance)) {
+var _av = (typeof player !== 'undefined' && player && player.avatar) || (typeof ATK_AV_BY_CLS !== 'undefined' && typeof player !== 'undefined' && player && ATK_AV_BY_CLS[player.cls]) || '王子';
+return 'assets/classanim/' + encodeURIComponent((_form.classMorph ? name : '') + _av + 'd5') + '/unarmed_idle_0.png';
+}
+} catch (e) {}
 if (name === '變形怪首領' || ANIM_FORMS[name]) return 'assets/anim/' + encodeURIComponent(name) + '/idle_0.png';
 var folder = formFolder(name);
 return 'assets/morphanim/' + encodeURIComponent(folder + (FRONT_SFX[folder] || '')) + '/idle_0.png';
 }
 window.__afkPolyImgErr = function (img) {
-if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = img.src.replace(/(2|F)\/idle_0\.png/, '/idle_0.png'); }
-else img.style.visibility = 'hidden';
+if (!img.dataset.fb) {
+img.dataset.fb = '1';
+var src = img.src;
+// classanim 正面夾 d5 載不到 → 退回基準夾
+if (/classanim\/[^/]*d5\/unarmed_idle_0\.png/.test(src)) { img.src = src.replace(/d5\/unarmed_idle_0\.png/, '/unarmed_idle_0.png'); return; }
+// 只對有正面夾（FRONT_SFX）的 morphanim 形態退尾綴，避免誤傷 flamedk2 等本身以 2 結尾的資料夾（3.4.64 修）
+var m = src.match(/morphanim\/([^/]+)\/idle_0\.png/);
+if (m) {
+var folder = decodeURIComponent(m[1]);
+var sfx = folder.slice(-1);
+var base = folder.slice(0, -1);
+if ((sfx === '2' || sfx === 'F') && FRONT_SFX[base] === sfx) { img.src = src.replace(encodeURIComponent(folder), encodeURIComponent(base)); return; }
+}
+img.style.visibility = 'hidden';
+return;
+}
+img.style.visibility = 'hidden';
 };
 
 function dex() {

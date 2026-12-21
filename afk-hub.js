@@ -50,10 +50,10 @@ var CATS = [
 { n: '🗺 地圖', items: [
 { n: '🏟 競技場', d: '連戰 10 隻頭目，通關領 500 惡搞幣＋稱號', go: function () { goMap('afk_arena'); } },
 { n: '🌊 深海遺跡', d: '65 級新地圖，新怪與新遺物', go: function () { goMap('afk_deepsea'); } },
-{ n: '冰封王座', d: '80 級新地圖，新怪與新遺物', go: goMap('afk_ice') },
-{ n: '雷霆天穹', d: '85 級新地圖，雷鳥與風暴之王、新遺物', go: goMap('afk_storm') },
-{ n: '亡者墓園', d: '85 級新地圖，亡靈大軍與亡者之王、新遺物', go: goMap('afk_crypt') },
-{ n: '沙漠遺跡', d: '85 級新地圖，法老王與古代守衛、新遺物', go: goMap('afk_desert') },
+{ n: '冰封王座', d: '80 級新地圖，新怪與新遺物', go: function () { goMap('afk_ice'); } },
+{ n: '雷霆天穹', d: '85 級新地圖，雷鳥與風暴之王、新遺物', go: function () { goMap('afk_storm'); } },
+{ n: '亡者墓園', d: '85 級新地圖，亡靈大軍與亡者之王、新遺物', go: function () { goMap('afk_crypt'); } },
+{ n: '沙漠遺跡', d: '85 級新地圖，法老王與古代守衛、新遺物', go: function () { goMap('afk_desert'); } },
 { n: '🔥 熔岩地獄', d: '75 級新地圖，新怪與新遺物', go: function () { goMap('afk_lava'); } },
 { n: '🗼 無盡試煉塔', d: '層層挑戰，紀錄最高層', go: function () { goMap('afk_tower'); } }
 ] },
@@ -73,7 +73,8 @@ var CATS = [
 ];
 
 function openMarket() {
-try { if (typeof interactNPC === 'function') interactNPC('npc_pandora'); } catch (e) {}
+// interactNPC 必須傳 townId（未傳會拋錯被吞、入口無反應，3.4.64 修：改用 npc() 自動找城鎮）
+npc('npc_pandora');
 }
 function goMap(id) {
 try {
@@ -137,8 +138,31 @@ bar.appendChild(b);
 } catch (e) {}
 }
 
+function guardChangeMap() {
+// 核心 changeMap 在地圖選單值為空（選單沒有該地圖，如未攻城勝利時的風木地監）時會把 mapState.current 清成 ''（3.4.64 修：空值先還原選單不切圖；切完若 current 變空也還原）
+if (typeof window.changeMap !== 'function' || window.changeMap.__afkHubGuard) return;
+var origChange = window.changeMap;
+window.changeMap = function (force) {
+try {
+var sel = document.getElementById('map-select');
+if (sel && !sel.value) { if (typeof syncMapSelectors === 'function') syncMapSelectors(); return; }
+} catch (e) {}
+var prev = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+var r = origChange.apply(this, arguments);
+try {
+if (prev && typeof mapState !== 'undefined' && mapState && !mapState.current) {
+mapState.current = prev;
+if (typeof syncMapSelectors === 'function') syncMapSelectors();
+}
+} catch (e) {}
+return r;
+};
+window.changeMap.__afkHubGuard = true;
+}
+
 function init() {
 addEntry();
+guardChangeMap();
 setInterval(addEntry, 2000);
 console.log('[AFK-hub] hooks OK — 新功能總覽頁已就緒。');
 }

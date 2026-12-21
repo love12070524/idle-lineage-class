@@ -26,11 +26,14 @@ return typeof isRelic === 'function' ? isRelic(d) : !!(d && d.relic);
 function boostTable(table) {
 if (!table || table.__afkRelicRate) return 0;
 var n = 0;
+// 傲慢塔 101~200 與本體共用同一個掉落 entry 物件，逐鍵遍歷會把同一 entry 乘多次（3.4.64 修：Set 去重，只乘一次）
+var seen = new Set();
 Object.keys(table).forEach(function (mobName) {
 var list = table[mobName];
 if (!Array.isArray(list)) return;
 list.forEach(function (entry) {
-if (Array.isArray(entry) && typeof entry[1] === 'number' && isRelicItem(entry[0])) {
+if (Array.isArray(entry) && typeof entry[1] === 'number' && isRelicItem(entry[0]) && !seen.has(entry)) {
+seen.add(entry);
 entry[1] *= MULT;
 n++;
 }
