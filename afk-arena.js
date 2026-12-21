@@ -1,6 +1,11 @@
 /* ============================================================================
-* afk-arena.js — 競技場連戰：連續討伐 10 隻頭目（依玩家等級帶抽模板、逐輪強化），
-* 計時挑戰；全通關獎勵 500 惡搞幣＋稱號「競技場王者」（名字旁顯示）。
+* afk-arena.js — 競技場連戰：連續討伐 10 隻頭目（依玩家等級帶抽模板、逐輪強化），計時挑戰。
+* 難度分級（依進入時玩家等級自動分級，獎勵隨級別提升，文字以本檔為準）：
+*   青銅 Lv.1~49 ：頭目等級帶 Lv-12~+8、強度×1、逐輪+12%、通關 500 惡搞幣＋稱號「競技場王者」
+*   白銀 Lv.50~69：頭目等級帶 Lv-8~+10、強度×1.5、逐輪+15%、通關 1,000 惡搞幣＋稱號「競技場王者」
+*   黃金 Lv.70~89：頭目等級帶 Lv-5~+12、強度×2.2、逐輪+18%、通關 2,000 惡搞幣＋稱號「競技場王者」
+*   王者 Lv.90+  ：頭目等級帶 Lv-2~+15、強度×3.2、逐輪+22%、通關 4,000 惡搞幣＋稱號「競技場霸主」
+* 強度倍率套用頭目 HP 與傷害；另命中/AC 依級別 +3/-3 遞增。各級最佳通關時間分開記錄。
 * 入口：地圖區域列「🏟 競技場」。死亡或離開地圖即結束。沿用核心出怪/戰鬥流程。
 * ========================================================================== */
 (function () {
@@ -8,7 +13,27 @@
 function enabled() { return true;} // 永久生效，不設開關
 
 var ARENA_MAP = 'afk_arena';
-var ROUNDS = 10, REWARD = 500;
+var ROUNDS = 10;
+var TIERS = [
+{ name: '青銅', minLv: 1, bandLo: -12, bandHi: 8, mult: 1, roundStep: 0.12, reward: 500, title: '競技場王者' },
+{ name: '白銀', minLv: 50, bandLo: -8, bandHi: 10, mult: 1.5, roundStep: 0.15, reward: 1000, title: '競技場王者' },
+{ name: '黃金', minLv: 70, bandLo: -5, bandHi: 12, mult: 2.2, roundStep: 0.18, reward: 2000, title: '競技場王者' },
+{ name: '王者', minLv: 90, bandLo: -2, bandHi: 15, mult: 3.2, roundStep: 0.22, reward: 4000, title: '競技場霸主' }
+];
+function tierForLevel(lv) {
+var idx = 0;
+TIERS.forEach(function (t, i) { if ((lv || 1) >= t.minLv) idx = i; });
+return idx;
+}
+function runTier() {
+var idx = player && player.afkArena && typeof player.afkArena.tier === 'number' ? player.afkArena.tier : tierForLevel(player && player.lv);
+return TIERS[Math.max(0, Math.min(TIERS.length - 1, idx))];
+}
+function tierText(idx) {
+var t = TIERS[idx];
+var next = TIERS[idx + 1];
+return t.name + '級（強度×' + t.mult + '、逐輪+' + Math.round(t.roundStep * 100) + '%、通關惡搞幣 +' + t.reward.toLocaleString() + '＋稱號「' + t.title + '」' + (next ? '；Lv.' + next.minLv + ' 升' + next.name + '級' : '；最高級別') + '）';
+}
 var bossPool = null;
 
 function coins() {
@@ -56,7 +81,8 @@ function pickBoss(round) {
 var pool = buildPool();
 if (!pool.length) return null;
 var lv = (player && player.lv) || 1;
-var band = pool.filter(function (m) { return m.lv >= lv - 12 && m.lv <= lv + 8;});
+var tier = runTier();
+var band = pool.filter(function (m) { return m.lv >= lv + tier.bandLo && m.lv <= lv + tier.bandHi;});
 if (!band.length) band = pool.slice().sort(function (a, b) { return Math.abs(a.lv - lv) - Math.abs(b.lv - lv);}).slice(0, 12);
 return band[Math.floor(Math.random() * band.length)];
 }
@@ -67,10 +93,16 @@ var mob = Object.assign({}, base);
 mob._afkOrigName = base.n;
 mob.n = '' + base.n;
 mob._afkArena = round;
-var mult = 1 + (round - 1) * 0.12;
+var tier = runTier();
+var tierIdx = TIERS.indexOf(tier);
+mob._afkArenaTier = tierIdx;
+var mult = tier.mult * (1 + (round - 1) * tier.roundStep);
 mob.hp = Math.max(1, Math.floor(base.hp * mult));
 mob.curHp = mob.hp;
 if (Array.isArray(base.dmg)) mob.dmg = [Math.max(1, Math.floor(base.dmg[0] * mult)), Math.max(1, Math.floor(base.dmg[1] * mult))];
+if (base.db) mob.db = Math.floor(base.db * mult);
+mob.hit = (base.hit || 0) + tierIdx * 3;
+mob.ac = (base.ac || 0) - tierIdx * 3;
 mob.beh = '主動';
 mob._dead = false;
 if (typeof uid === 'function') mob.uid = uid();
@@ -89,14 +121,19 @@ function fmtTime(s) { return Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒';}
 function endRun(reason, won) {
 if (!player ||!player.afkArena) return;
 var t = elapsed();
+var tier = runTier();
+var tierIdx = TIERS.indexOf(tier);
 player.afkArena = null;
 if (won) {
-addCoins(REWARD);
+addCoins(tier.reward);
 player.afkArenaTitle = true;
+if (tierIdx > (player.afkArenaTitleTier || 0)) player.afkArenaTitleTier = tierIdx;
 if (!player.afkArenaBest || t < player.afkArenaBest) player.afkArenaBest = t;
-logSys('<span class="text-yellow-300 font-bold">🏟 競技場 10 連戰全通關！用時 ' + fmtTime(t) + '，惡搞幣 +' + REWARD + '，獲得稱號！</span>');
+if (!player.afkArenaBestByTier) player.afkArenaBestByTier = {};
+if (!player.afkArenaBestByTier[tierIdx] || t < player.afkArenaBestByTier[tierIdx]) player.afkArenaBestByTier[tierIdx] = t;
+logSys('<span class="text-yellow-300 font-bold">🏟 競技場' + tier.name + '級 10 連戰全通關！用時 ' + fmtTime(t) + '，惡搞幣 +' + tier.reward.toLocaleString() + '，獲得稱號「' + tier.title + '」！</span>');
 } else {
-logSys('<span class="text-amber-300 font-bold">🏟 競技場挑戰結束（' + reason + '），用時 ' + fmtTime(t) + '。</span>');
+logSys('<span class="text-amber-300 font-bold">🏟 競技場' + tier.name + '級挑戰結束（' + reason + '），用時 ' + fmtTime(t) + '。</span>');
 }
 if (typeof saveGame === 'function') saveGame();
 ensureTitle();
@@ -109,16 +146,17 @@ for (var i = 0; i < mapState.mobs.length; i++) spawnMob(i);
 
 window.__afkArenaEnter = function () {
 if (!enabled() ||!player ||!player.cls || player.dead) return;
-if (!player.afkArena) player.afkArena = { round: 1, kills: 0, startTs: Date.now()};
+if (!player.afkArena) player.afkArena = { round: 1, kills: 0, startTs: Date.now(), tier: tierForLevel(player.lv) };
 try {
 if (typeof setMapSelectors === 'function') setMapSelectors(ARENA_MAP);
 if (typeof changeMap === 'function') changeMap(true);
 respawnAll();
-logSys('<span class="text-amber-300 font-bold">🏟 競技場開戰！連續討伐 ' + ROUNDS + ' 隻頭目，第 1 隻登場。</span>');
+logSys('<span class="text-amber-300 font-bold">🏟 競技場開戰！' + tierText(player.afkArena.tier) + '，連續討伐 ' + ROUNDS + ' 隻頭目，第 1 隻登場。</span>');
 if (typeof saveGame === 'function') saveGame();
 } catch (e) { logSys('<span class="text-red-400">進入競技場失敗。</span>');}
 };
 window.__afkArenaState = function () { return player? player.afkArena: null;};
+window.__afkArenaTiers = TIERS;
 
 function ensureTitle() {
 try {
@@ -132,7 +170,7 @@ el.id = 'afk-arena-title';
 el.style.cssText = 'line-height:1.15;color:#f59e0b;font-size:8px;font-weight:900;letter-spacing:0;white-space:nowrap';
 nameRow.insertBefore(el, nameRow.firstChild);
 }
-el.textContent = '競技場王者';
+el.textContent = TIERS[Math.max(0, Math.min(TIERS.length - 1, player.afkArenaTitleTier || 0))].title;
 } catch (e) {}
 }
 
@@ -192,7 +230,7 @@ if (typeof changeMap === 'function') changeMap(true);
 } catch (e) {}
 } else {
 player.afkArena.round = player.afkArena.kills + 1;
-logSys('<span class="text-slate-300">🏟 競技場進度 ' + player.afkArena.kills + '/' + ROUNDS + '（用時 ' + fmtTime(elapsed()) + '），下一隻頭目登場。</span>');
+logSys('<span class="text-slate-300">🏟 競技場' + runTier().name + '級進度 ' + player.afkArena.kills + '/' + ROUNDS + '（用時 ' + fmtTime(elapsed()) + '），下一隻頭目登場。</span>');
 respawnAll();
 }
 if (typeof saveGame === 'function') saveGame();

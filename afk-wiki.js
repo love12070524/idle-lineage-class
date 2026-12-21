@@ -5,6 +5,8 @@
  *   1) 職業專精 —— 四職業各 4 個精通,完整效果(讀 MASTERY_DATA,作者更新自動跟著變)。
  *   2) 武器特性 —— 連擊/切割/穿透/共鳴/魔擊… 用白話講清楚(本檔內維護的說明文字)。
  *   3) 職業魔法 —— 依職業 + 學習等級整理所有可學魔法(讀 DB.skills,依 skillReqLv 規則分級)。
+ *   另含席琳的煉獄、套裝(含深藍海賊/蜥蜴人新套裝)、變形逐隻名單(139+戒指限定2=141,含火焰死騎10隻)。
+ *   物品/技能缺說明者由本檔依結構化欄位程式產生補齊(只補空缺、絕不覆蓋既有說明)。
  *
  * 設計:純讀取遊戲全域資料,不改原作;桌機/手機共用。文字一律寫成玩家看得懂的講法。
  * 掛接:在 index.html 的 </body> 前加一行 <script src="afk-wiki.js"></script>
@@ -63,7 +65,7 @@
     _hideModal();
     if (h && window.AFK_NAV) AFK_NAV.handoff(h);   // 寄放歷史層給對方 claim,整段跨頁切換只佔一格
   }
-  window.AFK_WIKI_API = { goto: gotoWiki, close: closeForNav, isOpen: _isModalClosable, searchHits: searchHits };   // goto 通用跨頁前往小百科;close/isOpen 供跨頁切換(關閉來源、接手歷史層);searchHits 供掉落查詢統一搜尋
+  window.AFK_WIKI_API = { goto: gotoWiki, close: closeForNav, isOpen: _isModalClosable, searchHits: searchHits, fillMissingDescs: fillMissingDescs, descStats: function () { return _descFillStats; } };   // goto 通用跨頁前往小百科;close/isOpen 供跨頁切換(關閉來源、接手歷史層);searchHits 供掉落查詢統一搜尋
   // 獨立頁:狀態(搜尋字/分頁/職業)←→ 網址,方便複製連結分享(replaceState,不灌爆瀏覽記錄)
   function _wikiParam(n) { try { return new URLSearchParams(location.search).get(n); } catch (e) { return null; } }
   var _tabSet = null, _clsSet = null;
@@ -109,6 +111,7 @@
       console.warn('[AFK-wiki] 缺少遊戲資料(DB.skills / MASTERY_DATA),小百科停用。');
       return;
     }
+    fillMissingDescs();   // 缺說明批次補齊(物品 d / 技能 desc,只補空缺)
     injectCSS();
     if (isStandalone()) { buildModal(); enterStandalone(); console.log('[AFK-wiki] hooks OK — 小百科獨立頁。'); return; }
     var menu = document.getElementById('main-menu');
@@ -188,6 +191,127 @@
       out.push(lbl + ' ' + (v >= 0 ? '+' : '') + v);
     }
     return out.join('、');
+  }
+
+
+  // ===== 缺說明批次補齊(程式產生合理說明,只補空缺、絕不覆蓋既有) =================
+  // 物品缺 d、技能缺 desc 者,依其結構化欄位(類型/部位/特效/套裝/屬性/狀態/持續/消耗…)
+  // 組一句玩家看得懂的說明寫回 DB;既有 d/desc 一字不動。後載入外掛新增的物品/技能
+  // 靠 render/searchHits 再次呼叫補上(以總數變化判斷是否需要重掃)。
+  var GEN_SET_CN = { leather: '皮套裝', oasis: '歐西斯套裝', gnome: '侏儒套裝', silver: '銀釘套裝', bone: '骷髏套裝', steel: '鋼鐵套裝', mage: '法師套裝', dk: '死亡騎士套裝', kurt: '克特套裝', mr: '抗魔套裝', guard: '守護套裝', kinglord: '四大軍王套裝', demon: '惡魔套裝', darkelf: '黑暗妖精套裝', orin: '歐林西瑪套裝', icequeen_charm: '冰之女王魅力套裝', frost: '寒冰套裝', bluepirate: '藍海賊套裝', deepbluepirate: '深藍海賊套裝', lizard: '蜥蜴人套裝', emperor: '真．冥皇套裝', priest: '司祭苦行套裝' };
+  var GEN_SLOT_CN = { helm: '頭盔', armor: '盔甲', shin: '脛甲', shield: '盾牌／副手', cloak: '斗篷', gloves: '手套', boots: '長靴', belt: '腰帶', ring: '戒指', amulet: '項鍊', ear: '耳環', tshirt: '內衣', petarm: '寵物防具', petwpn: '寵物武器', eye: '眼睛飾品', doll: '魔法娃娃' };
+  var GEN_CLS_CN = { royal: '王族', knight: '騎士', mage: '法師', elf: '妖精', dark: '黑暗妖精', illusion: '幻術士', dragon: '龍騎士', warrior: '戰士' };
+  var GEN_EFF_CN = { cleave: '切割', crush: '粉碎（重擊）', pierce: '穿透', moonburst: '月光爆裂', dice_death: '即死', magicstrike: '魔擊', mp_drain: '命中恢復 MP', combo: '連擊', haste: '常駐加速', magicburst: '魔爆', resonance: '共鳴' };
+  function genReqTxt(req) {
+    if (!req || req === 'all') return '全職業可裝備';
+    return String(req).split(',').map(function (x) { return GEN_CLS_CN[x] || x; }).join('／') + '可裝備';
+  }
+  function genGrantTxt(d) {
+    if (!d.grantSkills || !d.grantSkills.length) return '';
+    var names = d.grantSkills.map(function (sid) { return (DB.skills && DB.skills[sid] && DB.skills[sid].n) || sid; });
+    return '裝備時授予技能「' + names.join('、') + '」（卸下即消失）';
+  }
+  function genItemDesc(id, d) {
+    var n = d.n || id, parts = [];
+    if (d.type === 'skillbk') {
+      var skn = (d.sk && DB.skills && DB.skills[d.sk] && DB.skills[d.sk].n) || n;
+      return '記載著「' + skn + '」的技能書，研讀後可習得該技能（職業與等級需求見小百科「職業魔法」）。';
+    }
+    if (d.type === 'wpn') {
+      var kind = d.isArrow ? '箭矢（弓的彈藥）' : d.isBow ? '遠距離武器（弓／十字弓）' : d.isWand ? '魔杖' : d.darkDagger ? '黑暗妖精短劍' : d.w2h ? '雙手武器' : '武器';
+      parts.push('「' + n + '」是' + (d.legend ? '傳說級的' : '') + kind + '，一般攻擊以小型／大型傷害骰結算（數值見下方欄位）');
+      if (d.eff) parts.push('帶有「' + (GEN_EFF_CN[d.eff] || d.eff) + '」武器特性（效果見小百科「武器特性」）');
+      if (d.pierceChance) parts.push('普攻命中時有 ' + d.pierceChance + '% 機率穿透波及另一隻敵人');
+      if (d.unBonus) parts.push('攻擊不死類／狼人時有額外傷害');
+      if (d.ignHardSkin) parts.push('攻擊無視目標硬皮的額外物理減傷');
+      if (d.material) parts.push('材質為' + d.material);
+      var g1 = genGrantTxt(d); if (g1) parts.push(g1);
+      parts.push(genReqTxt(d.req));
+      if (d.safe !== undefined) parts.push('安定值 +' + d.safe + '（強化規則見小百科「強化」）');
+      return parts.join('；') + '。';
+    }
+    if (d.type === 'arm' || d.type === 'acc') {
+      var slot = GEN_SLOT_CN[d.slot] || '防具／飾品';
+      parts.push('「' + n + '」是裝備在' + slot + '部位的' + (d.legend ? '傳說裝備' : '裝備') + '，防禦與附加能力見下方欄位');
+      if (d.set) parts.push('屬於「' + (GEN_SET_CN[d.set] || d.set) + '」的組成件，穿齊指定件數觸發套裝效果（見小百科「套裝」）');
+      if (d.block) parts.push('格檔率 ' + d.block + '%');
+      if (d.weightCap) parts.push('提高負重上限');
+      var g2 = genGrantTxt(d); if (g2) parts.push(g2);
+      parts.push(genReqTxt(d.req));
+      if (d.safe !== undefined) parts.push('安定值 +' + d.safe + '（強化規則見小百科「強化」）');
+      return parts.join('；') + '。';
+    }
+    // 無 type:材料/任務道具/收藏品——不臆測用途,講清取得後怎麼處理
+    if (/鑰匙/.test(n)) return '「' + n + '」是開啟特定區域／房間用的鑰匙道具，持有時才能進入對應地點；用不到時可留著或販賣。';
+    if (/圖騰|魔法書/.test(n)) return '「' + n + '」是與妖魔部族有關的道具，多半用於任務交付或兌換；實際用途以對應任務說明為準。';
+    if (/寶石|鑽石|綠寶石|紅寶石|藍寶石/.test(n)) return '「' + n + '」是貴重的寶石材料，可用於製作／兌換，或直接販賣換取金幣。';
+    if (/鱗|皮革|布料|金屬|米索莉|奧里哈魯根|骨頭|樹皮|樹枝|羽毛|鬃毛|血|汁|粉末|網|蛻皮|線|元素石|精靈玉/.test(n)) return '「' + n + '」是冒險中取得的材料，可用於製作裝備／道具或任務交付；用不到時也可販賣換取金幣。';
+    if (/藥水/.test(n)) return '「' + n + '」是藥水類道具，使用效果以遊戲內使用提示為準；不確定用途時先留著，別急著賣掉。';
+    if (/卷軸/.test(n)) return '「' + n + '」是卷軸類道具，使用效果以遊戲內使用提示為準。';
+    return '「' + n + '」是冒險中取得的道具，多半用於任務交付、製作材料或收藏；實際用途以對應任務／製作清單為準，用不到時可販賣換取金幣。';
+  }
+  function genSkillDesc(id, sk) {
+    var typeCn = { atk: '攻擊', heal: '治癒', buff: '增益', manual: '手動', convert: '轉換', summon: '召喚', passive: '被動' }[sk.type] || '技能';
+    var parts = [];
+    var head = '「' + (sk.n || id) + '」是' + (sk.tier ? ('第' + sk.tier + '階') : '') + typeCn + '技能';
+    if (sk.type === 'atk') {
+      var ele = (sk.ele && sk.ele !== 'none') ? ((ELE_REQ[sk.ele] || sk.ele) + '屬性') : '';
+      head += '，對' + (sk.target === 'all' ? '全場敵人' : '單一敵人') + '造成' + ele + '傷害（另吃魔法傷害與階級加成）';
+    } else if (sk.type === 'heal') head += sk.groupHeal ? '，回復全隊 HP' : '，回復 HP';
+    else if (sk.type === 'buff') head += '，施放後在持續期間提供增益效果';
+    else if (sk.type === 'passive') head += '，學會後常駐生效、不需施放';
+    else if (sk.type === 'convert') head += '，將一種資源轉換為另一種資源';
+    else if (sk.type === 'manual') head += '，需手動施放的特殊技能';
+    parts.push(head);
+    if (sk.dmgDice) parts.push('傷害骰 ' + sk.dmgDice[0] + '~' + (sk.dmgDice[0] * sk.dmgDice[1]));
+    if (sk.multiDmg) parts.push('多段傷害 ' + sk.multiDmg.map(function (x) { return x[0] + '~' + (x[0] * x[1]); }).join('＋'));
+    if (sk.fullRestore) parts.push('直接補滿 HP');
+    if (sk.lifesteal) parts.push('同時吸取生命回復自身');
+    if (sk.instakill) parts.push('對特定種族有即死判定');
+    if (sk.status && sk.status.kind) parts.push('命中附加「' + (STATUS_LABEL[sk.status.kind] || sk.status.kind) + '」狀態');
+    if (sk.stun) parts.push('命中時有機率暈眩目標');
+    if (sk.summon || sk.illuSummon) parts.push('召喚協力單位並肩作戰');
+    if (sk.cube) parts.push('展開立方領域，持續期間周期性發動效果');
+    if (sk.mEff) parts.push('特殊效果：' + ({ teleport: '瞬間移動', sense: '能量感測', recall: '回村', charm: '迷魅怪物', barrier: '隔絕無敵' }[sk.mEff] || sk.mEff));
+    if (sk.d && typeof sk.d === 'object') { var dt = statDeltaTxt(sk.d); if (dt) parts.push('效果：' + dt); }
+    if (sk.haste) parts.push('提高攻擊速度');
+    if (sk.moveSpeedMult) parts.push('提高移動速度（怪物重生更快）');
+    if (sk.reqWpn === 'bow') parts.push('需裝備弓才能施放');
+    else if (sk.reqWpn === 'w2h') parts.push('需裝備雙手武器（非弓）才能施放');
+    else if (sk.reqWpn === 'nonbow') parts.push('需裝備非弓武器才能施放');
+    if (sk.dur) parts.push('持續 ' + sk.dur + ' 秒');
+    var costs = [];
+    if (sk.hpCost) costs.push('HP ' + sk.hpCost);
+    if (sk.mp) costs.push('MP ' + sk.mp);
+    if (costs.length) parts.push('消耗 ' + costs.join('、'));
+    if (parts.length === 1) parts.push('詳細效果與數值見下方「實際數據」');
+    return parts.join('；') + '。';
+  }
+  var _descFillKey = null, _descFillStats = null;
+  function fillMissingDescs(force) {
+    try {
+      if (typeof DB === 'undefined' || !DB || !DB.items || !DB.skills) return null;
+      var key = Object.keys(DB.items).length + '/' + Object.keys(DB.skills).length;
+      if (!force && key === _descFillKey && _descFillStats) return _descFillStats;
+      var itemsFilled = 0, skillsFilled = 0;
+      Object.keys(DB.items).forEach(function (id) {
+        var d = DB.items[id];
+        if (d && !d.d) { d.d = genItemDesc(id, d); d._afkGenDesc = true; itemsFilled++; }
+      });
+      Object.keys(DB.skills).forEach(function (id) {
+        var sk = DB.skills[id];
+        if (sk && !sk.desc) { sk.desc = genSkillDesc(id, sk); sk._afkGenDesc = true; skillsFilled++; }
+      });
+      _descFillKey = key;
+      _descFillStats = {
+        itemsTotal: Object.keys(DB.items).length, skillsTotal: Object.keys(DB.skills).length,
+        itemsFilled: (_descFillStats ? _descFillStats.itemsFilled : 0) + itemsFilled,
+        skillsFilled: (_descFillStats ? _descFillStats.skillsFilled : 0) + skillsFilled,
+        itemsMissingAfter: Object.keys(DB.items).filter(function (id) { return !DB.items[id].d; }).length,
+        skillsMissingAfter: Object.keys(DB.skills).filter(function (id) { return !DB.skills[id].desc; }).length
+      };
+      return _descFillStats;
+    } catch (e) { return null; }
   }
 
   // 魔法真正分類:有 reqM＝法師魔法(本職法術,1~10階);否則依 reqE/reqD/reqK/reqI/reqDk 歸為各職業專屬。
@@ -719,6 +843,8 @@
     { n: '寒冰套裝（王族／龍騎士）', pcs: 3, items: '寒冰頭盔、盔甲、長靴', eff: '防禦(AC) -5、體質 +3、HP上限 +100、HP自然恢復 +8、MP自然恢復 +4、魔防 +15、水屬性抗性 +20' },
     { n: '藍海賊套裝', pcs: 4, items: '藍海賊頭巾、藍海賊皮盔甲、藍海賊手套、藍海賊長靴', eff: '智力 +1、防禦(AC) -1、HP上限 +10' },
     { n: '真．冥皇套裝', pcs: 5, items: '真．冥皇披風、鎧甲、面甲、護手、鋼靴', eff: '防禦(AC) -20、HP上限 +100、MP上限 +20、HP自然恢復 +10、攻擊速度額外 +30%（可與加速、勇敢藥水堆疊）、額外傷害 +5（近／遠皆加）。由拉斯塔巴德·長老會議廳的亞提利歐以「真．冥皇製作防具秘笈」＋材料鍛造。' },
+    { n: '深藍海賊套裝', pcs: 4, items: '深藍海賊頭巾、深藍海賊皮盔甲、深藍海賊手套、深藍海賊長靴', eff: '防禦(AC) -7。藍海賊套裝的進階版（同為頭巾／皮盔甲／手套／長靴四件），單件防禦與套裝加成都更高。' },
+    { n: '蜥蜴人套裝', pcs: 4, items: '蜥蜴人盔甲、蜥蜴人手套、蜥蜴人長靴＋任一頭盔（蜥蜴人頭盔／劍士頭盔／弓箭手頭盔／魔法師頭盔，四擇一）', eff: '穿滿 4 件：防禦(AC) -2，再依頭盔分流——劍士頭盔：近距離傷害 +1、六維（力／敏／體／智／精／魅）各 +1；弓箭手頭盔：遠距離傷害 +1、六維各 +1；魔法師頭盔：魔法傷害 +1、六維各 +1；一般蜥蜴人頭盔（無專精）：額外魔法點數 +1、近距離傷害 +1、遠距離傷害 +1。七件皆由「蜥蜴人」種族怪物掉落，每件獨立判定，機率＝怪物等級×0.004%（上限 0.1%）。' },
     { n: '司祭苦行套裝（5 件遺物）', pcs: 5, items: '司祭的無眼頭飾、斷指護手、鎖喉頸圈、腐爛長袍、殘破草鞋', eff: '防禦(AC) -50、魔防 +50、HP上限 +300、MP自然恢復 +30、近／遠／魔法爆擊率 各 +5%、近／遠／魔法爆擊傷害 各 +50%。五件都是遺物（「墮落的司祭」一～五階怪各 0.0001% 掉），單穿也各免疫一種異常。' }
   ];
 
@@ -816,22 +942,22 @@
     { t: '攀登', lines: [
       '從入口開始攀登，自 <b>2 樓</b>起。每層要打掉「往上層的樓梯」（逢 10 的倍數樓打的是該樓頭目），打掉就<b>自動前進到下一層</b>。',
       '<b>沒辦法停在某一層慢慢練</b>：只要清掉那層的樓梯／頭目就會立刻被帶上樓。想固定刷某段請改用「樓層區間」。',
-      '塔共 <b>100 樓</b>：一路攀到頂、在 <b>100 樓</b>打贏最終頭目「邪惡的鐮刀死神」後會結算、送回入口。',
+      '塔共 <b>200 樓</b>：100 樓打贏「邪惡的鐮刀死神」後自動進 101 樓，101~200 樓每 10 樓一階遞增（怪等級/血量/傷害/經驗金幣逐階提高），200 樓頭目打贏結算送回入口。',
       '途中只要<b>主動換地圖或回村，攀登就結束</b>；在塔內死亡也會回村並結束攀登。',
       '首次攀到 10 樓、打贏頭目「<b>扭曲的潔尼斯女王</b>」（Lv60、HP 1.5 萬）後，<b>永久開放「2~10 樓」直接挑戰</b>（見「樓層區間」）。'
     ]},
     { t: '排名挑戰（攀登的計分版）', lines: [
       '入口可選「排名挑戰」。規則同攀登，但<b>就算帶著支配符也不能用傳送術與瞬間移動卷軸</b>。',
-      '回村、或打贏 100 樓頭目時結算。紀錄比法：<b>樓層高者優先，同樓層比時間短</b>。',
+      '回村、或打贏 200 樓頭目時結算。紀錄比法：<b>樓層高者優先，同樓層比時間短</b>。',
       '「席琳的世界」與一般狀態<b>各記一份</b>（排名途中無法切換席琳，以結算當下的狀態歸類）。'
     ]},
     { t: '樓層區間（要「停在同一段刷」就用這個）', lines: [
-      '在地圖選單的「傲慢之塔」領域裡，除了攀登，還能直接選「2~10 樓」「11~20 樓」…「91~100 樓」這種<b>整段 10 層的區間</b>。',
+      '在地圖選單的「傲慢之塔」領域裡，除了攀登，還能直接選「2~10 樓」「11~20 樓」…「191~200 樓」這種<b>整段 10 層的區間</b>。',
       '選進去就<b>待在那一段一直刷</b>，<b>打贏頭目也不會被往上帶</b>——這就是「想固定練」要用的模式（固定在「一段 10 層」，不是單一某一層）。',
       '進入條件：「2~10 樓」要先打贏過潔尼斯女王；「11 樓以上」每一段都要持有對應的<b>傳送符／支配符／移動卷軸</b>（見下）。'
     ]},
     { t: '進塔憑證：傳送符 / 支配符 / 移動卷軸', lines: [
-      '每段 10 層（11F、21F…91F）各有自己專屬的一組憑證，<b>帶在身上即可、不必裝備</b>；而且<b>綁該樓層段</b>，段與段不通用（11F 的只能進 11~20 樓）。',
+      '每段 10 層（11F、21F…191F）各有自己專屬的一組憑證，<b>帶在身上即可、不必裝備</b>；而且<b>綁該樓層段</b>，段與段不通用（11F 的只能進 11~20 樓）。',
       '<b>傳送符</b>：帶著就能<b>無限次進入</b>那一段，不消耗。但在塔內 11 樓以上<b>不能</b>用傳送術／瞬間移動卷軸（要支配符才行）。',
       '<b>支配符</b>：帶著能進入那一段，<b>而且</b>能在塔內用傳送術與瞬間移動卷軸（換掉當前怪）。最高階；找亞丁的「烏普尼」用<b>該段傳送符 ×1 ＋ 移動卷軸 ×100</b>製作。',
       '<b>移動卷軸</b>：沒有傳送符／支配符時，<b>每進入一次消耗 1 張</b>。塔內怪會掉它，邊刷邊補就能一直進。',
@@ -1083,6 +1209,7 @@
     { k: 'doll', n: '魔法娃娃' },
     { k: 'map', n: '地圖' },
     { k: 'sherine', n: '席琳' },
+    { k: 'inferno', n: '席琳的煉獄' },
     { k: 'combat', n: '戰鬥機制' },
     { k: 'stats', n: '能力值' },
     { k: 'load', n: '負重' },
@@ -1296,6 +1423,7 @@
     if (key === 'enhance') return renderEnhance();
     if (key === 'craft') return renderCraft();
     if (key === 'sherine') return renderSherine();
+    if (key === 'inferno') return renderInferno();
     if (key === 'tower') return renderTower();
     if (key === 'oblivion') return renderOblivion();
     if (key === 'rift') return renderRift();
@@ -1351,6 +1479,7 @@
     { key: 'doll', cls: false, label: '魔法娃娃' },
     { key: 'map', cls: false, label: '地圖' },
     { key: 'sherine', cls: false, label: '席琳' },
+    { key: 'inferno', cls: false, label: '席琳的煉獄' },
     { key: 'combat', cls: false, label: '戰鬥機制' },
     { key: 'stats', cls: false, label: '能力值' },
     { key: 'load', cls: false, label: '負重' },
@@ -1487,6 +1616,7 @@
 
   // 供掉落查詢統一搜尋呼叫:輕量回傳「哪些分頁/區塊」含關鍵字(只取標題,不渲染整頁結果)
   function searchHits(q, max) {
+    fillMissingDescs();
     q = String(q || '').trim().toLowerCase();
     if (!q) return [];
     max = max || 8;
@@ -1505,7 +1635,7 @@
           if (out.length >= max) return;
           var tmp = document.createElement('div');
           tmp.innerHTML = tabHTML(s.key, c ? c.k : state.cls);
-          var blocks = tmp.querySelectorAll('.m-wiki-card,.m-wiki-spell,.m-wiki-kv');
+          var blocks = tmp.querySelectorAll('.m-wiki-card,.m-wiki-spell,.m-wiki-kv,.m-wiki-polyrow');
           for (var i = 0; i < blocks.length && out.length < max; i++) {
             var t = blocks[i].textContent.toLowerCase();
             if (!terms.every(function (w) { return t.indexOf(w) >= 0; })) continue;
@@ -1540,7 +1670,7 @@
       clsList.forEach(function (c) {
         var tmp = document.createElement('div');
         tmp.innerHTML = tabHTML(s.key, c ? c.k : state.cls);
-        var blocks = [].slice.call(tmp.querySelectorAll('.m-wiki-card,.m-wiki-spell,.m-wiki-kv'))
+        var blocks = [].slice.call(tmp.querySelectorAll('.m-wiki-card,.m-wiki-spell,.m-wiki-kv,.m-wiki-polyrow'))
           .filter(function (el) { var t = el.textContent.toLowerCase(); return terms.every(function (w) { return t.indexOf(w) >= 0; }); });
         if (blocks.length) {
           parts.push('<div class="m-wiki-sub">' + esc(s.label + (c ? '・' + c.n : '')) +
@@ -1566,6 +1696,7 @@
   }
 
   function render() {
+    fillMissingDescs();   // 後載入外掛新增的物品/技能也在打開小百科時補說明
     if (_searchTimer) { clearTimeout(_searchTimer); _searchTimer = null; }   // 直接 render 蓋過待觸發的防抖,避免重複渲染
     var body = document.getElementById('m-wiki-body');
     if (!body) return;
@@ -1828,7 +1959,9 @@
         '<div class="m-wiki-desc" style="color:#94a3b8;"><b>組成：</b>' + esc(s.items) + '</div>' +
       '</div>';
     }).join('');
-    return note + cards;
+    var collect = '<div class="m-wiki-card"><div class="m-wiki-name">🧩 套裝收集獎勵（永久）</div>' +
+      '<div class="m-wiki-desc"><b>曾取得</b>同一套裝的全部組成件（背包／裝備／倉庫都算，之後賣掉或分解也不消失），即永久獲得 <b>HP上限 +150、MP上限 +50、傷害 +2</b>；<b>每一套各一份、可疊加</b>（集齊越多套加越多）。不必穿著、與穿齊套裝效果分開計算。進度在「新功能」總覽的套裝收集查看。</div></div>';
+    return note + cards + collect;
   }
 
   // 卡片收集:動態讀遊戲 CARD_TIERS(售價)/CARD_REGIONS(地區完成加成)/CARD_STAT_LABEL;掉率與解鎖資訊以 js/15-cards.js 的 rollCardDrops/renderCardBook 為準。
@@ -2654,7 +2787,7 @@
 
   // 套裝 id → 中文名:先自動從 DB.sets 反查(舊 14 組),名字只在各件裝備 set 欄位上的較新幾組補在這裡。
   //   上游新增套裝而這裡沒補時,退回「套裝：<第一件的名字>」——不會露出英文 key。
-  var EQ_SET_CN_EXTRA = { orin: '歐林西瑪套裝', icequeen_charm: '冰之女王魅力套裝', frost: '寒冰套裝', bluepirate: '藍海賊套裝', emperor: '真．冥皇套裝', priest: '司祭苦行套裝' };
+  var EQ_SET_CN_EXTRA = { orin: '歐林西瑪套裝', icequeen_charm: '冰之女王魅力套裝', frost: '寒冰套裝', bluepirate: '藍海賊套裝', deepbluepirate: '深藍海賊套裝', lizard: '蜥蜴人套裝', emperor: '真．冥皇套裝', priest: '司祭苦行套裝' };
   var _setCn = null;
   function eqSetName(sid) {
     if (!_setCn) {
@@ -3063,10 +3196,10 @@
   var _wTH = 'style="text-align:left;padding:5px 8px;border-bottom:1px solid #475569;color:#e2e8f0;font-weight:bold;white-space:nowrap;"';
   var _wTHc = 'style="text-align:center;padding:5px 8px;border-bottom:1px solid #475569;color:#e2e8f0;font-weight:bold;white-space:nowrap;"';
   var _wTD = 'style="padding:5px 8px;border-bottom:1px solid #1e293b;color:#cbd5e1;vertical-align:top;"';
-  function wTbl(headers, rows) {
+  function wTbl(headers, rows, rowClass) {
     var head = '<tr>' + headers.map(function (h, i) { return '<th ' + (i === 0 ? _wTH : _wTHc) + '>' + h + '</th>'; }).join('') + '</tr>';
     var body = rows.map(function (r) {
-      return '<tr>' + r.map(function (c, i) { return '<td ' + _wTD + (i > 0 ? ' align="center"' : '') + '>' + c + '</td>'; }).join('') + '</tr>';
+      return '<tr' + (rowClass ? ' class="' + rowClass + '"' : '') + '>' + r.map(function (c, i) { return '<td ' + _wTD + (i > 0 ? ' align="center"' : '') + '>' + c + '</td>'; }).join('') + '</tr>';
     }).join('');
     return '<div class="m-wiki-tblwrap"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
   }
@@ -3148,8 +3281,12 @@
     // 型態一律照「需要等級」排成一張表:原作者 POLY_TIERS 的分段只決定名稱顏色,不影響能不能變
     //   (抽取只看 f.lv <= 你的等級,見 js/02 polyRandomCandidates),分段標題反而讓人誤會
     //   「這個等級帶只能變這幾個」。遠距離型態讀遊戲的 RANGED_POLY_FORMS(作者改名單自動跟上)。
-    var _polyForms = [];
-    POLY_TIERS.forEach(function (t) { (t.forms || []).forEach(function (f) { _polyForms.push({ f: f, color: t.color || '', i: _polyForms.length }); }); });   // i=作者原始順序,當排序的最終 tiebreaker
+    var _polyForms = [], _polySeen = {};
+    POLY_TIERS.forEach(function (t) { (t.forms || []).forEach(function (f) { if (!f || !f.n || _polySeen[f.n]) return; _polySeen[f.n] = 1; _polyForms.push({ f: f, color: t.color || '', i: _polyForms.length }); }); });   // i=作者原始順序,當排序的最終 tiebreaker;同名去重(逐隻列名不重複)
+    var _controlForms = (typeof CONTROL_ONLY_POLY_FORMS !== 'undefined' && CONTROL_ONLY_POLY_FORMS) ? CONTROL_ONLY_POLY_FORMS.filter(function (f) { return f && f.n && !_polySeen[f.n]; }) : [];
+    var _flameDk = _polyForms.filter(function (x) { return /焰死騎$/.test(x.f.n); }).sort(function (a, b) { return (a.f.lv || 0) - (b.f.lv || 0); });
+    h += '<div class="m-wiki-kv"><b>逐隻名單</b>下表逐隻列出全部 <b>' + _polyForms.length + '</b> 隻變形型態（變形卷軸隨機池／變形控制戒指／隊伍傭兵變身清單共用），加上戒指限定 ' + _controlForms.length + ' 隻（' + _controlForms.map(function (f) { return esc(f.n); }).join('、') + '），傭兵與戒指共可指定 <b>' + (_polyForms.length + _controlForms.length) + '</b> 隻；可用小百科搜尋直接打型態名查速度。</div>';
+    if (_flameDk.length) h += '<div class="m-wiki-kv"><b>🔥 火焰死騎 ' + _flameDk.length + ' 隻</b>' + _flameDk.map(function (x) { return '<span style="white-space:nowrap;' + (x.f._afkColor ? 'color:' + x.f._afkColor + ';' : '') + '"><b>' + esc(x.f.n) + '</b>（Lv' + (x.f.lv || 1) + '）</span>'; }).join('、') + '，名稱配各自火焰顏色，速度見下表。</div>';
     var _isRangedForm = function (n) { try { return typeof RANGED_POLY_FORMS !== 'undefined' && RANGED_POLY_FORMS.has(n); } catch (e) { return false; } };
     // 🏹⚔️ 遠近篩選:抽到什麼只看你手上是不是弓/十字弓,所以「我現在拿弓」時另外 69 個近距型態全是雜訊。
     var _prange = state.polyRange || 'all';
@@ -3188,17 +3325,17 @@
     }), _shown.map(function (x) {
       var f = x.f;
       // 型態名不換行:窄畫面下四字以上會被拆成三四行、整列變超高很難讀,寬度不足時讓表格自己橫捲(m-wiki-tblwrap)
-      return ['<span class="' + (f.c || x.color) + '" style="white-space:nowrap;' + (f._afkColor ? 'color:' + f._afkColor + ';' : '') + '">' + esc(f.n) + (_isRangedForm(f.n) ? ' 🏹' : '') + '</span>',
+      return ['<span class="' + (f.c || x.color) + '" style="white-space:nowrap;' + (f._afkColor ? 'color:' + f._afkColor + ';' : '') + '"><b>' + esc(f.n) + '</b>' + (_isRangedForm(f.n) ? ' 🏹' : '') + '</span>',
         'Lv' + (f.lv || 1), polyAtk(f), polyCast(f), polyStun(f), polyWlk(f)];
-    }));
+    }), 'm-wiki-polyrow');
     h += wDesc('點欄位標題可<b>排序</b>（再點一次反向）。速度欄位<b>越小越快</b>，所以升序＝最快的排最前面；查不到值的（—）一律排最後。目前共 <b>' + _shown.length + '</b> 個型態。');
     // 🧝 戒指限定型態(夏納/真夏納):不在 POLY_TIERS,變形卷軸抽不到,只有變形控制戒指指定得到
     if (typeof CONTROL_ONLY_POLY_FORMS !== 'undefined' && CONTROL_ONLY_POLY_FORMS.length) {
       h += '<div class="m-wiki-sub">💍 變形控制戒指限定（只能靠戒指指定）</div>';
       h += wTbl(['型態', '需要等級', '攻擊施法', '輔助施法', '怪物重生'], CONTROL_ONLY_POLY_FORMS.map(function (f) {
         function apm(v) { return v ? (60 / v).toFixed(1) + ' 秒（每分鐘 ' + v + ' 次）' : '—'; }
-        return ['<span class="' + (f.c || '') + '">' + esc(f.n) + '</span>', 'Lv' + f.lv, apm(f.castApm), apm(f.supportCastApm), polyWlk(f)];
-      }));
+        return ['<span class="' + (f.c || '') + '"><b>' + esc(f.n) + '</b></span>', 'Lv' + f.lv, apm(f.castApm), apm(f.supportCastApm), polyWlk(f)];
+      }), 'm-wiki-polyrow');
       h += wDesc('這兩個型態只能用<b>變形控制戒指</b>指定，<b>變形卷軸不會抽到</b>；<b>隊伍傭兵的變身清單也可指定</b>（傭兵共 141 隻可選，含這兩個）。<b>攻擊施法與輔助施法速度分開算</b>——輔助放得比攻擊快。');
       h += wDesc('<b>夏納</b>保留你原本的職業外觀；<b>真夏納</b>各職業性別都有專屬動態，普攻速度另依「職業性別 × 手上武器」查表。');
     }
@@ -3213,6 +3350,51 @@
       h += wDesc('這些型態<b>不會被變形卷軸隨機抽到</b>，只在穿著套裝時出現。套裝本身另有 防禦(AC)、HP/MP 恢復 等加成，詳見「套裝」分頁。');
     }
     return h;
+  }
+
+
+  // ===== 席琳的煉獄(讀核心 INFERNO_TIERS/INFERNO_TRAITS/infernoEnvironments,數值自動同步) =====
+  // 文字同步 afk-inferno 的惡搞版調整:經驗×18、掉金率15%、普通討伐獎勵改惡搞幣×100,000、
+  // HUD 效率估計、低血自動撤退(預設關)。
+  function renderInferno() {
+    var tiers = (typeof INFERNO_TIERS !== 'undefined' && INFERNO_TIERS) ? INFERNO_TIERS : [
+      { name: '普通', extra: '特殊怪物、區域環境與追獵者', loot: '煉獄碎片', id: 'shard', need: 3, crystals: 1 },
+      { name: '困難', extra: '獵殺與軍團，怪物可能追擊低血量隊員或召來援軍', loot: '煉獄結晶', id: 'crystal', need: 1, crystals: 1 },
+      { name: '地獄', extra: '亡者，部分怪物會在首次死亡後復活', loot: '煉獄寶箱', id: 'chest', need: 1, crystals: 2 },
+      { name: '噩夢', extra: '混沌，精英以上怪物額外獲得一項能力', loot: '高級煉獄寶箱', id: 'rare', need: 1, crystals: 3 },
+      { name: '絕望', extra: '龍威，部分一般怪物會施放四龍技能', loot: '煉獄餘燼', id: 'ember', need: 1, crystals: 5 }
+    ];
+    var target = (typeof INFERNO_TARGET !== 'undefined' && INFERNO_TARGET) ? INFERNO_TARGET : 1500;
+    var out = '<div class="m-wiki-note">「席琳的煉獄」是 <b>Lv65</b> 開啟的討伐模式：到<b>席琳神殿</b>開啟後，在一般狩獵區累積擊殺 <b>' + target.toLocaleString('en-US') + ' 隻</b>自然出現的怪物，下一隻普通怪會成為<b>追獵者</b>，擊敗它完成一輪討伐、自動進入下一輪。<b>經典模式不能開啟</b>；開啟煉獄時席琳的世界／瘋狂席琳會自動關閉（互斥）。</div>';
+    out += wCard('🔥 怎麼玩（討伐流程）',
+      wDesc('在席琳神殿選難度並開啟煉獄（切換難度、關閉煉獄或重新讀檔會把討伐進度清零；<b>換圖、回村補給保留進度</b>）。') +
+      wDesc('討伐只計<b>自然出現</b>的怪物；援軍、分身與分裂體不計入。警戒隨進度升級：<b>100</b> 偵察兵、<b>300</b> 更多精英、<b>600</b> 結隊、<b>1,000</b> 討伐隊、<b>' + target.toLocaleString('en-US') + '</b> 追獵者（特殊副本不會出現討伐隊／追獵者，要回一般狩獵區繼續）。') +
+      wDesc('怪物強度沿用<b>瘋狂席琳</b>（HP／傷害／掉落倍率等見「席琳」分頁）；煉獄經驗再加倍，合計<b>經驗 ×18</b>。煉獄中<b>掉金率 15%</b>（一般狩獵 40%、頭目 60%）。') +
+      wDesc('畫面上方的煉獄 HUD 會顯示難度、進度與區域，並估計<b>約多久完成討伐</b>與收益／時；回到席琳神殿時若戰利品可兌換會提醒你。另有「<b>煉獄低血自動撤退</b>」開關（預設關）：開啟後 HP 低於 25% 自動回村，討伐進度保留。'));
+    out += wCard('🎚️ 五個難度（每階包含前面所有挑戰）',
+      wTbl(['難度', '新增挑戰', '討伐獎勵', '兌換'], tiers.map(function (t) {
+        var reward = (t.id === 'shard') ? '<b>惡搞幣 ×100,000</b>（完成直接發放）' : esc(t.loot) + ' ×1';
+        var exch = (t.id === 'shard') ? '既有煉獄碎片仍可兌換（碎片 ×3 → 席琳結晶 ×1）' : (esc(t.loot) + ' ×' + t.need + ' → 席琳結晶 ×' + t.crystals);
+        return ['<b>' + esc(t.name) + '</b>', esc(t.extra), reward, exch];
+      })) +
+      wDesc('普通難度的討伐獎勵已改為<b>惡搞幣 ×100,000 直接發放</b>，不再發煉獄碎片（舊碎片庫存不沒收、仍可兌換）。其他難度的戰利品存入席琳神殿，在神殿兌換<b>席琳結晶</b>，再向伊奧換席琳遺骸（見「席琳」分頁）。') +
+      wDesc('首次完成<b>絕望</b>討伐，解鎖稱號「<b>煉獄征服者</b>」。'));
+    var traits = (typeof INFERNO_TRAITS !== 'undefined' && INFERNO_TRAITS) ? INFERNO_TRAITS : null;
+    if (traits) {
+      out += wCard('👹 怪物能力（精英／特殊怪會帶）',
+        wTbl(['能力', '效果'], Object.keys(traits).map(function (k) {
+          return ['<b>' + esc(traits[k].name) + '</b>', esc(traits[k].desc)];
+        })));
+    }
+    var envs = (typeof infernoEnvironments !== 'undefined' && infernoEnvironments) ? infernoEnvironments : null;
+    if (envs) {
+      out += wCard('🌋 區域環境（依狩獵地區，每輪作用 20 秒、緩和 10 秒）',
+        wTbl(['地區', '環境', '效果與應對', '追獵者'], Object.keys(envs).map(function (k) {
+          var e = envs[k];
+          return [esc(e.area || ''), '<b>' + esc(e.name) + '</b>', esc(e.desc), esc(e.hunter || '')];
+        })));
+    }
+    return out;
   }
 
   function renderSherine() {
@@ -3961,7 +4143,9 @@
         ['統一城堡', '曾佔領<b>全部七城</b>永久加成：全屬性+10、HP上限+1000、MP上限+500、AC-20、MR+50、ER+30、減傷+20、近/遠/魔法傷害+30、命中+30、爆擊率+10%、爆擊傷害+50%、攻速+20%、全屬性抗性+30、HP恢復+30、MP恢復+20'],
         ['條件', '<b>只要你的血盟有「創盟的王族」存在就能打</b>——<b>沒有等級門檻、沒有冷卻、不用任何道具</b>'],
         ['入口', '王族：血盟分頁底部的「攻城」鈕；其他職業：找<b>依詩蒂＠海音城</b>或<b>特羅斯＠歐瑞</b>（NPC 顯示的名字就是你們盟主的角色名）'],
-        ['流程（限時 30 分）', '攻破城門 → 進內城 → 時限內擊殺守護塔＝獲勝；逾時沒打掉塔＝失敗'],
+        ['流程（限時 30 分）', '七城皆五階段：城外戰線擊破守軍50 → 正門 → 守護塔防衛線50 → 守護塔 → 城主，全破獲勝；逾時失敗。門檻 Lv.40、進場費100萬、需3傭兵、冷卻72小時']
+        ,['競技場分級', '10連戰依等級分級：青銅Lv1-49獎500惡搞幣、白銀Lv50-69獎1000、黃金Lv70-89獎2000、王者Lv90+獎4000＋稱號「競技場霸主」（其餘「競技場王者」），強度逐級提高']
+        ,['深海遺物', '深海9件已進一般掉落（頭目2%／菁英1%）與黑市飾品池，另有深海遺跡地圖池'],
         ['獲勝＝占領', '<b>永久持有</b>，直到被別的血盟打下來為止（<b>沒有 24 小時時效、不用續約守城</b>）'],
         ['一次一座', '打下新的城，<b>原本那座會自動放棄</b>（一個血盟同時只能持有一座）'],
         ['占領好處', '全商店 <b>8 折</b>、開放該城「城堡」區域、回村鈕變成回城、可招募<b>城堡護衛</b>（見下）；打下風木城另開「風木地監」'],
@@ -4677,8 +4861,8 @@
     if (sk.mEff) eff.push(GS_MEFF[sk.mEff] || '特殊效果');
     if (sk.d && typeof sk.d === 'object') { var dt = statDeltaTxt(sk.d); if (dt) eff.push(dt); }
     if (eff.length) out += '<div class="m-wiki-spell-eff">' + esc(eff.join(' ／ ')) + '</div>';
+    if (sk.desc) out += '<div class="m-wiki-spell-eff">' + esc(sk.desc) + '</div>';        // 技能說明(既有或缺說明補齊產生;與遊戲 tooltip 同步顯示)
     if (sk.msg) out += '<div class="m-wiki-spell-msg">' + esc(sk.msg) + '</div>';           // 遊戲原文(增益/治癒的旁白)
-    else if (sk.desc) out += '<div class="m-wiki-spell-msg">' + esc(sk.desc) + '</div>';   // 被動技(戰士印記/王者加護等)的遊戲原文描述
     return out;
   }
 

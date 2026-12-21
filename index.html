@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-ae4b5753ca57">
+    <meta name="afk-code" content="code-54b820dccd50">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -581,7 +581,7 @@
     </script>
 
     <script src="js/anim-manifest.js?v=a3d18f418c.8.12-necro-relics"></script>
-    <script src="js/00-data.js?v=626cb08108.0-1"></script>
+    <script src="js/00-data.js?v=a53c98a850.0-1"></script>
 <script src="js/01-drops-config.js?v=5d20173923.9-relic-stats-1"></script>
 <script src="js/02-stats-recompute.js?v=0b36df7c47.9-inferno-2"></script>
     <script src="js/03-combat-core.js?v=99f79860ff.9-inferno-2"></script>
@@ -590,9 +590,9 @@
     <script src="js/06-status-allies.js?v=2f63a492f2.9-inferno-2"></script>
     <script src="js/07-skills-cast.js?v=26153e8b81.9-inferno-2"></script>
 <script src="js/08-items-equip.js?v=367621afc5.9-inferno-2"></script>
-<script src="js/09-vfx-render.js?v=ac74cdd569.9-inferno-1"></script>
+<script src="js/09-vfx-render.js?v=90ba2e5318.9-inferno-1"></script>
     <script src="js/10-ui-tabs.js?v=52ea247fb7.9-inferno-2"></script>
-<script src="js/11-world-map.js?v=0639568467.9-inferno-2"></script>
+<script src="js/11-world-map.js?v=a49629680f.9-inferno-2"></script>
 <script src="js/12-npc-quests.js?v=b7faa3f9f5.8.36-save-integrity"></script>
 <script src="js/13-shop-save.js?v=9ca80affc9.9-inferno-2"></script>
 <script src="js/14-craft-pandora.js?v=9698c2c389.9-pirate-lizard-2"></script>
@@ -610,11 +610,11 @@
     <script src="js/26-world-channel.js?v=bd4b144537.9-pirate-lizard-2"></script>
 <script src="js/28-pvp-arena.js?v=94ae1fc3f2.9-dual-dagger-1"></script>
 <script src="js/29-siege-v2-data.js?v=eae6887df7.7.63-siege-v2"></script>
-<script src="js/30-siege-v2.js?v=0c26562c1e.7.89-castle-ring-layout"></script>
+<script src="js/30-siege-v2.js?v=e6da7f3d1f.7.89-castle-ring-layout"></script>
 <script src="js/31-castle-guards.js?v=856b97deca.9-inferno-2"></script>
 <script src="js/32-threat.js?v=f69d270503.9-inferno-1"></script>
 <script src="js/33-inferno.js?v=348e1ec608.9-inferno-2"></script>
-<script src="js/34-inferno-traits.js?v=bec7caa594.9-inferno-2"></script>
+<script src="js/34-inferno-traits.js?v=f29624ce71.9-inferno-2"></script>
 <script src="js/35-inferno-world.js?v=589e6c7a20.9-inferno-2"></script>
 <script src="js/36-inferno-tactics.js?v=9673209989.9-inferno-2"></script>
     <!-- ═══════════ 加掛版外掛層（核心永遠是原作者原版；我們的功能全部是外掛疊上去） ═══════════ -->
@@ -642,7 +642,7 @@
     <script src="afk-ui.js?v=b90f95d216"></script>
     <script src="afk-extradata.js?v=0d4508266e"></script>
     <!-- 離線快速結算（自己 monkey-patch 包核心 saveGame/loadGame/changeMap/killMob/gainItem；搭配 maybeSpawnMobs 補丁） -->
-    <script src="afk-offline.js?v=5673dcf930"></script>
+    <script src="afk-offline.js?v=9ecbe9d4a6"></script>
     <!-- 手機版面 / 返回鍵 -->
     <script src="afk-mobile.js?v=3aa8ba2ece"></script>
     <script src="afk-backnav.js?v=a02389afc7"></script>
@@ -657,7 +657,7 @@
     <script src="afk-slotinfo.js?v=903bcf7681"></script>
     <script src="afk-loadslots.js?v=a43834b125"></script>
     <script src="afk-dex.js?v=f2bdcd0b93"></script>
-    <script src="afk-wiki.js?v=8be9511bb4"></script>
+    <script src="afk-wiki.js?v=c479a08d45"></script>
     <!-- 設定選單 / 存檔 / 診斷 / 離線紀錄 -->
     <script src="afk-storage.js?v=302890a0df"></script>
     <!-- 整包備份／還原（本機檔案）：入口掛在 afk-storage 的設定選單裡，必須排在它之後 -->
@@ -754,7 +754,7 @@
     <script src="afk-hotspot.js?v=a750591045"></script>
     <script src="afk-achieve.js?v=790866f2ff"></script>
     <script src="afk-tower.js?v=ee6d43cacf"></script>
-    <script src="afk-domtower.js?v=f27ffed58f"></script>
+    <script src="afk-domtower.js?v=5811d29d9a"></script>
     <script src="afk-gems.js?v=3d12d48907"></script>
     <!-- afk-remup：遺骸升級（伊奧入口，上限+20） -->
     <script src="afk-remup.js?v=646fa14340"></script>
@@ -770,10 +770,10 @@
     <!-- afk-clannpc：血盟NPC常駐顯示 -->
     <script src="afk-clannpc.js?v=a170e92d52"></script>
     <script src="afk-summoncap.js?v=1c322ee071"></script>
-    <script src="afk-relics2.js?v=efa31ce005"></script>
+    <script src="afk-relics2.js?v=845db744aa"></script>
 <script src="afk-relics3.js?v=11b98bf85b"></script>
     <!-- afk-relicrate：全區遺物掉落機率 ×5 -->
-    <script src="afk-relicrate.js?v=c70331daa3"></script>
+    <script src="afk-relicrate.js?v=d5706ca4e2"></script>
     <!-- afk-relicstat：全部遺物屬性 ×2（顯示文字同步） -->
     <script src="afk-relicstat.js?v=1b41534dc1"></script>
     <script src="afk-mobileperf.js?v=4aa4274aa0"></script>
@@ -803,8 +803,8 @@
 <script src="afk-daily.js?v=8a165a7071"></script>
 <script src="afk-gacha.js?v=563ea3b4b6"></script>
 <script src="afk-setbonus.js?v=bfc2d07256"></script>
-<script src="afk-arena.js?v=cc6396c98c"></script>
-<script src="afk-deepsea.js?v=089ff18ebe"></script>
+<script src="afk-arena.js?v=defeec290f"></script>
+<script src="afk-deepsea.js?v=d4a1edb7e2"></script>
 <script src="afk-lava.js?v=1aef2cdc7e"></script>
 <script src="afk-ice.js?v=4aa1b0b59f"></script>
 <script src="afk-storm.js?v=25a8ef672f"></script>
@@ -831,7 +831,7 @@
     <script src="afk-syncinfo.js?v=ddc2b20afe"></script>
     <script src="afk-analytics.js?v=25e209371f"></script>
     <!-- afk-castles：四城開放+統一城堡 -->
-    <script src="afk-castles.js?v=b7fc3773df"></script>
+    <script src="afk-castles.js?v=8b8d687e96"></script>
     <script src="afk-skin.js?v=c11a34bfb9"></script>
 <script src="afk-mainframe.js?v=6c97a48dfa"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->

@@ -760,7 +760,7 @@
     // ═══ 💾 結算統計快取(2026-07-10,使用者核可) ═══════════════════════════════
     // 結算量到的統計(殺速/每種 BOSS 實測/消耗率)存進存檔(player._offStats)帶簽章;下次同簽章
     // 直接進快速段 → 跳過 5 分鐘取樣與每種 BOSS 首打,同圖同實力的每日結算恆定秒級。
-    // 簽章=引擎版+地圖+等級+世界模式(席琳/瘋狂/經典/傳統)+全裝備(id+強化) → 任一變動即失效重取樣;
+    // 簽章=引擎版+地圖+等級+世界模式(席琳/瘋狂/煉獄+難度/經典/傳統)+全裝備(id+強化) → 任一變動即失效重取樣;
     // 另設 72h 時效(防遊戲平衡改版後舊統計久留);撞死時清除(這套統計不可信)。
     var OFFSTATS_MAX_AGE_MS = 72 * 3600 * 1000;
     function offStatsSig() {
@@ -781,8 +781,9 @@
         var setPoly = document.getElementById('set-poly');
         polySig = ((player.buffs && player.buffs.poly > 0 && player.poly) ? player.poly.n : '') + ':' + ((setPoly && setPoly.checked) ? 1 : 0);
       } catch (e) {}
-      return ['v4', mapState.current, player.lv, player.sherineWorld ? 1 : 0, player.sherineMad ? 1 : 0,
-        player.classicMode ? 1 : 0, player.traditionalMode ? 1 : 0, eq.join(','), polySig, allies.join(',')].join('|');   // v2:2026-07-11 上游大移植(遺物效果/傭兵攻速/能力上限100/藥水隨機)殺速普遍改變,讓全體舊統計失效重取樣;v3:既有存檔的 boss 統計可能是「瞬移逃離被誤記成安全擊殺」的髒值(照它走會把玩家想躲的 BOSS 全部秒殺),一律作廢重取樣;v4:簽章新增傭兵組成/形態與玩家變身形態
+      return ['v5', mapState.current, player.lv, player.sherineWorld ? 1 : 0, player.sherineMad ? 1 : 0,
+        player.sherineInferno ? ('inf' + (player.infernoDifficulty || 0)) : 0,
+        player.classicMode ? 1 : 0, player.traditionalMode ? 1 : 0, eq.join(','), polySig, allies.join(',')].join('|');   // v2:2026-07-11 上游大移植(遺物效果/傭兵攻速/能力上限100/藥水隨機)殺速普遍改變,讓全體舊統計失效重取樣;v3:既有存檔的 boss 統計可能是「瞬移逃離被誤記成安全擊殺」的髒值(照它走會把玩家想躲的 BOSS 全部秒殺),一律作廢重取樣;v4:簽章新增傭兵組成/形態與玩家變身形態;v5:簽章新增煉獄開關+難度——煉獄與瘋狂席琳互斥(sherineMad 恆 false),舊簽章下煉獄/一般模式同圖同裝簽章完全相同,一般模式量到的殺速/BOSS safe 統計會被煉獄直接沿用外推整晚(反之亦然),換難度也不失效(2026-12-21 實測兩者 sig 相同)
     }
     function saveOffStats() {   // 量到新統計就更新快取(隨檢查點/結算尾的 saveGame 固化進存檔)
       try {
@@ -1026,6 +1027,10 @@
       }
       return best;
     }
+    function fastKillMob(idx) {   // 🔥 快速段擊殺標記:killMob 的煉獄死亡副作用(復仇即時反擊/死亡詛咒)不套用——快速段不模擬回血/喝水,照套會讓血量被單向磨死(實測煉獄快速結算中途被復仇打死,全模擬同情境存活);存活由取樣血量門檻+BOSS safe 把關,同自爆排空的道理。分裂/自爆佇列照常(候補補位/排空處理)
+      window.__afkFastKill = true;
+      try { killMob(idx); } finally { window.__afkFastKill = false; }
+    }
     function fastKillMinors(n) {   // 🐲 BOSS 秒殺時,補回「對戰那段時間同場被 AOE/傭兵/寵物清掉的小怪」收益。
       //   事件驅動版:優先殺「真實場上」的小怪(騰出格位讓排程自然補怪),差額再找空格臨時 spawn 補殺。
       //   ⚠ 補殺抽到 BOSS 不可丟棄(2026-07-10 修):BOSS 對打期間出的怪照樣可能抽中下一隻 BOSS(可共存圖如火龍窟/龍之谷,
@@ -1036,7 +1041,7 @@
         idx = -1;
         for (i = 0; i < mapState.mobs.length; i++) { var m = mapState.mobs[i]; if (m && !m._dead && !m.boss) { idx = i; break; } }
         if (idx < 0) break;
-        try { killMob(idx); settleDeadMobs(); } catch (e1) { return; }
+        try { fastKillMob(idx); settleDeadMobs(); } catch (e1) { return; }
       }
       for (; e < n; e++) {
         idx = -1;
@@ -1047,19 +1052,44 @@
           var mm = mapState.mobs[idx];
           if (!mm) break;
           if (mm.boss) { e--; continue; }   // 抽到 BOSS → 留在場上待後續事件處理;不計入小怪配額。同名 BOSS 不會出現在這:視窗主 BOSS 尚在場上,核心 spawnMob 的同名限制會擋(可共存圖的「異名 BOSS」才進得來,對應線上行為)
-          killMob(idx);
+          fastKillMob(idx);
           settleDeadMobs();
         } catch (e2) { break; }
       }
     }
+    var _fastInfernoTickAt = -1;
+    function fastInfernoTimers() {   // 🔥 煉獄計時只在 tick() 裡跑(js/03:infernoWorldTick/infernoBlastTick/infernoTraitTick),快速段跳拍不跑 tick → 必須自己補,否則:①不死詞綴怪死後佔格等復活(settleDeadMobs 不清、spawnAt 全 null),格子全被佔滿時空場無排程 → fastEventStep 回 false、整段離線永久退回全模擬(2026-12-21 實測煉獄必退、非煉獄正常)②候補佇列(援軍/分裂/分身)永不補位、偵察兵/治療者/環境脈衝/自爆全凍結
+      try {
+        if (!(typeof player !== 'undefined' && player && player.sherineInferno)) return;
+        if (typeof infernoBlastTick === 'function') infernoBlastTick(true);   // 只排空不扣血:快速段不模擬怪傷/回血,存活由取樣血量門檻把關;不排空則累積的自爆會在 BOSS 真打或回線上的第一個 tick 一次全炸(實測炸死)   // 自爆到期結算(自帶時點守衛,可殺玩家→主迴圈撞死即停接手)
+        if (player.dead) return;
+        if (typeof infernoTraitTick === 'function') {
+          for (var i = 0; i < mapState.mobs.length; i++) {
+            var m = mapState.mobs[i];
+            if (m && m._infernoReviveAt && state.ticks >= m._infernoReviveAt) infernoTraitTick(m);   // 到期復活(30% HP 回場,之後照一般怪被殺、第二次死亡才給獎勵,同線上)
+          }
+        }
+        if (typeof infernoWorldTick === 'function' && _fastInfernoTickAt !== state.ticks) {
+          _fastInfernoTickAt = state.ticks;   // 同一拍只跑一次(環境脈衝 phase 判定無去重,重複呼叫會疊脈衝);跳拍跳過的脈衝時點不補——取樣殺速已含環境影響,同快速段其他近似
+          infernoWorldTick();   // 候補補位/討伐隊支援/環境週期
+        }
+      } catch (e) {}
+    }
     function fastEventStep() {   // ⚡ 事件驅動快速段的一步:原作排程出怪 → 殺「最早出生」那隻(或推進到下一個出怪時點);回 false = 退回全模擬
       try {
+        fastInfernoTimers();   // 🔥 先結算到期的煉獄計時(復活怪回場/候補補位),再排程出怪與選目標
         maybeSpawnMobs();   // 核心 js/03 與 tick() 同一份排程:空格排 delay、到時 spawnMob——出怪延遲/長老之室節流/後排格/加速效果全照原作
+        if (player.dead) return true;   // 自爆把人炸死:不算步驟異常,交主迴圈撞死即停
         var ti = fastAliveIdx();
         if (ti < 0) {   // 空場:時間直接跳到「最近的出怪時點」,下一輪由排程出怪
           var nextAt = Infinity;
           for (var i = 0; i < (mapState.spawnAt || []).length; i++) {
             if (mapState.spawnAt[i] != null && mapState.spawnAt[i] < nextAt) nextAt = mapState.spawnAt[i];
+          }
+          // 🔥 煉獄不死怪佔格等復活:spawnAt 全 null 但有復活時點 → 納入事件時間軸,跳到復活時點由下一輪 fastInfernoTimers 讓牠回場(不納入=誤判地圖異常退全模擬)
+          for (var ri = 0; ri < mapState.mobs.length; ri++) {
+            var rm = mapState.mobs[ri];
+            if (rm && rm._infernoReviveAt && rm._infernoReviveAt < nextAt) nextAt = rm._infernoReviveAt;
           }
           // ⚔ 軍王之室:王死後全場清空、下一輪由 state._kbRespawnAt(5 秒後 kbRoomRespawn 耗鑰匙復活)驅動,
           //   不在 spawnAt 裡——把它也納入事件時間軸,否則空場會被誤判成地圖異常退回全模擬
@@ -1081,7 +1111,7 @@
             var _okAdv = fastAdvance(_bs.ticks);
             for (var bi = 0; bi < mapState.mobs.length; bi++) {
               var _bm2 = mapState.mobs[bi];
-              if (_bm2 && _bm2.uid === _uid0 && !_bm2._dead) { killMob(bi); settleDeadMobs(); maybeSpawnMobs(); break; }
+              if (_bm2 && _bm2.uid === _uid0 && !_bm2._dead) { fastKillMob(bi); settleDeadMobs(); maybeSpawnMobs(); break; }
             }
             return _okAdv;
           }
@@ -1098,7 +1128,7 @@
           var ki = fastAliveIdx();
           if (ki < 0) break;
           if (mapState.mobs[ki].boss) break;
-          killMob(ki);
+          fastKillMob(ki);
           settleDeadMobs();
           _killed++;
         }

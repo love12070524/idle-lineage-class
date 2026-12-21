@@ -1,4 +1,4 @@
-/* afk-domtower.js — 支配傲慢之塔:左邊地區下拉獨立地區「支配傲慢之塔」,
+/* afk-domtower.js — 傲慢之塔101~200樓擴充（見 extendPride）＋支配傲慢之塔:左邊地區下拉獨立地區「支配傲慢之塔」,
    右邊10層:10/20/30...90樓/頂樓(對應原傲慢塔2~10...91~100段怪,段頭目降小怪)。永久生效。 */
 (function () {
 'use strict';
@@ -7,11 +7,145 @@ var SEGMENTS = ['pride_2_10','pride_11_20','pride_21_30','pride_31_40','pride_41
 var LABELS = ['支配傲慢之塔10樓','支配傲慢之塔20樓','支配傲慢之塔30樓','支配傲慢之塔40樓','支配傲慢之塔50樓',
 '支配傲慢之塔60樓','支配傲慢之塔70樓','支配傲慢之塔80樓','支配傲慢之塔90樓','支配傲慢之塔頂樓'];
 var SEG_BG = ['傲慢之塔2~10樓','傲慢之塔11~20樓','傲慢之塔21~30樓','傲慢之塔31~40樓','傲慢之塔41~50樓','傲慢之塔51~60樓','傲慢之塔61~70樓','傲慢之塔71~80樓','傲慢之塔81~90樓','傲慢之塔91~100樓'];
+/* ===== 🗼 傲慢之塔 101~200 樓（照既有樓層怪表遞增生成）=====
+* 以 91~100 樓怪表（7 一般怪＋邪惡的鐮刀死神）為基準，每 10 樓一階共 10 階（101/111/.../191）：
+* 一般怪 Lv+3/階、HP×1.30^階、傷害（骰面/db/技能）×1.18^階、經驗金幣×1.35^階、AC-2/階、MR+3/階、命中+4/階；
+* 階頭目 Lv=80+3×階（83~110）、HP=同級頭目 HP 下限曲線×(1+0.15×(階-1))、傷害×1.15^階，其餘同上。
+* 入口：地圖「傲慢之塔」地區新增 101~110... 191~200 樓（prideReq 對應傳送符/支配符/移動卷軸，照既有門檻）；
+* 攀登 pride_f101~f200（每層 4 隻輪替＋樓梯，整十樓為階頭目）；背景借 91~100 樓圖登記 SPECIAL_AREA_BG；
+* 傳送符/支配符/移動卷軸/封印傳送符 101F~191F 同步產生（圖示借 91F），支配符製作（烏普尼）、倉庫禁存同步；
+* 掉落：100 樓死神新增 101F 卷軸30%/封印1%，各階頭目掉下一階（照既有階頭目規則），200 樓頭目掉全部封印 101~191F。
+* 怪名加前綴（動畫查表自動剝前綴借原怪圖），專屬掉落表複製原怪。 */
+var PRIDE_TIERS = [101, 111, 121, 131, 141, 151, 161, 171, 181, 191];
+var prideDone = false;
+function prideScaleMag(mag, mult) {
+if (!mag) return mag;
+var m = JSON.parse(JSON.stringify(mag));
+if (Array.isArray(m.dmg)) m.dmg = [m.dmg[0], Math.max(1, Math.round(m.dmg[1] * mult))];
+if (m.db) m.db = Math.round(m.db * mult);
+if (Array.isArray(m.atkDmg)) m.atkDmg = [m.atkDmg[0], Math.max(1, Math.round(m.atkDmg[1] * mult))];
+if (m.atkDb) m.atkDb = Math.round(m.atkDb * mult);
+return m;
+}
+function prideBossHpFloor(lv) {
+var raw;
+if (lv < 60) raw = 10000 + (lv - 51) * 1250;
+else if (lv < 70) raw = 20000 + (lv - 60) * 2000;
+else if (lv < 80) raw = 40000 + (lv - 70) * 2500;
+else if (lv < 90) raw = 65000 + (lv - 80) * 3000;
+else raw = 100000 + (lv - 90) * 5000;
+return Math.round(raw / 500) * 500;
+}
+function prideCopyDrops(baseName, newName) {
+try {
+if (typeof MOB_DROPS === 'undefined' || MOB_DROPS[newName]) return;
+MOB_DROPS[newName] = (MOB_DROPS[baseName] || []).slice();
+} catch (e) {}
+}
+function prideAddDrop(mobName, itemId, rate) {
+try {
+if (typeof MOB_DROPS === 'undefined') return;
+var list = MOB_DROPS[mobName] || (MOB_DROPS[mobName] = []);
+if (!list.some(function (r) { return r[0] === itemId;})) list.push([itemId, rate]);
+} catch (e) {}
+}
+function extendPride() {
+if (prideDone) return;
+if (typeof DB === 'undefined' ||!DB.mobs ||!DB.maps ||!DB.items) return;
+var baseIds = (DB.maps['pride_91_100'] || []).slice();
+var normals = baseIds.filter(function (id) { return DB.mobs[id] &&!DB.mobs[id].boss;});
+var bossId = baseIds.filter(function (id) { return DB.mobs[id] && DB.mobs[id].boss;})[0];
+if (!normals.length ||!bossId) return;
+var bossBaseName = DB.mobs[bossId].n;
+prideAddDrop(bossBaseName, 'item_pride_scroll_101', 30);
+prideAddDrop(bossBaseName, 'item_pride_sealed_101', 1);
+PRIDE_TIERS.forEach(function (N, idx) {
+var t = idx + 1;
+var hpMult = Math.pow(1.30, t), dmgMult = Math.pow(1.18, t), rewardMult = Math.pow(1.35, t);
+var prefix = '\u3010\u50b2\u6162' + N + '~' + (N + 9) + '\u3011';
+function makeMob(baseId, isBoss) {
+var base = DB.mobs[baseId];
+var nid = baseId + '_' + N;
+if (!DB.mobs[nid]) {
+var m = Object.assign({}, base);
+var dm = isBoss? Math.pow(1.15, t): dmgMult;
+m.n = prefix + base.n;
+m.lv = isBoss? 80 + t * 3: (base.lv || 1) + t * 3;
+m.hp = isBoss? Math.round(prideBossHpFloor(m.lv) * (1 + 0.15 * (t - 1))): Math.max(1, Math.round(base.hp * hpMult));
+m.ac = (base.ac || 0) - t * 2;
+m.mr = (base.mr || 0) + t * 3;
+m.hit = (base.hit || 0) + t * 4;
+m.exp = Math.round((base.exp || 0) * rewardMult);
+m.goldMin = Math.round((base.goldMin || 0) * rewardMult);
+m.goldMax = Math.round((base.goldMax || 0) * rewardMult);
+if (Array.isArray(base.dmg)) m.dmg = [base.dmg[0], Math.max(1, Math.round(base.dmg[1] * dm))];
+m.db = Math.round((base.db || 0) * dm);
+['mag', 'mag2', 'mag3', 'mag4'].forEach(function (k) {
+if (base[k]) m[k] = prideScaleMag(base[k], dm); else delete m[k];
+});
+DB.mobs[nid] = m;
+prideCopyDrops(base.n, m.n);
+}
+return nid;
+}
+var tierNormals = normals.map(function (id) { return makeMob(id, false);});
+var tierBoss = makeMob(bossId, true);
+var directMap = 'pride_' + N + '_' + (N + 9);
+DB.maps[directMap] = tierNormals.concat([tierBoss]);
+for (var f = N; f <= N + 9; f++) {
+var start = (f - N) % tierNormals.length;
+var pool = [0, 1, 2, 3].map(function (k) { return tierNormals[(start + k) % tierNormals.length];});
+pool.push(f % 10 === 0? tierBoss: 'pride_stairs');
+DB.maps['pride_f' + f] = pool;
+}
+if (typeof SPECIAL_AREA_BG!== 'undefined') {
+SPECIAL_AREA_BG[directMap] = 'assets/area/1920x1080/傲慢之塔91~100樓.jpg';
+for (var f2 = N; f2 <= N + 9; f2++) SPECIAL_AREA_BG['pride_f' + f2] = 'assets/area/1920x1080/傲慢之塔91~100樓.jpg';
+}
+if (typeof MAP_CATEGORIES!== 'undefined' && Array.isArray(MAP_CATEGORIES.tower) &&
+!MAP_CATEGORIES.tower.some(function (m) { return m.v === directMap;})) {
+MAP_CATEGORIES.tower.push({ v: directMap, t: '傲慢之塔' + N + '~' + (N + 9) + '樓', c: '#fca5a5', prideReq: N});
+}
+if (typeof MAP_REGIONS!== 'undefined') {
+var region = MAP_REGIONS.filter(function (r) { return r.key === 'tower';})[0];
+if (region &&!region.maps.some(function (m) { return m.v === directMap;})) {
+region.maps.push({ v: directMap, t: '傲慢之塔' + N + '~' + (N + 9) + '樓'});
+}
+}
+if (!DB.items['item_pride_pass_' + N]) {
+DB.items['item_pride_pass_' + N] = { n: '傲慢之塔傳送符(' + N + 'F)', type: 'misc', p: 0, c: 'text-amber-300', noUse: true, gachaWeight: 0, prideKind: 'pass', prideTier: N, img: 'assets/icons/items/傲慢之塔傳送符(91F).png', d: '攜帶在身上即可進入傲慢之塔 ' + N + '~' + (N + 9) + '樓'};
+DB.items['item_pride_dom_' + N] = { n: '傲慢之塔支配符(' + N + 'F)', type: 'misc', p: 0, c: 'text-orange-300', noUse: true, gachaWeight: 0, prideKind: 'dom', prideTier: N, img: 'assets/icons/items/傲慢之塔支配符(91F).png', d: '攜帶在身上即可進入傲慢之塔' + N + '~' + (N + 9) + '樓，並可使用傳送術與瞬間移動卷軸。城堡的魔物追蹤可指定傲慢之塔' + N + '~' + (N + 9) + '樓的魔物。'};
+DB.items['item_pride_scroll_' + N] = { n: '傲慢之塔移動卷軸(' + N + 'F)', type: 'misc', p: 0, c: 'text-sky-300', noUse: true, gachaWeight: 0, prideKind: 'scroll', prideTier: N, img: 'assets/icons/items/傲慢之塔移動卷軸(91F).png', d: '進入 傲慢之塔' + N + '~' + (N + 9) + '樓 時消耗一張（持有 傳送符 或 支配符 則不消耗）。'};
+DB.items['item_pride_sealed_' + N] = { n: '封印的傲慢之塔傳送符(' + N + 'F)', type: 'misc', p: 100000, c: 'text-amber-200', eff: 'pride_unseal', prideKind: 'sealed', prideTier: N, gachaWeight: 1, img: 'assets/icons/items/封印的傲慢之塔傳送符(91F).png', d: '封印著傲慢之塔之力的符咒。使用後解除封印，獲得 傲慢之塔傳送符(' + N + 'F)。'};
+}
+try {
+if (typeof WH_NO_STORE!== 'undefined' && WH_NO_STORE.indexOf('item_pride_pass_' + N) < 0) WH_NO_STORE.push('item_pride_pass_' + N);
+} catch (e) {}
+try {
+if (typeof CRAFT_RECIPES!== 'undefined' && Array.isArray(CRAFT_RECIPES.npc_upni) &&
+!CRAFT_RECIPES.npc_upni.some(function (r) { return r.result === 'item_pride_dom_' + N;})) {
+CRAFT_RECIPES.npc_upni.push({ result: 'item_pride_dom_' + N, req: [{ id: 'item_pride_pass_' + N, cnt: 1}, { id: 'item_pride_scroll_' + N, cnt: 100}]});
+}
+} catch (e) {}
+var bossName = DB.mobs[tierBoss].n;
+if (N + 10 <= 191) {
+prideAddDrop(bossName, 'item_pride_scroll_' + (N + 10), 30);
+prideAddDrop(bossName, 'item_pride_sealed_' + (N + 10), 1);
+} else {
+PRIDE_TIERS.forEach(function (M) { prideAddDrop(bossName, 'item_pride_sealed_' + M, 1);});
+}
+});
+prideDone = true;
+if (typeof window!== 'undefined') window.__afkPrideTiers = PRIDE_TIERS.slice();
+console.log('[AFK-domtower] 傲慢之塔 101~200 樓已生成（10 階）。');
+}
+
 var done = false;
 function init() {
 if (done) return;
 try {
 if (typeof DB === 'undefined' || !DB.maps || !DB.mobs) return;
+extendPride();
 SEGMENTS.forEach(function (seg, i) {
 var pool = (DB.maps[seg] || []).map(function (mid) {
 var base = DB.mobs[mid]; if (!base) return mid;

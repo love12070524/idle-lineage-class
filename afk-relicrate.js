@@ -5,7 +5,8 @@
  * 副路徑一：playerNpcRelicDrop（js/04，玩家 NPC 0.001% 隨機遺物）→ 獨立判定補到 5 次。
  * 副路徑二：afk-relics2 固定機率池（菁英 1%／一般頭目 2%／煉獄・試煉塔頭目 5%）
  *   → killMob 後補一次獨立判定，補足至合計 ×5（1-(1-p)(1-q)=5p）。
- * 不含：聖地遺物 mat_holy_relic（製作材料，非 relic 旗標）、遺物強化卷軸、黑市購買。
+ * 不含：聖地遺物 mat_holy_relic（製作材料，非 relic 旗標）、遺物強化卷軸、黑市購買；
+ *   深海系列一般池（afk-relics2 頭目 2%／菁英 1%）與深海遺跡地圖池（afk-deepsea 3%/20%）不補判定（2026-12-21 定案，防疊加氾濫）。
  * 注意：掉落表顯示（圖鑑/查詢）讀同一份 MOB_DROPS，會顯示 ×5 後的基礎機率。
  */
 (function () {
@@ -62,7 +63,7 @@ window.playerNpcRelicDrop.__afkRelicRate = true;
 if (typeof window.killMob === 'function' && !window.killMob.__afkRelicRate) {
 var origKill = window.killMob;
 window.killMob = function (idx) {
-var mob = (typeof mobs !== 'undefined' && mobs[idx]) || null;
+var mob = (typeof mapState !== 'undefined' && mapState.mobs && mapState.mobs[idx]) || null; // ⚠ 全域 mobs 不存在:舊寫法 mob 恆 null,×5 補判定從未觸發(2026-12-21 實測修正)
 var wasDead = mob && mob._dead;
 var r = origKill.apply(this, arguments);
 try {

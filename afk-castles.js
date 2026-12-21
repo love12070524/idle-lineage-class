@@ -1,5 +1,5 @@
-/* afk-castles.js — 開放亞丁/奇岩/妖魔堡/侏儒城攻城 + 統一城堡加成 + 四城村莊背景/城堡護衛
- * 四城照肯特舊制流程（攻破城門→守護塔，30分、無冷卻），數值遞增：
+/* afk-castles.js — 亞丁/奇岩/妖魔堡/侏儒城城堡村莊/護衛 + 統一城堡加成（攻城本體為 js/30 攻城 v2 五階段）
+ * 四城攻城 v2 數值照舊制城池遞增：
  * 妖魔堡×1.5、侏儒城×2、奇岩城×2.5、亞丁城×3.5（城門/守護塔 HP 與減傷）。
  * 統一城堡：曾佔領全部七城（肯特/風木/海音/妖魔堡/侏儒/奇岩/亞丁）永久加成：
  * 全屬性+10、HP上限+1000、MP上限+500、AC-20、MR+50、ER+30、減傷+20、
@@ -94,7 +94,7 @@
       }
       if (typeof SiegeV2 !== 'undefined' && SiegeV2.castles) {
         var sc = SiegeV2.castles.find(function (x) { return x.id === c.id; });
-        if (sc) { sc.enabled = true; sc.legacy = true; }
+        if (sc) { sc.enabled = true; delete sc.legacy; }   // 四城走攻城 v2 五階段（js/30），不再標舊制
       }
     });
     if (typeof MAP_REGIONS !== 'undefined') {
