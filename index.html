@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-b16e23aa508c">
+    <meta name="afk-code" content="code-82ae6976d7bf">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -689,8 +689,7 @@
     <!-- 遺物整理：重複的遺物一次清掉（賣金幣走核心 getSellPrice／回收換龍鑽 3 顆一件）；每個遺物 id 自動保留最好的 1 件（布告欄搜尋的抽獎池看的是「你現在手上有沒有」，全清掉會搜回剛丟的那件）。排在 afk-relicaffix 之後＝在最外層包 renderRelicBook，入口不會被它的說明行擠掉 -->
     <script src="afk-relicbatch.js?v=2f11d02367"></script>
     <!-- 黑市收購價提示：收購欄下方即時顯示必中價/命中率/平均要等多久（遊戲只能靠掛單試）；也開 AFK_BM 給 afk-dex 的物品詳情標價 -->
-    <script src="afk-bmprice.js?v=ec643849be"></script>
-    <!-- 只迴避指定頭目：把上游「迴避頭目(瞬移卷軸)」的範圍從「全部的王」縮小到玩家挑的那幾隻（每張地圖各自一份） -->
+        <!-- 只迴避指定頭目：把上游「迴避頭目(瞬移卷軸)」的範圍從「全部的王」縮小到玩家挑的那幾隻（每張地圖各自一份） -->
     <script src="afk-bossavoid.js?v=57b4e8083e"></script>
     <script src="afk-bossring.js?v=8266899f32"></script>
     <script src="afk-itemsearch.js?v=08dc0799c5"></script>
@@ -782,8 +781,7 @@
     <script src="afk-relicrate.js?v=8f2002615f"></script>
     <!-- afk-relicstat：全部遺物屬性 ×2（顯示文字同步） -->
     <script src="afk-relicstat.js?v=33344095e5"></script>
-    <script src="afk-mobileperf.js?v=6b6e257ca1"></script>
-    <script src="afk-mobileux.js?v=f7d39d510f"></script>
+        <script src="afk-mobileux.js?v=f7d39d510f"></script>
     <script src="afk-extras.js?v=e45c632c52"></script>
     <script src="afk-battlefx.js?v=d1e1911272"></script>
     <!-- afk-nogoldicon：戰鬥畫面掉落金幣黃點不顯示 -->
@@ -831,7 +829,8 @@
 <script src="afk-hub.js?v=2d5cd0490f"></script>
 <script src="afk-mainbtns.js?v=b0171a37b4"></script>
 <script src="afk-invfilter.js?v=eb1152fe9c"></script>
-<script src="afk-invstable.js?v=b885fe2c6c"></script>
+<script src="afk-invstable.js?v=ebf49d87b1"></script>
+<script src="afk-nopandora.js?v=dfbc723ce1"></script>
 <script src="afk-relicevo.js?v=76f2331f86"></script>
     <script src="afk-dograce.js?v=72135b4c65"></script>
     <!-- PWA / SW / 統計 / 品牌（skin 固定排最後） -->

@@ -118,8 +118,9 @@ function refreshCounts() {
       if (!it) return;
       var nameSpan = el.querySelector('.classic-name-box > span');
       if (nameSpan && typeof getItemFullName === 'function') {
+        // getItemFullName 回傳 HTML（含詞綴彩色 span），必須用 innerHTML，textContent 會露出標籤文字
         var nm = getItemFullName(it);
-        if (nameSpan.textContent !== nm) nameSpan.textContent = nm;
+        if (nameSpan.innerHTML !== nm) nameSpan.innerHTML = nm;
       }
       var corner = el.querySelector('.classic-icon-corner-value.is-count');
       if (corner && (it.cnt || 1) > 1) corner.textContent = (it.cnt || 1).toLocaleString();
