@@ -1,8 +1,8 @@
 // afk-weapongrowth.js — 武器成長 A：經驗等級 Lv1-30 + 每五級進化外觀顏色（永久，不設開關）
 // 主手武器打怪累積經驗：一般怪+1、菁英+10、頭目+50、世界王+200（離線同 killMob 管線）。
-// 經驗需求 100×Lv^1.6；每級傷害+1、每5級命中+1、Lv10/20/30 魔傷+2、Lv30 吸血+2%。
+// 經驗需求 100×Lv^1.6；每升1級武器傷害+1（Lv30 合計傷害+30）；命中每5級+1、Lv10/20/30 魔傷+2、Lv30 吸血+2%。
 // 不失敗不掉級；等級/經驗存物品欄位 wgLv/wgExp，跟著武器走，每把各自保留。
-// 外觀進化：Lv1白（死騎手持武器 Lv1 起染色）、Lv5綠、10藍、15紫、20橘、25金、30彩虹（名稱 Lv.X 顏色 + 圖示外框光暈同步）。
+// 外觀進化：Lv1白（死騎手持武器 Lv1 起染色）、Lv5綠、10藍、15紫、20橘、25金、30彩虹（圖示外框光暈同步；武器名稱後不顯示 Lv）。
 (function () {
   'use strict';
   var MAX_LV = 30;
@@ -36,6 +36,7 @@
     } catch (e) { return null; }
   }
   function bonusOf(lv) {
+    // 每升1級武器傷害+1：Lv1 傷害+1、Lv2 +2 … Lv30 合計+30（不是 1+2+…+30 累加）
     return {
       dmg: lv,
       hit: Math.floor(lv / 5),
@@ -159,22 +160,6 @@
     window.playerAttack.__afkWeaponGrowth = true;
   }
 
-  // ---- 名稱後加 Lv.X（進化顏色）：包 getItemFullName ----
-  if (typeof window.getItemFullName === 'function' && !window.getItemFullName.__afkWeaponGrowth) {
-    var origName = window.getItemFullName;
-    window.getItemFullName = function (item) {
-      var html = origName.apply(this, arguments);
-      try {
-        if (item && item.uid != null && isWeapon(item)) {
-          var lv = wgLv(item);
-          html += ' <span class="' + stageOf(lv).cls + ' font-bold">Lv.' + lv + '</span>';
-        }
-      } catch (e) {}
-      return html;
-    };
-    window.getItemFullName.__afkWeaponGrowth = true;
-  }
-
   // ---- 堆疊保護：成長過的武器不與未成長同名武器合併（防卸裝併疊遺失等級）----
   if (typeof window.itemSig === 'function' && !window.itemSig.__afkWeaponGrowth) {
     var origSig = window.itemSig;
@@ -243,7 +228,7 @@
   setInterval(decorate, 2000);
 
 
-  // ---- 變身手持武器染色：死騎等變身的武器層（.pm-weapon）依成長顏色光暈 ----
+  // ---- 變身手持武器染色：新創死騎成長劍專屬變身的武器層（只跟這隻走）（.pm-weapon）依成長顏色光暈 ----
   // 手機效能：mobileperf 的 filter:none 排除 [data-afk-tint]，故標記後用 inline drop-shadow；
   // powersave 的 filter:none 無 !important，inline 勝出。無武器層的死騎形態退回本體輪廓光暈。
   var RAINBOW = ['#ff5a5a', '#ffb84d', '#ffe14d', '#5aff7a', '#4dc3ff', '#b45cff', '#ff7ad9'];
@@ -272,7 +257,13 @@
       var color = lv >= 30 ? RAINBOW[Math.floor(Date.now() / 400) % RAINBOW.length] : stageOf(lv).color;
       var glow = 'drop-shadow(0 0 6px ' + color + ') drop-shadow(0 0 2px ' + color + ')';
       var name = morphName();
-      var isDk = name.indexOf('死亡騎士') >= 0 || name.indexOf('死騎') >= 0;
+      // 武器染色只跟新創死騎「成長劍專屬變身」走，其他變身（含正常死亡騎士）不染色
+      var isDk = name === '成長劍專屬變身';
+      if (!isDk) {
+        if (wp && wp.__afkWgTint) { wp.style.filter = ''; wp.__afkWgTint = ''; }
+        if (bd && bd.__afkWgTint) { bd.style.filter = ''; bd.__afkWgTint = ''; }
+        return;
+      }
       var wpVisible = wp && wp.style.visibility !== 'hidden' && wp.getAttribute('src');
       if (wpVisible) {
         wp.setAttribute('data-afk-tint', '1');
