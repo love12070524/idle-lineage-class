@@ -42,7 +42,7 @@ var out = [];
 try {
 Object.keys(DB.items).forEach(function (id) {
 var d = DB.items[id];
-if (d && d.relic) out.push(id);
+if (d && d.relic && !d.afkTrue) out.push(id); // 真・進化版不進轉蛋池
 });
 } catch (e) {}
 return out;
