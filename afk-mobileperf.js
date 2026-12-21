@@ -110,6 +110,86 @@
         });
       } catch (e) {}
     }, 8000);
+    // ===== v2（2026-12-22 蘋果手機卡頓優化）=====
+    // 怪物列/主 UI 實作層節流 200ms：核心 flushTickRender 直呼 impl 繞過上面的 updateUI 節流，
+    // 每 tick 重建怪物列是 iPhone 主要卡頓源；尾隨執行保證不掉更新，傷害數字最多延遲 200ms。
+    ['_renderMobsImpl', '_updateUIImpl'].forEach(function (name) {
+      var orig = window[name];
+      if (typeof orig !== 'function' || orig._afkMobilePerf2) return;
+      var last = 0, timer = null, pArgs = null, pThis = null;
+      var wrapped = function () {
+        var now = Date.now();
+        if (now - last >= 200) { last = now; return orig.apply(this, arguments); }
+        pArgs = arguments; pThis = this;
+        if (!timer) timer = setTimeout(function () { timer = null; last = Date.now(); orig.apply(pThis, pArgs); }, 200 - (now - last));
+      };
+      wrapped._afkMobilePerf2 = true;
+      window[name] = wrapped;
+    });
+    // 傭兵 sprite 動畫 8fps→4fps（怪物維持 8fps）
+    if (typeof window._allySpritesApply === 'function' && !window._allySpritesApply._afkMobilePerf2) {
+      var origAlly = window._allySpritesApply, allyTick = 0;
+      var wrappedAlly = function () { allyTick++; if (allyTick % 2 === 0) return origAlly.apply(this, arguments); };
+      wrappedAlly._afkMobilePerf2 = true;
+      window._allySpritesApply = wrappedAlly;
+    }
+    // 怪物動畫 8fps→4fps（受擊/攻擊觸發仍即時，僅待機幀推進減半）
+    if (typeof window._mobAnimApply === 'function' && !window._mobAnimApply._afkMobilePerf2) {
+      var origMobAnim = window._mobAnimApply, mobTick = 0;
+      var wrappedMobAnim = function () { mobTick++; if (mobTick % 2 === 0) return origMobAnim.apply(this, arguments); };
+      wrappedMobAnim._afkMobilePerf2 = true;
+      window._mobAnimApply = wrappedMobAnim;
+    }
+    // 傷害數字佇列上限：同幀超過 8 個非爆擊數字只留最後 8 個（爆擊/重擊全保留）
+    if (typeof window._vfxFlush === 'function' && !window._vfxFlush._afkMobilePerf2) {
+      var origFlush = window._vfxFlush;
+      var wrappedFlush = function () {
+        try {
+          if (typeof _vfxPending !== 'undefined' && _vfxPending.length > 10) {
+            var big = _vfxPending.filter(function (p) { return p.big; });
+            var normal = _vfxPending.filter(function (p) { return !p.big; }).slice(-8);
+            _vfxPending = big.concat(normal);
+          }
+        } catch (e) {}
+        return origFlush.apply(this, arguments);
+      };
+      wrappedFlush._afkMobilePerf2 = true;
+      window._vfxFlush = wrappedFlush;
+    }
+    // 版面隔離＋陰影瘦身：怪物卡與戰鬥區子元素 layout/paint 隔離，減少整頁重排重繪
+    s.textContent += '.mob-target{contain:layout paint}';
+    s.textContent += '#battle-view .party-sprite,#battle-view #player-morph-sprite{contain:layout paint}';
+    s.textContent += '#battle-view *{box-shadow:none !important}';
+    s.textContent += '#combat-log .log-entry{contain:layout style}';
+    // 戰鬥日誌上限再降至 30 則（手機）
+    setInterval(function () {
+      if (document.hidden) return;
+      var log = document.getElementById('combat-log');
+      if (log) while (log.children.length > 30) log.removeChild(log.firstChild);
+    }, 3000);
+    // 換地圖後預解碼怪物待機幀，避免出怪當下解碼卡頓
+    if (typeof window.changeMap === 'function' && !window.changeMap._afkMobilePerf2) {
+      var origChange = window.changeMap;
+      var wrappedChange = function () {
+        var r = origChange.apply(this, arguments);
+        setTimeout(function () {
+          try {
+            if (typeof mapState === 'undefined' || !mapState.current || mapState.current.indexOf('town_') === 0) return;
+            var names = {};
+            (mapState.mobs || []).forEach(function (m) { if (m && m.n) names[m.n] = 1; });
+            Object.keys(names).forEach(function (n) {
+              ['idle_0.png', 'idle_1.png', 'hurt_0.png'].forEach(function (f) {
+                var im = new Image(); im.src = 'assets/anim/' + n + '/' + f;
+                if (im.decode) im.decode().catch(function () {});
+              });
+            });
+          } catch (e) {}
+        }, 600);
+        return r;
+      };
+      wrappedChange._afkMobilePerf2 = true;
+      window.changeMap = wrappedChange;
+    }
     console.log(TAG + ' hooks OK — 手機效能優化已套用。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
