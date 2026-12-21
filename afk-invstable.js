@@ -26,6 +26,28 @@ var flushTimer = null;
 var renderedQuick = false;
 var QUIET_MS = 3000;
 
+// 道具名稱露出 HTML 標籤修正（核心 escHtml 跳脫了 getItemFullName 的 span；共用倉庫、傭兵裝備管理）：渲染後把跳脫文字還原成 HTML
+function fixEscapedNames(host) {
+  try {
+    (host || document).querySelectorAll('button, div, span').forEach(function (el) {
+      if (el.children.length === 0 && el.textContent && el.textContent.indexOf('<span') !== -1) {
+        el.innerHTML = el.textContent;
+      }
+    });
+  } catch (e) {}
+}
+['renderWarehouseNPC', 'renderAllyEquipmentManager'].forEach(function (fn) {
+  if (typeof window[fn] === 'function' && !window[fn].__afkFix) {
+    var orig = window[fn];
+    window[fn] = function (div) {
+      var r = orig.apply(this, arguments);
+      fixEscapedNames(div || document);
+      return r;
+    };
+    window[fn].__afkFix = true;
+  }
+});
+
 // 固定分類整理（小帆拍板拿掉排序鈕）：排序模式永遠回 category
 if (typeof window.inventorySortMode === 'function' && !window.inventorySortMode.__afkFixed) {
   window.inventorySortMode = function () { return 'category'; };
