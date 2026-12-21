@@ -274,10 +274,13 @@ numRow('rebirth', '轉生次數', cur.rebirth + ' 轉', [['+1轉', 1], ['到10�
 numRow('skillbonus', '技能樹額外點數', cur.skillbonus, [['+10', 10], ['+50', 50]], SETTERS.skillbonus) +
 '<button type="button" class="aa-one" data-one="skills">📖 技能全滿（目前 ' + (player.skills || []).length + ' 招）</button>' +
 '<div class="aa-cat">🎒 裝備・道具</div>' +
-'<div class="aa-row"><div class="aa-lab">發道具<span class="aa-cur">搜尋選單</span></div><div class="aa-btns">' +
-'<input class="aa-sel" id="aa-item" list="aa-items" placeholder="輸入道具名稱搜尋"><datalist id="aa-items">' + itemOpts + '</datalist>' +
-'<input class="aa-in" id="aa-item-cnt" type="number" inputmode="numeric" value="1" style="width:64px">' +
-'<button type="button" class="aa-set" data-one="item">發放</button></div></div>' +
+'<div class="aa-row"><div class="aa-lab">發道具<span class="aa-cur">分類挑選</span></div>' +
+'<div id="aa-give-cats" style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0"></div>' +
+'<input class="aa-sel" id="aa-give-search" placeholder="搜尋名稱（可只打一部分）" style="width:100%;box-sizing:border-box;margin-bottom:6px">' +
+'<div id="aa-give-list" style="max-height:300px;overflow-y:auto"></div>' +
+'<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><span style="color:#94a3b8;font-size:12px">數量</span>' +
+'<span id="aa-give-qty"></span>' +
+'<input class="aa-in" id="aa-item-cnt" type="number" inputmode="numeric" value="1" style="width:64px"></div></div>' +
 '<button type="button" class="aa-one" data-one="enhance">⚔️ 全身裝備強化到上限（只身上裝備）</button>' +
 '<button type="button" class="aa-one" data-one="clearbag">🗑️ 清空背包（保留裝備中）</button>' +
 '<div class="aa-cat">⚙️ 系統</div>' +
@@ -309,19 +312,82 @@ act('已設定為 ' + fmt(target), function () { return SETTERS[id](target);});
 body.querySelectorAll('[data-one]').forEach(function (b) {
 b.addEventListener('click', function () { oneAction(b.getAttribute('data-one'));});
 });
+initGivePicker();
+}
+var giveCat = 'relic';
+var GIVE_CATS = [['all', '全部'], ['relic', '遺物'], ['wpn', '武器'], ['arm', '防具'], ['acc', '飾品'], ['scroll', '卷軸'], ['pot', '藥水'], ['skillbk', '技能書'], ['etc', '材料'], ['recent', '最近']];
+function giveRecent() { try { return JSON.parse(localStorage.getItem('afk_admin_give_recent') || '[]'); } catch (e) { return []; } }
+function giveCatOf(id, d) {
+if (d.relic) return 'relic';
+if (d.type === 'wpn') return 'wpn';
+if (d.type === 'arm') return 'arm';
+if (d.type === 'acc') return 'acc';
+if (d.type === 'scroll' || id.indexOf('scroll_') === 0) return 'scroll';
+if (d.type === 'pot') return 'pot';
+if (d.type === 'skillbk') return 'skillbk';
+return 'etc';
+}
+function giveQty() { return Math.max(1, parseInt((document.getElementById('aa-item-cnt') || {}).value, 10) || 1); }
+function renderGiveList() {
+var list = document.getElementById('aa-give-list'); if (!list) return;
+var q = ((document.getElementById('aa-give-search') || {}).value || '').trim();
+var rec = giveRecent();
+var ids = Object.keys(DB.items || {}).filter(function (id) {
+var d = DB.items[id]; if (!d || !d.n) return false;
+if (giveCat === 'recent') { if (rec.indexOf(id) < 0) return false; }
+else if (giveCat !== 'all' && giveCatOf(id, d) !== giveCat) return false;
+if (q && d.n.indexOf(q) < 0) return false;
+return true;
+});
+if (giveCat === 'recent') ids.sort(function (a, b) { return rec.indexOf(a) - rec.indexOf(b); });
+var total = ids.length;
+var show = ids.slice(0, 80);
+list.innerHTML = show.map(function (id) {
+var d = DB.items[id];
+var img = (typeof getIconUrl === 'function') ? getIconUrl(d) : '';
+return '<button type="button" data-give="' + id + '" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#1e293b;border:1px solid #475569;border-radius:8px;padding:6px 8px;margin-bottom:5px;color:#e2e8f0;box-sizing:border-box">'
++ '<img src="' + img + '" style="width:34px;height:34px;object-fit:contain" onerror="this.style.visibility=\'hidden\'">'
++ '<span style="font-size:13px">' + d.n + (d.relic ? ' <span style="color:#7dd3fc;font-size:11px">遺物</span>' : '') + '</span>'
++ '<span style="margin-left:auto;color:#7dd3fc;font-size:12px">發放</span></button>';
+}).join('') + (total > show.length ? '<div style="color:#94a3b8;font-size:12px;padding:4px">共 ' + total + ' 件，只顯示前 ' + show.length + ' 件，請用搜尋縮小範圍</div>' : '')
++ (total === 0 ? '<div style="color:#94a3b8;font-size:12px;padding:4px">沒有符合的道具</div>' : '');
+list.querySelectorAll('[data-give]').forEach(function (b) {
+b.addEventListener('click', function () {
+var id = b.getAttribute('data-give');
+var cnt = giveQty();
+act('發放 ' + DB.items[id].n + ' ×' + cnt, function () { if (typeof gainItem === 'function') gainItem(id, cnt, true); return 1; });
+var r = giveRecent().filter(function (x) { return x !== id; });
+r.unshift(id); r = r.slice(0, 12);
+try { localStorage.setItem('afk_admin_give_recent', JSON.stringify(r)); } catch (e) {}
+if (giveCat === 'recent') renderGiveList();
+});
+});
+}
+function initGivePicker() {
+var cats = document.getElementById('aa-give-cats'); if (!cats) return;
+cats.innerHTML = GIVE_CATS.map(function (c) {
+var on = giveCat === c[0];
+return '<button type="button" data-gcat="' + c[0] + '" style="padding:4px 9px;border-radius:999px;border:1px solid ' + (on ? '#38bdf8' : '#475569') + ';background:' + (on ? 'rgba(56,189,248,.25)' : '#1e293b') + ';color:#e2e8f0;font-size:12px">' + c[1] + '</button>';
+}).join('');
+cats.querySelectorAll('[data-gcat]').forEach(function (b) {
+b.addEventListener('click', function () { giveCat = b.getAttribute('data-gcat'); initGivePicker(); });
+});
+var qty = document.getElementById('aa-give-qty');
+if (qty) {
+qty.innerHTML = [1, 5, 10, 50, 100].map(function (n) { return '<button type="button" data-gqty="' + n + '" style="padding:4px 10px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;margin-right:4px">' + n + '</button>'; }).join('');
+qty.querySelectorAll('[data-gqty]').forEach(function (b) {
+b.addEventListener('click', function () { var inp = document.getElementById('aa-item-cnt'); if (inp) inp.value = b.getAttribute('data-gqty'); });
+});
+}
+var search = document.getElementById('aa-give-search');
+if (search && !search.__afkBound) { search.__afkBound = true; search.addEventListener('input', renderGiveList); }
+renderGiveList();
 }
 function oneAction(k) {
 if (k === 'skills') { act('技能全滿（本職業共 ' + classSkillIds(player).length + ' 招）', function () { return apply(function (p) { fullSkills(p);});});}
 else if (k === 'enhance') act('裝備強化全滿', function () { return apply(function (p) { fullEnhance(p);});});
 else if (k === 'clearbag') { if (confirm('確定清空背包？（裝備中的保留）')) act('背包已清空', function () { player.inv = (player.inv || []).filter(function (it) { return it.equipped || it.eq;}); return 1;});}
-else if (k === 'item') {
-var inp = document.getElementById('aa-item');
-var name = inp? inp.value.trim(): '';
-var id = Object.keys(DB.items || {}).find(function (x) { return DB.items[x].n === name;});
-if (!id) { toast('找不到道具，先從選單挑'); return;}
-var cnt = parseInt((document.getElementById('aa-item-cnt') || {}).value, 10) || 1;
-act('發放 ' + name + ' ×' + cnt, function () { if (typeof gainItem === 'function') gainItem(id, cnt, true); return 1;});
-}
+else if (k === 'item') { /* 發道具改分類清單挑選（initGivePicker），此分支保留相容 */ }
 else if (k === 'allmode') { allMode =!allMode; act('全角色模式：' + (allMode? '開': '關'), function () { return 1;});}
 else if (k === 'dropmul') { var seq = [1, 2, 5, 10]; var nx = seq[(seq.indexOf(player.afkDropMul || 1) + 1) % seq.length]; act('掉率倍率改為 ×' + nx, function () { return apply(function (p) { p.afkDropMul = nx;});});}
 else if (k === 'expmul') { var seq2 = [1, 2, 5, 10]; var nx2 = seq2[(seq2.indexOf(player.afkExpMul || 1) + 1) % seq2.length]; act('經驗倍率改為 ×' + nx2, function () { return apply(function (p) { p.afkExpMul = nx2;});});}
