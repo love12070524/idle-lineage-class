@@ -1880,6 +1880,36 @@ let _showMobHp = false;
 (function(){ try { let s = localStorage.getItem('lineage_idle_mob_hp'); if (s !== null) _showMobHp = (s === '1'); } catch(e){} })();
 function toggleMobHp(){ _showMobHp = !_showMobHp; try { localStorage.setItem('lineage_idle_mob_hp', _showMobHp ? '1' : '0'); } catch(e){} let b = document.getElementById('cf-btn-hp'); if (b) b.classList.toggle('cf-off', !_showMobHp); renderMobs(); }
 
+// 🛡️ XSS：角色/寵物/傭兵名等存檔字串會被拼進 log 的 HTML。log 本身需要 <span> 上色，
+//    故不能整串跳脫（會失去顏色），改白名單消毒：只留 span/b/strong/i/em/br（class＋安全的
+//    color/text-shadow/font-weight style），其餘標籤（img/svg/script/事件屬性…）一律跳脫成文字。
+//    button 僅放行既有的血盟密語鈕（onclick 必須完全符合固定格式、id 只准英數_-）。
+function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function _logSafeHtml(msg) {
+    return String(msg == null ? '' : msg).replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (whole, slash, tag, attrs) => {
+        tag = tag.toLowerCase();
+        if (tag === 'br') return slash ? '' : '<br>';
+        if (!['span', 'b', 'strong', 'i', 'em', 'button'].includes(tag)) return escHtml(whole);
+        if (slash) return '</' + tag + '>';
+        let attr = name => { let m = String(attrs).match(new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')', 'i')); return m ? (m[1] != null ? m[1] : m[2]) : ''; };
+        let out = '<' + tag;
+        let cls = attr('class');
+        if (cls && /^[A-Za-z0-9 _\-:\/.\[\]]+$/.test(cls)) out += ' class="' + escHtml(cls) + '"';
+        let style = attr('style');
+        if (style) {
+            let safe = style.split(';').map(d => d.trim()).filter(d => {
+                let m = d.match(/^(color|text-shadow|font-weight)\s*:\s*([#a-zA-Z0-9\s.,%()\-]+)$/i);
+                return !!m && !/url|expression|javascript/i.test(m[2]);
+            });
+            if (safe.length) out += ' style="' + escHtml(safe.join(';')) + '"';
+        }
+        if (tag === 'button') {
+            let oc = attr('onclick');
+            if (/^openNpcClanMercyMenu\('[A-Za-z0-9_-]+',event\)$/.test(oc)) out += ' type="button" onclick="' + escHtml(oc) + '"';
+        }
+        return out + '>';
+    });
+}
 function logCombat(msg, type="player", src=null) {
     if(state.ff) return; // 補跑期間不洗版
     const el = document.getElementById('combat-log');
@@ -1900,8 +1930,10 @@ function logCombat(msg, type="player", src=null) {
     else if (type === "miss" || type === "dodge") { colorClass = "text-slate-200"; } // 未命中/閃避 (淺灰，避免與灰底相近)
     else if (type === "evade") { colorClass = "text-teal-300"; } // ER獨立迴避 (淡青綠色)
 
+    if (!el) return;
     let _src = src || _combatSrc || (type === 'enemy' ? 'enemy' : 'player');   // 來源：明確指定 > 派發點情境(_combatSrc) > 依顏色type推定
-    el.insertAdjacentHTML('beforeend', `<div class="log-entry ${colorClass} ${catClass}" data-src="${_src}">${msg}</div>`);   // 🚀 只解析新訊息、不重建整個日誌(原 innerHTML+= 會 O(n) 重建全部子節點，戰鬥洗版時造成卡頓)
+    if (!['enemy', 'player', 'mercenary', 'summon', 'pet'].includes(_src)) _src = 'player';   // 🛡️ data-src 白名單，防屬性注入
+    el.insertAdjacentHTML('beforeend', `<div class="log-entry ${colorClass} ${catClass}" data-src="${_src}">${_logSafeHtml(msg)}</div>`);   // 🚀 只解析新訊息、不重建整個日誌(原 innerHTML+= 會 O(n) 重建全部子節點，戰鬥洗版時造成卡頓)
     // 🔒 鎖定捲動時保留更多歷史；未鎖定時維持一般上限
     let _max = _combatLogLocked ? COMBAT_LOG_MAX_LOCKED : COMBAT_LOG_MAX;
     while(el.children.length > _max && el.children.length > 1) el.removeChild(el.firstChild);
@@ -1943,7 +1975,7 @@ function logSys(msg, rare) {
     if(state.ff) return; // 補跑期間不洗版
     const el = document.getElementById('sys-log');
     if (!el) return;
-    el.insertAdjacentHTML('beforeend', `<div class="log-entry text-slate-100">${msg}</div>`);   // 🚀 同戰鬥日誌：只解析新訊息，避免 innerHTML+= 重建全部
+    el.insertAdjacentHTML('beforeend', `<div class="log-entry text-slate-100">${_logSafeHtml(msg)}</div>`);   // 🚀 同戰鬥日誌：只解析新訊息，避免 innerHTML+= 重建全部
     // 🔒 鎖定捲動時保留更多歷史（150 行）；未鎖定時維持一般上限（50 行）
     let _max = _sysLogLocked ? SYS_LOG_MAX_LOCKED : SYS_LOG_MAX;
     while(el.children.length > _max && el.children.length > 1) el.removeChild(el.firstChild);
@@ -2006,7 +2038,8 @@ function logWorld(msg, cls) {
     if (state.ff) return;   // 補跑期間不洗版（與其他日誌一致）
     const el = document.getElementById('world-log');
     if (!el) return;
-    el.insertAdjacentHTML('beforeend', `<div class="log-entry ${cls || ''}">${msg}</div>`);
+    let _cls = (cls && /^[A-Za-z0-9 _\-:\/.\[\]]+$/.test(cls)) ? cls : '';   // 🛡️ class 白名單字元，防屬性注入
+    el.insertAdjacentHTML('beforeend', `<div class="log-entry ${_cls}">${_logSafeHtml(msg)}</div>`);
     let _max = _worldLogLocked ? WORLD_LOG_MAX_LOCKED : WORLD_LOG_MAX;
     while (el.children.length > _max && el.children.length > 1) el.removeChild(el.firstChild);
     if (!_worldLogLocked) el.scrollTop = el.scrollHeight;

@@ -473,7 +473,10 @@ function sortWarehouse(){
     logSys('<span class="text-cyan-300 font-bold">倉庫已重新排列。</span>');
     let el = document.getElementById('interaction-content'); if(el) renderWarehouseNPC(el);
 }
+// 🛡️ 倉庫按鈕 onclick 以 encodeURIComponent 傳 uid（HTML 跳脫擋不住 inline JS 字串注入：&#39; 會被瀏覽器解碼回 '）；入口統一解碼，舊的直接呼叫（安全 uid）解碼後不變。
+function _whDecodeUid(uidv){ try { return decodeURIComponent(String(uidv == null ? '' : uidv)); } catch(e){ return String(uidv == null ? '' : uidv); } }
 function whDeposit(uidv, qty){
+    uidv = _whDecodeUid(uidv);
     // 🏦 縱深守衛：倉庫只能在安全區使用（浮動視窗曾可被帶進狩獵區；closeNpcInteraction 已補關閉，這裡再擋一層）
     if (typeof mapState === 'undefined' || !mapState.current || !String(mapState.current).startsWith('town_')) { if (typeof logSys === 'function') logSys('<span class="text-red-400">離開安全區後無法使用倉庫。</span>'); return; }
     let w = loadWarehouse();
@@ -502,6 +505,7 @@ function whDeposit(uidv, qty){
     renderWarehouseNPC(document.getElementById('interaction-content'));
 }
 function whWithdraw(uidv, qty){
+    uidv = _whDecodeUid(uidv);
     // 🏦 縱深守衛：倉庫只能在安全區使用（浮動視窗曾可被帶進狩獵區；closeNpcInteraction 已補關閉，這裡再擋一層）
     if (typeof mapState === 'undefined' || !mapState.current || !String(mapState.current).startsWith('town_')) { if (typeof logSys === 'function') logSys('<span class="text-red-400">離開安全區後無法使用倉庫。</span>'); return; }
     let w = loadWarehouse();
@@ -551,12 +555,12 @@ function renderWarehouseNPC(div){
     if (!div) return;
     _activePanel = null;   // 倉庫不需自動刷新
     let w = loadWarehouse();
-    let mkBtn = (it, act) => `<button onclick="${act}('${it.uid}')" data-tip-uid="${it.uid}" data-tip-src="${act === 'whWithdraw' ? 'wh' : 'inv'}" class="tip-host btn w-full text-left py-1.5 px-2 text-sm bg-slate-800 hover:bg-slate-700 border-slate-600">${getItemFullName(it)}</button>`;
+    let mkBtn = (it, act) => `<button onclick="${act}('${encodeURIComponent(String(it.uid == null ? '' : it.uid))}')" data-tip-uid="${_whEscAttr(it.uid)}" data-tip-src="${act === 'whWithdraw' ? 'wh' : 'inv'}" class="tip-host btn w-full text-left py-1.5 px-2 text-sm bg-slate-800 hover:bg-slate-700 border-slate-600">${escHtml(getItemFullName(it))}</button>`;   // 🛡️ uid 走 encodeURIComponent（入口 _whDecodeUid 解碼）；data-tip-uid 走屬性跳脫（dataset 讀回原值）
     let _searching = _whSearchActive();
     let _invItems = player.inv.filter(it => !it.lock && (_searching ? whMatchSearch(it) : whMatchFilter(it.id)));   // 🔒 鎖定物品不顯示於倉庫存放清單（用戶要求：鎖定物品存放時不顯示）
     let _whItems  = w.items.filter(it => _searching ? whMatchSearch(it) : whMatchFilter(it.id));
     let invHtml = _invItems.length ? _invItems.map(it => WH_NO_STORE.includes(it.id)
-        ? `<div data-tip-uid="${it.uid}" data-tip-src="inv" class="tip-host w-full text-left py-1.5 px-2 text-sm bg-slate-900/60 border border-slate-700 rounded opacity-50 cursor-not-allowed">${getItemFullName(it)} <span class="text-xs text-red-400">（不可存）</span></div>`
+        ? `<div data-tip-uid="${_whEscAttr(it.uid)}" data-tip-src="inv" class="tip-host w-full text-left py-1.5 px-2 text-sm bg-slate-900/60 border border-slate-700 rounded opacity-50 cursor-not-allowed">${escHtml(getItemFullName(it))} <span class="text-xs text-red-400">（不可存）</span></div>`
         : mkBtn(it, 'whDeposit')).join('') : `<div class="text-slate-500 text-sm text-center py-4">${_searching ? '背包沒有符合搜尋的物品' : '此分類背包沒有物品'}</div>`;
     let whHtml  = _whItems.length ? _whItems.map(it => mkBtn(it, 'whWithdraw')).join('') : `<div class="text-slate-500 text-sm text-center py-4">${_searching ? '倉庫沒有符合搜尋的物品' : '此分類倉庫是空的'}</div>`;
     let _oi = document.getElementById('wh-inv-list'), _os = document.getElementById('wh-store-list');

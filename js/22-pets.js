@@ -722,7 +722,7 @@ function petEvoChoose(p, avail) {   // 🐉 v3.2.63 兩種果實都有時的進�
     </div>`;
     document.body.appendChild(ov);
 }
-function petDisplayName(p) { return (p.name ? p.name + '（' + p.form + '）' : p.form); }
+function petDisplayName(p) { var e=(typeof escHtml==='function')?escHtml:function(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}; return (p.name ? e(p.name) + '（' + e(p.form) + '）' : e(p.form)); }
 function petSetPotPct(uidv, v) { let p = _petFindFresh(uidv); if (!p || _petRejectForeignMutation(p)) return; p.potPct = Math.max(0, Math.min(95, parseInt(v, 10) || 0)); petMarkDirty(); }
 
 // ---------- 五之二、寵物個別裝備（v3.2.37：武器 slot:petwpn／防具 slot:petarm·裝備存在寵物身上 p.eq={wpn,arm}·共用桶隨寵物走）----------

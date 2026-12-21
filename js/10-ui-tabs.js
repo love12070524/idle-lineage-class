@@ -1479,7 +1479,7 @@ function openModal(item, isEq, slot) {
 
     // 只要是放在背包裡的物品，都顯示販賣價格
     if (!isEq) {
-         desc += `<br><span class="text-yellow-400 mt-2 block">販賣價格: ${sellPrice} 金幣</span>`;
+         desc += (d && d.relic) ? `<br><span class="text-yellow-400 mt-2 block">販賣回收: 每件 3 惡搞幣</span>` : `<br><span class="text-yellow-400 mt-2 block">販賣價格: ${sellPrice} 金幣</span>`;
     }
     
     document.getElementById('modal-item-desc').innerHTML = desc;

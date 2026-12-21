@@ -473,11 +473,78 @@ if(typeof window !== 'undefined') window.addEventListener('pagehide', function()
 //    創角改由 renderLoadSelect 的空欄位直接進 showCreation()。
 
 // ===== 存檔 匯出 / 匯入 =====
+// 🛡️ XSS／壞存檔正規化：匯入檔（與完整還原後載入的存檔）名稱/uid 不可信任。
+//    名稱比照 confirmEditName 的規則（去 <>&"' 與控制字元、上限 12 字），中文名原樣保留；
+//    uid 只准英數_-（遊戲自產 uid 為 base36），不合規或重複者重新發號，避免拼進 onclick/innerHTML 注入。
+function _normSaveName(v, max){
+    if (typeof v !== 'string') return '';
+    return v.replace(/[\u0000-\u001f\u007f<>&"'`\\]/g, '').trim().slice(0, max || 12);
+}
+const _SAFE_SAVE_UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+function _normSaveUid(v, seen){
+    let s = (typeof v === 'string' || typeof v === 'number') ? String(v) : '';
+    if (!_SAFE_SAVE_UID_RE.test(s) || (seen && seen.has(s))) {
+        do { s = uid(); } while (seen && seen.has(s));
+    }
+    if (seen) seen.add(s);
+    return s;
+}
+function _normItemUids(items, seen){
+    (Array.isArray(items) ? items : []).forEach(it => { if (it && typeof it === 'object') it.uid = _normSaveUid(it.uid, seen); });
+}
+// 未知技能（舊版/手改存檔殘留）直接剔除：留著會在自動施放迴圈讀 DB.skills[sid].type 拋錯中斷 tick。
+function _normKnownSkills(list){
+    return Array.isArray(list) ? [...new Set(list.filter(s => typeof s === 'string' && typeof DB !== 'undefined' && DB.skills && DB.skills[s]))] : [];
+}
+const _KNOWN_CLS = ['royal', 'knight', 'elf', 'mage', 'dark', 'dragon', 'warrior', 'illusion'];
+// 壞傭兵快照跳過不中斷：職業未知、缺 base/d/eq 等重算必需欄位者整隻剔除，其餘正規化名稱/技能/uid。
+function _sanitizeLoadedAllies(allies){
+    if (!Array.isArray(allies)) return [];
+    let record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    return allies.filter(a => {
+        try {
+            if (!record(a) || !_KNOWN_CLS.includes(a.cls)) return false;
+            if (!record(a.base) || !record(a.d) || !record(a.eq)) return false;
+            if (!['str', 'dex', 'con', 'int', 'wis'].every(k => Number.isFinite(a.base[k]))) return false;
+            a.name = _normSaveName(a.name) || null;
+            a._allyName = _normSaveName(a._allyName, 24) || (typeof allyName === 'function' ? allyName(a) : (a.name || '傭兵'));
+            a.skills = _normKnownSkills(a.skills);
+            if (Array.isArray(a.grantedSkills)) a.grantedSkills = _normKnownSkills(a.grantedSkills);
+            if (!Array.isArray(a.inv)) a.inv = [];
+            if (!record(a.buffs)) a.buffs = {};
+            if (!record(a.statuses)) a.statuses = {};
+            let seen = new Set();
+            _normItemUids(a.inv, seen);
+            _normItemUids(Object.values(a.eq), seen);
+            if (!Number.isFinite(a.mhp) || a.mhp < 1) a.mhp = 1;
+            if (!Number.isFinite(a.curHp)) a.curHp = a.mhp;
+            if (!Number.isFinite(a.mmp) || a.mmp < 0) a.mmp = 0;
+            if (!Number.isFinite(a.mp)) a.mp = a.mmp;
+            return true;
+        } catch (e) { return false; }
+    });
+}
+// 匯入/載入共用：正規化角色名、enSeed（不合規→刪除，由呼叫端以名稱+職業衍生）、技能與物品 uid。回傳已用 uid 集合供倉庫接續去重。
+function _normalizeSaveIdentity(p){
+    let seen = new Set();
+    if (!p || typeof p !== 'object') return seen;
+    p.name = _normSaveName(p.name) || null;
+    if (typeof p.enSeed !== 'string' || !_SAFE_SAVE_UID_RE.test(p.enSeed)) delete p.enSeed;
+    p.skills = _normKnownSkills(p.skills);
+    if (Array.isArray(p.grantedSkills)) p.grantedSkills = _normKnownSkills(p.grantedSkills);
+    _normItemUids(p.inv, seen);
+    if (p.eq && typeof p.eq === 'object') _normItemUids(Object.values(p.eq), seen);
+    return seen;
+}
 // 單一角色匯出不攜帶跨角色的出戰歸屬：傭兵由其他存檔位衍生，寵物名冊則保留但全部回到保管。
 function portablePetRoster(list){
     let stamp = () => (typeof _petNowStamp === 'function') ? _petNowStamp() : (Date.now() * 1024);
+    let seen = new Set();
     return (Array.isArray(list) ? list : []).filter(p => p && typeof p === 'object').map(p => {
         let clean = JSON.parse(JSON.stringify(p));
+        clean.name = _normSaveName(clean.name);   // 🛡️ 寵物名正規化（中文保留）
+        clean.uid = _normSaveUid(clean.uid, seen);   // 🛡️ 寵物 uid 正規化＋去重
+        if (clean.eq && typeof clean.eq === 'object') _normItemUids(Object.values(clean.eq), seen);
         clean.outOwner = null;
         clean.outSlot = null;
         clean.outV = stamp();
@@ -600,6 +667,7 @@ async function exportSave(slot){
     try {
         let _obj = JSON.parse(data);
         _validatePortableSave(_obj);
+        let _expSeen = _normalizeSaveIdentity(_obj.p);   // 🛡️ 匯出副本正規化名稱/uid/技能，不傳播壞字串
         let _p = _obj.p;
         _mergePortableCollections(_p);
         // 🐉 傭兵通關日記在角色外部小鍵，匯出任意存檔位時同步回角色欄位，確保跨機匯入後仍保留今日次數。
@@ -612,6 +680,7 @@ async function exportSave(slot){
         _obj.wh = normalizeWarehouseData(_wh == null ? { items: [], gold: 0 } : _wh);
         let _whTombs = _readTransferObject(whKey(_p) + '_rm') || {};
         _obj.wh.items = _obj.wh.items.filter(it => it.uid == null || !_whTombs[it.uid]);
+        _normItemUids(_obj.wh.items, _expSeen);   // 🛡️ 倉庫 uid 正規化＋與背包/裝備去重
         // 🐾 一併收錄模式共用寵物名冊，但匯出副本全部設為未出戰，避免其他角色歸屬在新環境永久卡住。
         let _petKey = (typeof PET_ROSTER_KEY !== 'undefined' ? PET_ROSTER_KEY : 'fb5_pet_roster') + (typeof modeSuffix === 'function' ? modeSuffix(!!(_p && _p.classicMode), false) : '');
         let _petRaw = _lzGetStrict(_petKey), _arr = [];
@@ -721,6 +790,7 @@ function importSave(n){
                 return;
             }
             _validatePortableSave(d);   // 在覆蓋任何角色／共用桶之前確認可載入。
+            let _impSeen = _normalizeSaveIdentity(d.p);   // 🛡️ 匯入正規化：角色名/uid/enSeed/未知技能（中文名保留）
             let existing = slotSummary(n);
             if(existing){ alert(`存檔 ${n} 已有角色，請先刪除角色後再匯入。`); return; }
             // 同一角色不可複製到另一存檔格：寵物以 enSeed 判斷主人，重複身分會讓兩個角色共用出戰權。
@@ -746,6 +816,7 @@ function importSave(n){
             let clanState = d.clanState;
             if(whData !== undefined){
                 whData = normalizeWarehouseData(whData);
+                _normItemUids(whData.items, _impSeen);   // 🛡️ 倉庫物品 uid 正規化＋與角色物品去重（onclick 注入防線）
             }
             if(petData !== undefined){
                 if(!Array.isArray(petData)){ alert('匯入失敗：寵物名冊格式不正確。'); return; }
@@ -1829,6 +1900,7 @@ function loadGame() {
         catch(e){ alert('無法載入：' + e.message + '\n原始存檔尚未變更，請使用完整備份或相容版本。'); return; }
         if (typeof resetWorldChannelSession === 'function') resetWorldChannelSession();
         player = d.p; mapState = d.ms;
+        try { _normalizeSaveIdentity(player); } catch(e) { console.warn('save identity normalize', e); }   // 🛡️ 載入正規化（完整還原/舊檔的壞名稱、uid、未知技能在此剔除，不中斷載入）
         infernoLoad();
         delete player.offlineHunt;   // 🗑️ v3.7.94 離線掛機已移除：舊存檔的逐地圖速率快照沒有讀取者，載入即丟掉（否則每次存檔都白帶一份）
         normalizeFacingRefsForSave();   // 舊存檔若含 v3.2.12 面向物件副本，載入時立即轉為 UID／隊員鍵並移除物件參照
@@ -1878,7 +1950,7 @@ function loadGame() {
         if(player.tracking === undefined) player.tracking = null;
         // 相容舊存檔：單一 partner → partners 陣列
         if(player.partners === undefined) player.partners = (player.partner ? [player.partner] : []);
-        if(player.allies === undefined || !Array.isArray(player.allies)) player.allies = [];   // 協力角色（其他存檔位）
+        player.allies = _sanitizeLoadedAllies(player.allies);   // 協力角色（其他存檔位）；🛡️ 壞傭兵快照整隻跳過、未知技能剔除，不黑屏不中斷
         // 🐾 v3.2.17 夥伴系統 v2：舊項圈/肉/哨子/舊進化果實/舊 petStorage 一次性轉換與清除（項圈→新寵物入共用保管）
         try { if (typeof petMigrateLegacy === 'function') petMigrateLegacy(); } catch (e) { console.warn('petMigrateLegacy', e); }
         // 舊網頁版匯入資料的倉庫可能很大。下方清理、套裝修正與三種圖鑑遷移共用同一份解析結果，

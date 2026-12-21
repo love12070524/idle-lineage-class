@@ -774,8 +774,10 @@ function buildAlly(slotN) {
     let raw = _saveUnwrap(_lzGet('lineage_idle_save_' + slotN)).payload;   // 🛡️ 先解存檔簽章（招募傭兵讀別的存檔位；不驗章、僅取 payload）
     if (!raw) return null;
     let p; try { p = JSON.parse(raw).p; } catch(e) { return null; }
-    if (!p || !p.cls) return null;
+    if (!p || !['royal','knight','elf','mage','dark','dragon','warrior','illusion'].includes(p.cls)) return null;   // 🛡️ 未知職業傭兵跳過（回 null 由呼叫端解散/不招募），不黑屏
     let ally = JSON.parse(JSON.stringify(p));   // 深拷貝，不動原存檔
+    if (typeof _normSaveName === 'function') ally.name = _normSaveName(ally.name) || null;   // 🛡️ 來源存檔角色名正規化
+    if (typeof _normKnownSkills === 'function') { ally.skills = _normKnownSkills(ally.skills); if (Array.isArray(ally.grantedSkills)) ally.grantedSkills = _normKnownSkills(ally.grantedSkills); }   // 🛡️ 未知技能剔除
     ally._mercPermanentPotions = true;   // 🤝 全職常駐加速；勇敢/餅乾/慎重依職業於 recomputeStats 套用
     // 安全防護：補齊 calcStats 會取用的欄位，並清掉協力者自身的召喚/夥伴；來源存檔仍在生效的卷軸變身則保留。
     ally.buffs = ally.buffs || {}; ally.statuses = ally.statuses || {}; ally.eq = ally.eq || {}; ally.skills = ally.skills || [];
@@ -3222,7 +3224,9 @@ function allyOffhandIntervalTicks(ally, st) {
 function alliesTick() {
     if (!player.allies || !player.allies.length) return;
     player.allies.forEach(ally => {
-        if (!ally) return;
+        if (!ally || typeof ally !== 'object' || !ally.d || typeof ally.d !== 'object') return;   // 🛡️ 壞傭兵快照本 tick 跳過，不中斷其他傭兵/主迴圈
+        if (!Array.isArray(ally.skills)) ally.skills = [];
+        else if (ally.skills.some(sid => !DB.skills[sid])) ally.skills = ally.skills.filter(sid => DB.skills[sid]);   // 🛡️ 未知技能剔除
         // 舊隊伍存有打包好的能力值。沿用首次更新流程，讓換版後的飾品、減傷和專屬效果立即生效。
         let _needsLegacyRecompute = ally._mercRelicModelV !== 1;
         if (_migrateMercPoly(ally)) _needsLegacyRecompute = true;   // 舊存檔傭兵：一次性補回來源角色仍在生效的變身
@@ -3595,9 +3599,11 @@ function refreshAllAllies() {
         if (!slots.length) return 0;
         let n = 0;
         slots.forEach(s => {
-            let r = refreshAllyOnce(s);
-            if (r.msg) logSys(r.msg);
-            if (r.kind === 'refresh') n++;
+            try {   // 🛡️ 單隻壞傭兵刷新失敗只跳過該隻，不中斷全隊刷新
+                let r = refreshAllyOnce(s);
+                if (r.msg) logSys(r.msg);
+                if (r.kind === 'refresh') n++;
+            } catch (e) { try { console.warn('refreshAllyOnce slot ' + s, e); } catch (_) {} }
         });
         // 🧑‍🤝‍🧑 v3.7.93 傭兵獨佔收尾：清掉「同一名傭兵同時掛在兩位僱主底下」的殘留——
         //   閘門上線前招募的舊存檔，以及多開時雙方都還沒看見彼此就各自招募成功的情形。
@@ -4090,7 +4096,7 @@ function renderAllyEquipmentManager(div, slotN) {
     let equipped = Object.keys(source.eq || {}).filter(slot => source.eq[slot]);
     let eqHtml = equipped.length ? equipped.map(slot => {
         let item = source.eq[slot], name = getItemFullName(item), label = ALLY_EQUIP_SLOT_NAME[slot] || slot;
-        return `<div class="flex items-center justify-between gap-2 bg-slate-800/70 border border-slate-600 rounded px-3 py-2"><span class="min-w-0 text-sm"><b class="text-slate-300">${label}</b>　<span class="text-amber-200">${name}</span></span><button onclick="allyUnequipItem('${ctx.slotN}','${slot}')" class="btn shrink-0 py-1 px-3 text-xs bg-slate-700 border-slate-500 text-slate-100">卸下</button></div>`;
+        return `<div class="flex items-center justify-between gap-2 bg-slate-800/70 border border-slate-600 rounded px-3 py-2"><span class="min-w-0 text-sm"><b class="text-slate-300">${escHtml(label)}</b>　<span class="text-amber-200">${escHtml(name)}</span></span><button onclick="allyUnequipItem('${encodeURIComponent(String(ctx.slotN))}','${encodeURIComponent(String(slot))}')" class="btn shrink-0 py-1 px-3 text-xs bg-slate-700 border-slate-500 text-slate-100">卸下</button></div>`;
     }).join('') : '<div class="text-sm text-slate-500">目前沒有穿戴裝備。</div>';
     let inventory = (player.inv || []).filter(item => {
         let def = item && DB.items[item.id];
@@ -4098,9 +4104,9 @@ function renderAllyEquipmentManager(div, slotN) {
     });
     let invHtml = inventory.length ? inventory.map(item => {
         let cnt = Math.max(1, Math.floor(item.cnt || 1));
-        return `<div class="flex items-center justify-between gap-2 bg-slate-900/60 border border-slate-700 rounded px-3 py-2"><span class="min-w-0 text-sm text-slate-200">${getItemFullName(item)}${cnt > 1 ? ` ×${cnt}` : ''}</span><button onclick="allyEquipItem('${ctx.slotN}','${encodeURIComponent(String(item.uid || ''))}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-900 border-emerald-700 text-emerald-100">穿戴</button></div>`;
+        return `<div class="flex items-center justify-between gap-2 bg-slate-900/60 border border-slate-700 rounded px-3 py-2"><span class="min-w-0 text-sm text-slate-200">${escHtml(getItemFullName(item))}${cnt > 1 ? ` ×${cnt}` : ''}</span><button onclick="allyEquipItem('${encodeURIComponent(String(ctx.slotN))}','${encodeURIComponent(String(item.uid || ''))}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-900 border-emerald-700 text-emerald-100">穿戴</button></div>`;
     }).join('') : '<div class="text-sm text-slate-500">隊長背包沒有這名傭兵可穿戴的裝備。</div>';
-    div.innerHTML = `<div class="flex flex-col gap-3 p-1"><div class="flex items-center justify-between gap-2"><div><div class="text-amber-300 font-bold">${ctx.ally._allyName || source.name || ('存檔 ' + ctx.slotN)} 的裝備</div><div class="text-xs text-slate-400">裝備由隊長背包提供；卸下或替換的裝備會回到隊長背包。</div></div><button onclick="closeAllyEquipmentManager()" class="btn py-1 px-3 text-xs bg-slate-700 border-slate-500 text-slate-100">返回</button></div><div class="text-xs text-slate-500">變更會立刻寫回來源角色存檔，並刷新目前隊員能力。</div><div class="flex flex-col gap-2"><div class="text-sm font-bold text-sky-300">已穿戴</div>${eqHtml}</div><div class="flex flex-col gap-2"><div class="text-sm font-bold text-emerald-300">隊長背包可穿戴裝備</div>${invHtml}</div></div>`;
+    div.innerHTML = `<div class="flex flex-col gap-3 p-1"><div class="flex items-center justify-between gap-2"><div><div class="text-amber-300 font-bold">${escHtml(ctx.ally._allyName || source.name || ('存檔 ' + ctx.slotN))} 的裝備</div><div class="text-xs text-slate-400">裝備由隊長背包提供；卸下或替換的裝備會回到隊長背包。</div></div><button onclick="closeAllyEquipmentManager()" class="btn py-1 px-3 text-xs bg-slate-700 border-slate-500 text-slate-100">返回</button></div><div class="text-xs text-slate-500">變更會立刻寫回來源角色存檔，並刷新目前隊員能力。</div><div class="flex flex-col gap-2"><div class="text-sm font-bold text-sky-300">已穿戴</div>${eqHtml}</div><div class="flex flex-col gap-2"><div class="text-sm font-bold text-emerald-300">隊長背包可穿戴裝備</div>${invHtml}</div></div>`;
 }
 // 隊長可於安全區替出戰隊員處理其專屬試煉；任務道具的持有、交付與完成獎勵都由隊長背包處理。
 function _saveManagedAllyQuest(slotN, mutate) {
@@ -4224,16 +4230,16 @@ function renderAllyQuestManager(div, slotN) {
     let trials = typeof TRIAL_Q === 'undefined' ? [] : Object.keys(TRIAL_Q).filter(key => TRIAL_Q[key] && TRIAL_Q[key].cls === source.cls);
     let rows = trials.map(key => {
         let cfg = TRIAL_Q[key], st = trialQStateFor(source, key);
-        let reqs = cfg.reqs.map(p => `${(DB.items[p[0]] || {}).n || p[0]}×${p[1]}`).join('、');
-        let reward = cfg.rewards.map(id => (DB.items[id] || {}).n || id).join('、');
+        let reqs = cfg.reqs.map(p => `${escHtml((DB.items[p[0]] || {}).n || p[0])}×${escHtml(p[1])}`).join('、');
+        let reward = cfg.rewards.map(id => escHtml((DB.items[id] || {}).n || id)).join('、');
         let canAccept = st === 0 && (source.lv || 1) >= cfg.lv;
         let state = st === 2 ? '<span class="text-emerald-300">已完成</span>'
             : st === 1 ? '<span class="text-sky-300">進行中</span>'
             : canAccept ? '<span class="text-amber-200">可接取</span>'
             : `<span class="text-slate-500">需要 Lv.${cfg.lv}</span>`;
-        let progress = st === 1 ? cfg.reqs.map(p => `${(DB.items[p[0]] || {}).n || p[0]} ${Math.min(_allyQuestLootCount(ctx.ally, p[0]), p[1])}/${p[1]}`).join('、') : '';
-        let action = canAccept ? `<button onclick="allyAcceptTrialQuest('${ctx.slotN}','${key}')" class="btn shrink-0 py-1 px-3 text-xs bg-amber-800 border-amber-600 text-amber-100">接取</button>`
-            : st === 1 && _allyQuestCanTurnIn(ctx.ally, cfg.reqs) ? `<button onclick="allyCompleteTrialQuest('${ctx.slotN}','${key}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-800 border-emerald-600 text-emerald-100">完成</button>` : '';
+        let progress = st === 1 ? cfg.reqs.map(p => `${escHtml((DB.items[p[0]] || {}).n || p[0])} ${Math.min(_allyQuestLootCount(ctx.ally, p[0]), p[1])}/${escHtml(p[1])}`).join('、') : '';
+        let action = canAccept ? `<button onclick="allyAcceptTrialQuest('${encodeURIComponent(String(ctx.slotN))}','${encodeURIComponent(String(key))}')" class="btn shrink-0 py-1 px-3 text-xs bg-amber-800 border-amber-600 text-amber-100">接取</button>`
+            : st === 1 && _allyQuestCanTurnIn(ctx.ally, cfg.reqs) ? `<button onclick="allyCompleteTrialQuest('${encodeURIComponent(String(ctx.slotN))}','${encodeURIComponent(String(key))}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-800 border-emerald-600 text-emerald-100">完成</button>` : '';
         return `<div class="flex items-start justify-between gap-2 bg-slate-800/70 border border-slate-600 rounded px-3 py-2"><div class="min-w-0 text-sm"><b class="text-slate-200">${cfg.lv} 級試煉</b>　${state}<div class="text-xs text-slate-400 mt-1">需求：${reqs}</div>${progress ? `<div class="text-xs text-sky-300 mt-1">隊長背包進度：${progress}</div>` : ''}<div class="text-xs text-slate-500 mt-1">獎勵：${reward}</div></div>${action}</div>`;
     }).join('') || '<div class="text-sm text-slate-500">此職業沒有可由隊長接取的專屬試煉。</div>';
     let cfg50 = typeof TRIAL_50_CFG === 'undefined' ? null : TRIAL_50_CFG[source.cls];
@@ -4241,20 +4247,20 @@ function renderAllyQuestManager(div, slotN) {
     if (cfg50) {
         let st = Math.floor(Number(source.trialStage) || 0), doneAt = cfg50.stages.length + 2;
         let state = st >= doneAt ? '<span class="text-emerald-300">已完成</span>' : st > 0 ? '<span class="text-sky-300">進行中</span>' : (source.lv || 1) >= 50 ? '<span class="text-amber-200">可接取</span>' : '<span class="text-slate-500">需要 Lv.50</span>';
-        let detail = `${cfg50.npc}：${cfg50.stages.map(s => s.nm).join('、')}`, action = '';
-        if (st === 0 && (source.lv || 1) >= 50) action = `<button onclick="allyAcceptTrial50('${ctx.slotN}')" class="btn shrink-0 py-1 px-3 text-xs bg-amber-800 border-amber-600 text-amber-100">接取</button>`;
+        let detail = `${escHtml(cfg50.npc)}：${cfg50.stages.map(s => escHtml(s.nm)).join('、')}`, action = '';
+        if (st === 0 && (source.lv || 1) >= 50) action = `<button onclick="allyAcceptTrial50('${encodeURIComponent(String(ctx.slotN))}')" class="btn shrink-0 py-1 px-3 text-xs bg-amber-800 border-amber-600 text-amber-100">接取</button>`;
         else if (st >= 1 && st <= cfg50.stages.length) {
             let stage = cfg50.stages[st - 1], have = _allyQuestLootCount(ctx.ally, stage.id);
-            detail = `交付 ${stage.nm}：隊長背包進度 ${Math.min(have, stage.cnt)}/${stage.cnt}`;
-            if (_allyQuestCanTurnIn(ctx.ally, [[stage.id, stage.cnt]])) action = `<button onclick="allyTurnInTrial50('${ctx.slotN}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-800 border-emerald-600 text-emerald-100">交付</button>`;
+            detail = `交付 ${escHtml(stage.nm)}：隊長背包進度 ${Math.min(have, stage.cnt)}/${escHtml(stage.cnt)}`;
+            if (_allyQuestCanTurnIn(ctx.ally, [[stage.id, stage.cnt]])) action = `<button onclick="allyTurnInTrial50('${encodeURIComponent(String(ctx.slotN))}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-800 border-emerald-600 text-emerald-100">交付</button>`;
         } else if (st === cfg50.stages.length + 1) {
             let need = Math.max(1, Math.floor(Number(cfg50.exMatCnt) || 1)), have = _allyQuestLootCount(ctx.ally, cfg50.exMat);
-            detail = `最終試煉：${cfg50.exMatNm} ${Math.min(have, need)}/${need}`;
-            if (_allyQuestCanTurnIn(ctx.ally, [[cfg50.exMat, need]])) action = `<button onclick="allyCompleteTrial50('${ctx.slotN}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-800 border-emerald-600 text-emerald-100">完成</button>`;
+            detail = `最終試煉：${escHtml(cfg50.exMatNm)} ${Math.min(have, need)}/${need}`;
+            if (_allyQuestCanTurnIn(ctx.ally, [[cfg50.exMat, need]])) action = `<button onclick="allyCompleteTrial50('${encodeURIComponent(String(ctx.slotN))}')" class="btn shrink-0 py-1 px-3 text-xs bg-emerald-800 border-emerald-600 text-emerald-100">完成</button>`;
         }
         fifty = `<div class="flex items-start justify-between gap-2 bg-slate-800/70 border border-amber-800/70 rounded px-3 py-2"><div class="min-w-0 text-sm"><b class="text-amber-200">50 級試煉</b>　${state}<div class="text-xs text-slate-400 mt-1">${detail}</div></div>${action}</div>`;
     }
-    div.innerHTML = `<div class="flex flex-col gap-3 p-1"><div class="flex items-center justify-between gap-2"><div><div class="text-amber-300 font-bold">${ctx.ally._allyName || source.name || ('存檔 ' + ctx.slotN)} 的專屬任務</div><div class="text-xs text-slate-400">達到等級即可由隊長接取；試煉道具與完成獎勵都會放進隊長背包。</div></div><button onclick="closeAllyQuestManager()" class="btn py-1 px-3 text-xs bg-slate-700 border-slate-500 text-slate-100">返回</button></div><div class="flex flex-col gap-2">${rows}${fifty}</div></div>`;
+    div.innerHTML = `<div class="flex flex-col gap-3 p-1"><div class="flex items-center justify-between gap-2"><div><div class="text-amber-300 font-bold">${escHtml(ctx.ally._allyName || source.name || ('存檔 ' + ctx.slotN))} 的專屬任務</div><div class="text-xs text-slate-400">達到等級即可由隊長接取；試煉道具與完成獎勵都會放進隊長背包。</div></div><button onclick="closeAllyQuestManager()" class="btn py-1 px-3 text-xs bg-slate-700 border-slate-500 text-slate-100">返回</button></div><div class="flex flex-col gap-2">${rows}${fifty}</div></div>`;
 }
 function renderAllyNPC(div) {
     const _activeCap = allyActiveCap();
@@ -4275,15 +4281,15 @@ function renderAllyNPC(div) {
         // 🔄 v3.7.87 用戶指定移除「重新招募」按鈕（改為進安全區自動刷新）；召喚不再顯示費用（已取消收費）
         let _btn = active
             ? `<div class="flex flex-wrap justify-end gap-1.5 shrink-0">
-                    <button onclick="openAllyEquipmentManager('${n}')" class="btn py-1 px-3 text-sm font-bold bg-sky-950 border-sky-700 text-sky-100" title="在安全區使用隊長背包管理此隊員的裝備">裝備</button>
-                    <button onclick="openAllyQuestManager('${n}')" class="btn py-1 px-3 text-sm font-bold bg-amber-950 border-amber-700 text-amber-100" title="在安全區替符合等級的隊員接取專屬試煉">任務</button>
-                    <button onclick="dismissAlly('${n}')" class="btn py-1 px-3 text-sm font-bold bg-red-950 border-red-700 text-red-200" title="只解散這名協力傭兵（累積經驗會記入待領帳本）">解散</button>
+                    <button onclick="openAllyEquipmentManager('${encodeURIComponent(String(n))}')" class="btn py-1 px-3 text-sm font-bold bg-sky-950 border-sky-700 text-sky-100" title="在安全區使用隊長背包管理此隊員的裝備">裝備</button>
+                    <button onclick="openAllyQuestManager('${encodeURIComponent(String(n))}')" class="btn py-1 px-3 text-sm font-bold bg-amber-950 border-amber-700 text-amber-100" title="在安全區替符合等級的隊員接取專屬試煉">任務</button>
+                    <button onclick="dismissAlly('${encodeURIComponent(String(n))}')" class="btn py-1 px-3 text-sm font-bold bg-red-950 border-red-700 text-red-200" title="只解散這名協力傭兵（累積經驗會記入待領帳本）">解散</button>
                </div>`
             : (!_modeMatch
                 ? `<span class="text-xs text-slate-500 px-2 text-right">非同模式存檔<br>不可招募</span>`
                 : _hired
-                    ? `<span class="text-xs px-2 text-right" style="color:#fbbf24;" title="同一個角色同時只能受僱於一位僱主；請先由現任僱主解散。">已受僱於 ${_hired.employerName}<br>不可重複招募</span>`
-                    : `<button onclick="toggleAlly('${n}')" class="btn py-1 px-4 text-sm font-bold bg-emerald-900 border-emerald-700 text-emerald-200">召喚</button>`);
+                    ? `<span class="text-xs px-2 text-right" style="color:#fbbf24;" title="同一個角色同時只能受僱於一位僱主；請先由現任僱主解散。">已受僱於 ${escHtml(_hired.employerName)}<br>不可重複招募</span>`
+                    : `<button onclick="toggleAlly('${encodeURIComponent(String(n))}')" class="btn py-1 px-4 text-sm font-bold bg-emerald-900 border-emerald-700 text-emerald-200">召喚</button>`);
         // 🔋 出戰中傭兵剩餘資源：騎士/戰士(純物理)不顯示；龍騎士以 HP 為資源(技能吃HP)；其餘職業顯示 MP
         let _res = '';
         if (active) {
@@ -4291,12 +4297,12 @@ function renderAllyNPC(div) {
             if (_la) {
                 if (_la.cls === 'dragon') _res = `　<span class="text-rose-300 font-bold">HP ${Math.max(0, Math.floor(_la.curHp||0))}/${Math.floor(_la.mhp||0)}</span>`;
                 else if (_la.cls !== 'knight' && _la.cls !== 'warrior') _res = `　<span class="text-sky-300 font-bold">MP ${Math.max(0, Math.floor(_la.mp||0))}/${Math.floor(_la.mmp||0)}</span>`;
-                let _questBucket = _allyQuestLootBucket(_la), _quest = Object.keys(_questBucket).filter(id => (_questBucket[id] || 0) > 0).map(id => `${(DB.items[id] || {}).n || id}×${_questBucket[id]}`);
+                let _questBucket = _allyQuestLootBucket(_la), _quest = Object.keys(_questBucket).filter(id => (_questBucket[id] || 0) > 0).map(id => `${escHtml((DB.items[id] || {}).n || id)}×${escHtml(_questBucket[id])}`);
                 if (_quest.length) _res += `<br><span class="text-emerald-300 text-xs">任務進度：${_quest.join('、')}</span>`;
             }
         }
         return `<div class="flex items-center justify-between gap-2 bg-slate-800/60 border ${_classic ? 'border-amber-600/70' : 'border-slate-600'} rounded p-3 text-sm">
-            <span>${_tag}存檔 ${n}：<b ${_nameStyle}>${sum.cls} Lv.${sum.lv}</b>　${sum.name}${_res}</span>
+            <span>${_tag}存檔 ${escHtml(n)}：<b ${_nameStyle}>${escHtml(sum.cls)} Lv.${escHtml(sum.lv)}</b>　${escHtml(sum.name)}${_res}</span>
             ${_btn}
         </div>`;
     }).join('');
