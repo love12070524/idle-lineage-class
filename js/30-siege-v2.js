@@ -138,11 +138,20 @@ STAGES.push(
         let h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000);
         return `${h} 小時 ${m} 分鐘`;
     }
+    // 攻城 v2 冷卻獨立保存在 player.siegeV2CooldownUntil：舊制攻城會整包覆寫 player.siege，
+    // 只存 s.cooldownUntil 會被舊制洗掉（打 v2 → 打舊制 → 再打四城繞過 72 小時）。
+    // 舊存檔只有 s.cooldownUntil 時在此遷移進獨立欄位，之後以兩者較大值為準、永不倒退。
+    function v2CooldownUntil() {
+        let s = player.siege || {};
+        let until = Math.max(num(player.siegeV2CooldownUntil, 0), num(s.cooldownUntil, 0));
+        if (until > num(player.siegeV2CooldownUntil, 0)) player.siegeV2CooldownUntil = until;
+        return until;
+    }
     function eligibility(city) {
         let clan = typeof clanGetModeInfo === 'function' ? clanGetModeInfo(player) : null;
         let held = clan ? clan.castle : null;
         let s = player.siege || {};
-        let remain = Math.max(0, num(s.cooldownUntil, 0) - Date.now());
+        let remain = Math.max(0, v2CooldownUntil() - Date.now());
         if (!clan) return { ok:false, reason:'尚未加入血盟' };
         if (typeof clanCanSiege === 'function' && !clanCanSiege(player)) return { ok:false, reason:'此模式沒有可宣戰的王族盟主' };
         if (s.active) return { ok:false, reason:'攻城戰進行中' };
@@ -150,7 +159,7 @@ STAGES.push(
         if ((player.gold || 0) < ENTRY_GOLD) return { ok:false, reason:'需要 1,000,000 金幣' };
         if (activeMercs().length < MIN_MERCS) return { ok:false, reason:`至少需要 ${MIN_MERCS} 名可戰鬥傭兵` };
         if (held === city) return { ok:false, reason:'目前持有' };
-        if (remain > 0) return { ok:false, reason:'冷卻 ' + cooldownText(remain) };
+        if (remain > 0) return { ok:false, reason:'攻城v2冷卻 ' + cooldownText(remain) };
         return { ok:true, reason:'可宣戰' };
     }
 
@@ -161,7 +170,7 @@ STAGES.push(
         if (typeof clanCanSiege === 'function' && !clanCanSiege(player)) return { ok:false, reason:'此模式沒有可宣戰的王族盟主' };
         if (s.active) return { ok:false, reason:'攻城戰進行中' };
         if ((held || clan.castle) === city) return { ok:false, reason:'目前持有' };
-        return { ok:true, reason:'舊制攻城・無等級、費用與冷卻限制' };
+        return { ok:true, reason:'舊制攻城・無等級、費用與冷卻限制（不影響攻城v2冷卻）' };
     }
 
     function castleChoiceStyle(c) {
@@ -201,7 +210,7 @@ STAGES.push(
         el.innerHTML = `<div class="flex flex-col gap-4 p-2">
             <div class="text-center text-amber-200 font-bold text-lg">宣布城戰</div>
             <div class="siege-castle-grid">${CASTLES.map(c => renderCastleChoice(c, held)).join('')}</div>
-            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程（舊制）；妖魔堡、侏儒城、奇岩城、亞丁城為攻城 v2 五階段（限時 30 分鐘、進場費 1,000,000 金幣、需 Lv.40 與 3 名傭兵、冷卻 72 小時），守軍與城主強度依城池遞增，亞丁城最強。</div>
+            <div class="text-xs leading-relaxed text-slate-400 border-t border-slate-700 pt-3">肯特、風木、海音使用原有攻城流程（舊制）；妖魔堡、侏儒城、奇岩城、亞丁城為攻城 v2 五階段（限時 30 分鐘、進場費 1,000,000 金幣、需 Lv.40 與 3 名傭兵、冷卻 72 小時，冷卻獨立保存、打舊制三城不會洗掉），守軍與城主強度依城池遞增，亞丁城最強。</div>
         </div>`;
     }
 
@@ -474,7 +483,7 @@ stageId:firstStage.id,stageIndex:0,
             kills:0,
             deaths:0,
             result:null,
-            cooldownUntil:0,
+            cooldownUntil:Math.max(num(old.cooldownUntil, 0), num(player.siegeV2CooldownUntil, 0)),
             accCdUntil:num(old.accCdUntil, 0),
             npcDefenderClanId:defender ? defender.id : null,
             entryGold:ENTRY_GOLD
@@ -488,7 +497,7 @@ let city = s.city || 'kent', cn = cityNameOf(city);
 let defenderId = s.npcDefenderClanId || null;s.active = false;
         s.result = result;
         s.endTime = Date.now();
-        s.cooldownUntil = Date.now() + COOLDOWN_MS;
+        s.cooldownUntil = player.siegeV2CooldownUntil = Date.now() + COOLDOWN_MS; // 獨立欄位同步寫入，舊制覆寫 player.siege 也洗不掉
         s.stageMobHp = null;
         if ((player._siegeKentDefDownUntil || 0) > 0) {
             player._siegeKentDefDownUntil = 0;
@@ -800,7 +809,7 @@ else finish('win');return true;
     };
 
     global.siegeV2BeginKent = beginKent;
- global.siegeV2Begin = beginSiege;global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次攻城嗎？')) finish('lose', '你已放棄本次攻城。');};global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, cityV2:CITY_V2, eligibility, buildUnit, buildBuilding, beginKent, beginSiege, finish}); // 四城守軍 pool 啟用（js/29 原始表 enabled:false）＋城主數值以肯特城主為基準補齊（原表僅有名稱）
+ global.siegeV2Begin = beginSiege;global.siegeV2Forfeit = function () { if (isV2(player.siege) && confirm('確定放棄本次攻城嗎？')) finish('lose', '你已放棄本次攻城。');};global.SiegeV2 = Object.freeze({ version:VERSION, castles:CASTLES, stages:STAGES, cityV2:CITY_V2, eligibility, v2CooldownUntil, buildUnit, buildBuilding, beginKent, beginSiege, finish}); // 四城守軍 pool 啟用（js/29 原始表 enabled:false）＋城主數值以肯特城主為基準補齊（原表僅有名稱）
 // ＋守軍/城主/城門/守護塔動畫 alias 登記（借既有 assets/anim，顯示名不變）。
 try {
 V2_CITY_ORDER.forEach(city => {

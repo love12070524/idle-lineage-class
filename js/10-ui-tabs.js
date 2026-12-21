@@ -2127,8 +2127,38 @@ function autoSellJunk(manual) {   // manual=true → 玩家按「一鍵賣出」
         return i.junk && !i.lock && d && !d.noSell && (manual || (_now - i.junkSince >= _delayMs));
     });
     if (toSell.length === 0) { if (manual) logSys('<span class="text-slate-400">目前沒有標記為廢品的物品可賣出（請先在 武器／防具／道具 分頁用「🗑️ 快速廢品」標記）。</span>'); return; }   // 無廢品→自動靜默、手動給提示
+    // 🏺 遺物廢品比照手動販售：每件固定 3 惡搞幣、不給金幣（舊版自動賣只給金幣，繞過 3 幣規則）。
+    //    先入幣、成功才移除遺物；幣桶損壞/忙碌/API 不在 → 遺物保留不賣（下輪再試），非遺物照常賣金幣，
+    //    絕不「物品被移除、幣也沒入」兩頭落空。入幣前先驗桶可解析，避免核心 API 以預設值覆寫損壞桶。
+    let _relicQty = 0;
+    toSell.forEach(i => { if (DB.items[i.id] && DB.items[i.id].relic) _relicQty += Math.min(i.cnt, i._autoSellQty || i.cnt); });
+    let _relicCoins = 0, _relicHeld = false;
+    if (_relicQty > 0) {
+        let _pay = null;
+        try {
+            let _raw = (typeof _lzGet === 'function') ? _lzGet('fb5_pandora_relic_market_v1') : null;
+            let _corrupt = false;
+            if (_raw) {
+                let _payload = _raw;
+                if (typeof _saveUnwrap === 'function') { let _u = _saveUnwrap(_raw); if (!_u || _u.ok === false) _corrupt = true; else _payload = (_u.payload != null) ? _u.payload : _raw; }
+                if (!_corrupt) JSON.parse(_payload);
+            }
+            if (!_corrupt && typeof pandoraAdjustSharedDiamonds === 'function') _pay = pandoraAdjustSharedDiamonds(_relicQty * 3);
+        } catch (e) { _pay = null; }
+        if (_pay && _pay.ok) _relicCoins = _relicQty * 3;
+        else {
+            _relicHeld = true;
+            toSell = toSell.filter(i => !(DB.items[i.id] && DB.items[i.id].relic));
+            let _nowMs = Date.now();
+            if (manual || _nowMs - (window._afkRelicSellWarnAt || 0) > 60000) {
+                window._afkRelicSellWarnAt = _nowMs;
+                logSys('<span class="text-amber-300">🏺 遺物廢品未賣出：惡搞幣入帳失敗（資料損壞或忙碌），物品已保留，稍後自動重試。</span>');
+            }
+            if (toSell.length === 0) return;
+        }
+    }
     let totalGold = 0, totalCount = 0;
-    toSell.forEach(i => { let q = Math.min(i.cnt, i._autoSellQty || i.cnt); totalGold += getSellPrice(i) * q; totalCount += q; });
+    toSell.forEach(i => { let q = Math.min(i.cnt, i._autoSellQty || i.cnt); if (!(DB.items[i.id] && DB.items[i.id].relic)) totalGold += getSellPrice(i) * q; totalCount += q; });
     let _grantSold = toSell.some(i => DB.items[i.id] && DB.items[i.id].grantSkills);
     // ⚠️ uid 精準移除：舊寫法 player.inv.filter(i => i.cnt > 0) 會把「cnt 為 undefined 的舊存檔物品」
     //    連同鎖定件、noSell 任務道具一併靜默刪除，而本函式每 10 秒由 gameLoop 自動跑一次＝無人看管的資料流失。
@@ -2136,7 +2166,7 @@ function autoSellJunk(manual) {   // manual=true → 玩家按「一鍵賣出」
     toSell.forEach(i => { let q = Math.min(i.cnt, i._autoSellQty || i.cnt); i.cnt -= q; delete i._autoSellQty; if (i.cnt > 0) { i.junk = false; delete i.junkSince; } else _gone.add(i.uid); });
     if (_gone.size) player.inv = player.inv.filter(i => !_gone.has(i.uid));
     player.gold += totalGold;
-    logSys(`<span class="text-amber-300">${manual ? '一鍵賣出' : '系統自動賣出'} ${toSell.length} 件(共 ${totalCount} 個)廢品，獲得 <span class="text-yellow-400 font-bold">${totalGold}</span> 金幣。</span>`);
+    logSys(`<span class="text-amber-300">${manual ? '一鍵賣出' : '系統自動賣出'} ${toSell.length} 件(共 ${totalCount} 個)廢品，獲得 <span class="text-yellow-400 font-bold">${totalGold}</span> 金幣${_relicCoins ? `，遺物回收惡搞幣 <span class="text-cyan-300 font-bold">×${_relicCoins}</span>（每件 3 顆）` : ''}。</span>`);
     renderTabs();
     updateUI();
     if(_grantSold) { calcStats(); renderSkillSelects(); }

@@ -668,7 +668,7 @@ function openSiegeSelect(faction, targetEl) {
             <div class="text-amber-200 font-bold text-lg">⚔ 宣布攻城戰</div>
             <div class="bg-slate-800/70 border border-red-700/60 rounded p-3 text-sm text-slate-300 leading-relaxed">
                 限時 30 分鐘。<br>
-                攻城戰<span class="text-emerald-300 font-bold">不設冷卻</span>，不論勝負皆可隨時再次宣戰。
+                舊制三城攻城戰<span class="text-emerald-300 font-bold">不設冷卻</span>，不論勝負皆可隨時再次宣戰；攻城 v2 四城的 72 小時冷卻獨立保存，打舊制不會洗掉。
             </div>
             <div class="text-slate-300 text-sm">選擇要攻打的城池：</div>
             <div class="flex gap-3 w-full">
@@ -693,8 +693,12 @@ function startSiege(faction, city) {
     if (!confirm(`確定要對【${cfg.name}】宣戰嗎？限時 30 分鐘。`)) return;
     if (typeof castleGuardsOnSiegeDeclared === 'function') castleGuardsOnSiegeDeclared();   // 🏰 v3.7.96 宣戰其他城堡 → 現有城堡護衛名冊立即失效（held===city 已於上方擋掉「宣戰自己的城」）
     let accCdUntil = Number(s.accCdUntil) || 0;
+    // 攻城 v2 冷卻獨立保存（player.siegeV2CooldownUntil）：舊制整包覆寫 player.siege 時必須保留，
+    // 不可歸零，否則打 v2 → 打舊制 → 再打四城可繞過 72 小時冷卻。
+    let v2CdUntil = Math.max(Number(s.cooldownUntil) || 0, Number(player.siegeV2CooldownUntil) || 0);
+    if (v2CdUntil > 0) player.siegeV2CooldownUntil = v2CdUntil;
     let _defender = typeof npcClanCastleDefender === 'function' ? npcClanCastleDefender(city, player) : null;
-    player.siege = { active:true, city:city, gateKilled:false, towerKilled:false, endTime: Date.now() + 30*60*1000, kills:0, result:null, cooldownUntil:0, accCdUntil:accCdUntil, npcDefenderClanId:_defender ? _defender.id : null };
+    player.siege = { active:true, city:city, gateKilled:false, towerKilled:false, endTime: Date.now() + 30*60*1000, kills:0, result:null, cooldownUntil:v2CdUntil, accCdUntil:accCdUntil, npcDefenderClanId:_defender ? _defender.id : null };
     let _defenderMsg = _defender ? `守城方為 NPC 血盟【${typeof clanEsc === 'function' ? clanEsc(_defender.name) : _defender.name}】，敵軍重生速度加倍。` : '';
     logSys(`⚔ <span class="text-red-300 font-bold">攻城戰開始！</span>限時 30 分鐘。${_defenderMsg}攻破【${cfg.gate}】後進攻【${cfg.innerName}】，於時限內擊殺【${cfg.tower}】即可獲勝！`);
     setMapSelectors(cfg.outer);
@@ -706,7 +710,7 @@ function endSiege(result) {
     let _npcDefenderClanId = s.npcDefenderClanId || null;
     s.active = false; s.result = result;
     s.endTime = Date.now();   // 擊敗守護塔（獲勝）或時間到：攻城時間立即結束
-    s.cooldownUntil = 0;   // ⚔️ v3.6.01 攻城冷卻取消（用戶拍板）：欄位保留=0 兼容舊存檔殘值
+    s.cooldownUntil = Math.max(Number(s.cooldownUntil) || 0, Number(player.siegeV2CooldownUntil) || 0);   // 舊制本身無冷卻，但攻城 v2 的 72 小時冷卻獨立保存、不可在此歸零洗掉
     delete s.rewardPending;
     delete s.victoryUntil;
     delete s.victoryCity;
@@ -720,7 +724,7 @@ function endSiege(result) {
             logSys(`🏆🏰 <span class="text-yellow-300 font-bold">攻城獲勝！</span>血盟已永久佔領${_cfg.castleName}${replaced}。同模式所有角色可使用城堡、全商店 8 折，回村按鈕改為回城。`);
         } else {
             rememberCastleOwnerCity(typeof clanGetCastleCity === 'function' ? clanGetCastleCity(player) : null);
-            logSys('<span class="text-red-400 font-bold">攻城獲勝，但城堡共用資料寫入失敗。</span>攻城已無冷卻，可立即再次宣戰重試佔領。');
+            logSys('<span class="text-red-400 font-bold">攻城獲勝，但城堡共用資料寫入失敗。</span>舊制攻城無冷卻，可立即再次宣戰重試佔領（攻城 v2 冷卻不受影響）。');
         }
     } else {
         rememberCastleOwnerCity(typeof clanGetCastleCity === 'function' ? clanGetCastleCity(player) : null);

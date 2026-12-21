@@ -754,7 +754,7 @@ function startPrideClimb(ranked) {
     state.prideFloor = 2;
     state.prideStartMs = Date.now();
     logSys(ranked
-        ? '<span class="text-amber-300 font-bold">🏆 排名挑戰開始！</span><span class="text-amber-200"> 即使持有支配符也無法使用傳送術與瞬間移動卷軸；回村或擊敗 100 樓頭目時結算。</span>'
+        ? '<span class="text-amber-300 font-bold">🏆 排名挑戰開始！</span><span class="text-amber-200"> 即使持有支配符也無法使用傳送術與瞬間移動卷軸；回村或擊敗 200 樓頭目時結算。</span>'
         : '<span class="text-rose-300 font-bold">🗼 你踏入傲慢之塔，開始向上攀登……</span>');
     enterPrideFloor(2);
     saveGame();

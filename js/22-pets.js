@@ -66,6 +66,49 @@ const PET_KIND_LABEL = { phys: '物理型', spec: '特殊型', mag: '魔法型' 
 const PET_STORAGE_MAX = 32;   // 寵物保管上限（含出戰中·v3.6.37 用戶調整 20→32；v3.7.7 保管人＝亞丁 包武／古魯丁 奧斯丁·同一個桶）
 const PET_CARRY_MAX = 4;      // 同時出戰上限
 
+// 🛡️ 寵物數值/字串正規化：完整還原或手改桶的 lv/hp/mhp 若是字串，原樣拼進
+//    保管清單 innerHTML 即自我 XSS。載入/合併/渲染前一律強制 Number 夾限，
+//    名稱/form/uid 洗掉注入字元（uid 拼 onclick，只准英數_-，不合規重新發號）。
+function _petNum(v, dft, min, max, int){
+    let n = (typeof v === 'number' || typeof v === 'string') ? Number(v) : NaN;
+    if (!Number.isFinite(n)) n = dft;
+    if (int) n = Math.floor(n);
+    return Math.max(min, Math.min(max, n));
+}
+function _petEsc(v){
+    return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function _petNormalize(pet, seen){
+    if (!pet || typeof pet !== 'object') return pet;
+    if (typeof pet.name !== 'string') pet.name = '';
+    pet.name = pet.name.replace(/[\u0000-\u001f\u007f<>&"'`\\]/g, '').trim().slice(0, 12);
+    let uidOk = typeof pet.uid === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(pet.uid) && !(seen && seen.has(pet.uid));
+    if (!uidOk) { do { pet.uid = (typeof uid === 'function') ? uid() : ('pet' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)); } while (seen && seen.has(pet.uid)); }
+    if (seen) seen.add(pet.uid);
+    pet.lv = _petNum(pet.lv, 1, 1, 100, true);
+    pet.exp = _petNum(pet.exp, 0, 0, 1e15, false);
+    pet.mhp = _petNum(pet.mhp, 1, 1, 1e15, false);
+    pet.hp = _petNum(pet.hp, pet.mhp, 0, pet.mhp, false);
+    pet.mmp = _petNum(pet.mmp, 0, 0, 1e15, false);
+    pet.mp = _petNum(pet.mp, pet.mmp, 0, pet.mmp, false);
+    pet.potPct = _petNum(pet.potPct, 0, 0, 95, true);
+    pet.eqV = _petNum(pet.eqV, 0, 0, Number.MAX_SAFE_INTEGER, false);
+    pet.outV = _petNum(pet.outV, 0, 0, Number.MAX_SAFE_INTEGER, false);
+    if (pet._reviveCd !== undefined) pet._reviveCd = _petNum(pet._reviveCd, 0, 0, 1e9, false);
+    pet.locked = !!pet.locked;
+    if (pet.eq && (typeof pet.eq !== 'object' || Array.isArray(pet.eq))) delete pet.eq;
+    if (pet.eq) for (let k of ['wpn','arm']) {
+        let g = pet.eq[k];
+        if (g && typeof g === 'object') {
+            g.en = _petNum(g.en, 0, -1, 99, true);
+            if (typeof g.uid !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(g.uid))
+                g.uid = (typeof uid === 'function') ? uid() : ('pg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+        }
+    }
+    return pet;
+}
+
+
 // 誘捕 buff（player.buffs 鍵·值=秒）→ 可捕捉怪（key=怪物名精確比對·value=獲得的寵物型態）
 const PET_LURES = {
     lure_general:  { n: '一般誘捕',     mobs: { '狼':'狼', '牧羊犬':'牧羊犬', '杜賓狗':'杜賓狗', '哈士奇':'哈士奇', '熊':'熊', '貓':'貓', '浣熊':'浣熊', '聖伯納犬':'聖伯納犬', '狐狸':'狐狸', '小獵犬':'小獵犬', '柯利':'柯利' } },   // 🐾 v3.2.32 高麗幼犬改為專屬誘捕（lure_koreadog）獨佔，不吃一般誘捕
@@ -110,7 +153,7 @@ function _petPowerCurve(def, lv) {
 }
 function petDerive(p) {
     let def = PET_BOOK[p.form]; if (!def) return null;
-    let g = _PET_G[def.kind], lv = p.lv || 1, t = def.tier || 0;
+    let g = _PET_G[def.kind], lv = _petNum(p.lv, 1, 1, 100, true), t = def.tier || 0;
     let hpAvg = ((def.hpUp && def.hpUp[0]) || 0) / 2 + ((def.hpUp && def.hpUp[1]) || 0) / 2;
     // 生存力換輸出：低血成長寵物明顯偏攻擊，高血成長寵物偏坦；一般／高等的普攻與技能都套用。
     const survivalDmgMult = hpAvg <= 5 ? 1.25 : (hpAvg <= 8 ? 1.08 : (hpAvg <= 11 ? 0.90 : 0.75));
@@ -191,7 +234,7 @@ function petAuraSum(field) {
     return s;
 }
 // 🏺 v3.7.20 寵物有效 HP 上限＝存檔 mhp ＋ 光環加成（petHpAll·蜥蜴領主的王冠 +100）。恢復/治癒/顯示皆以此為上限；不改寫存檔 p.mhp。
-function petMhpEff(p) { return Math.max(1, (p && p.mhp || 1) + petAuraSum('petHpAll')); }
+function petMhpEff(p) { return Math.max(1, _petNum(p && p.mhp, 1, 1, 1e15, false) + petAuraSum('petHpAll')); }
 function petRandomPhysicalDr(p, d) {
     let k = (d && d.kind) || ((p && PET_BOOK[p.form]) || {}).kind || 'mag';
     let div = k === 'phys' ? 3 : (k === 'spec' ? 4 : 5);
@@ -262,6 +305,7 @@ function petRoster() {
         let arr = _petRosterRead(key);
         if (arr === null) { try { let bak = _petRosterRead(key + '_bak'); if (bak !== null) arr = bak; } catch (e) {} }
         _petRoster = (arr || []).filter(p => p && PET_BOOK[p.form]);
+        { let _seenPetUid = new Set(); _petRoster.forEach(p => _petNormalize(p, _seenPetUid)); }   // 🛡️ 桶載入正規化（完整還原不經 portablePetRoster）
         _petRoster.forEach(p => {
             if (petMigrateExpReqV3(p)) _petRosterDirty = true;
             // 🩸 v3.5.94 夾擠只套用在「非倒地」的寵物：倒地寵桶內存的就是 hp:0，無條件夾成 1 會讓牠在
@@ -304,7 +348,7 @@ function _petMergeFromBucket(cur, key) {
     let tombs = _petTombsRead(key);
     Object.keys(_petReleasedUids).forEach(u => tombs[u] = 1);
     _petRoster = _petRoster.filter(p => !tombs[p.uid]);
-    cur.forEach(p => { if (p) petMigrateExpReqV3(p); });   // 其他分頁仍是舊刻度時，先轉換再比較進度
+    cur.forEach(p => { if (p) { _petNormalize(p); petMigrateExpReqV3(p); } });   // 🛡️ 外來桶數值先正規化；其他分頁仍是舊刻度時，先轉換再比較進度
     let mine = {}; _petRoster.forEach(p => mine[p.uid] = true);
     let curBy = {}; cur.forEach(p => { if (p && p.uid) curBy[p.uid] = p; });
     // 🪣 v3.5.87 外來 uid 無條件併入：共用桶持有的條目不得因本地上限截斷而被寫回時刪除（否則 petRosterSave 會把截斷後的 roster
@@ -423,6 +467,7 @@ function _petTombsWrite(key, tombs) {   // 只留最近 300 筆（uid 不重複�
     try { let ks = Object.keys(tombs); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete tombs[k]); _lzSet(key + '_rm', _saveWrap(JSON.stringify(tombs))); } catch (e) {}
 }
 function _petPersist(p) {   // 只序列化長生欄位（戰鬥暫存 _ 前綴不入桶）
+    _petNormalize(p);   // 🛡️ 入桶前再夾一次，壞數值不回寫擴散
     let o = { uid: p.uid, form: p.form, lv: p.lv, exp: p.exp, expReqV: p.expReqV || PET_EXP_REQ_VERSION, mhp: p.mhp, mmp: p.mmp, hp: p.hp, mp: p.mp, outOwner: p.outOwner ? String(p.outOwner) : null, outSlot: p.outSlot == null ? null : String(p.outSlot), outV: p.outV || 0, eqV: p.eqV || 0, potPct: p.potPct || 0, name: p.name || '', locked: !!p.locked };
     // 🩸 v3.5.94 倒地狀態必須入桶（例外於「_ 前綴不入桶」通則）：不存的話重新整理後 _downed 消失、
     //    hp 被夾成 1 ＝ 免費復活。_reviveCd 一併存，避免重整規避 5 秒冷卻。
@@ -704,9 +749,9 @@ function petEvoChoose(p, avail) {   // 🐉 v3.2.63 兩種果實都有時的進�
     let old = document.getElementById('pet-evo-overlay'); if (old) old.remove();
     let btns = avail.map(o => {
         let fN = DB.items[o.fruitId] ? DB.items[o.fruitId].n : o.fruitId;
-        let cnt = player.inv.filter(i => i.id === o.fruitId).reduce((s, i) => s + (i.cnt || 0), 0);
+        let cnt = player.inv.filter(i => i.id === o.fruitId).reduce((s, i) => s + _petNum(i.cnt, 0, 0, 1e15, true), 0);
         return `<button onclick="document.getElementById('pet-evo-overlay').remove(); petEvolve('${p.uid}','${o.fruitId}')" class="btn" style="display:block;width:100%;text-align:left;padding:9px 12px;margin:5px 0;border:1px solid #eab308;border-radius:6px;background:linear-gradient(135deg,#713f12,#ca8a04);color:#fef9c3;font-weight:bold;">
-            進化為 ${o.target}<br><span style="font-size:11px;opacity:.85;font-weight:normal;">消耗 ${fN}（擁有 ${cnt}）</span></button>`;
+            進化為 ${_petEsc(o.target)}<br><span style="font-size:11px;opacity:.85;font-weight:normal;">消耗 ${_petEsc(fN)}（擁有 ${cnt}）</span></button>`;
     }).join('');
     let ov = document.createElement('div');
     ov.id = 'pet-evo-overlay';
@@ -747,7 +792,7 @@ function petGearOpen(uidv, key) {   // 點按鈕 → 清單：背包同部位物
     let rows = list.map(i => {
         let dd = DB.items[i.id];
         return `<button onclick="petGearEquip('${p.uid}','${key}','${i.uid}')" class="btn" style="display:block;width:100%;text-align:left;padding:5px 10px;margin:2px 0;border:1px solid #334155;border-radius:4px;background:#0f172a;">
-            <b class="text-slate-100">${dd.n}${(i.en || 0) > 0 ? '<span class="text-amber-300">+' + i.en + '</span>' : ''}</b></button>`;
+            <b class="text-slate-100">${_petEsc(dd.n)}${_petNum(i.en, 0, -1, 99, true) > 0 ? '<span class="text-amber-300">+' + _petNum(i.en, 0, -1, 99, true) + '</span>' : ''}</b></button>`;
     }).join('');
     let ov = document.createElement('div');
     ov.id = 'pet-gear-overlay';
@@ -758,8 +803,8 @@ function petGearOpen(uidv, key) {   // 點按鈕 → 清單：背包同部位物
             <span class="text-purple-300 font-bold">🐾 ${petDisplayName(p)}：${cfg.n}</span>
             <button onclick="document.getElementById('pet-gear-overlay').remove()" class="btn" style="padding:2px 10px;border:1px solid #475569;border-radius:4px;">✕</button>
         </div>
-        <div class="text-slate-400" style="font-size:11px;margin-bottom:6px;">目前：<b class="text-amber-300">${cur && DB.items[cur.id] ? DB.items[cur.id].n + ((cur.en || 0) > 0 ? '+' + cur.en : '') : '（無）'}</b></div>
-        ${cur ? `<button onclick="petGearUnequip('${p.uid}','${key}')" class="btn" style="display:block;width:100%;text-align:left;padding:5px 10px;margin:2px 0;border:1px solid #b91c1c;border-radius:4px;background:#1f0a0a;color:#fecaca;font-weight:bold;">卸下 ${DB.items[cur.id] ? DB.items[cur.id].n : ''}${(cur.en || 0) > 0 ? '+' + cur.en : ''}</button>` : ''}
+        <div class="text-slate-400" style="font-size:11px;margin-bottom:6px;">目前：<b class="text-amber-300">${cur && DB.items[cur.id] ? _petEsc(DB.items[cur.id].n) + (_petNum(cur.en, 0, -1, 99, true) > 0 ? '+' + _petNum(cur.en, 0, -1, 99, true) : '') : '（無）'}</b></div>
+        ${cur ? `<button onclick="petGearUnequip('${p.uid}','${key}')" class="btn" style="display:block;width:100%;text-align:left;padding:5px 10px;margin:2px 0;border:1px solid #b91c1c;border-radius:4px;background:#1f0a0a;color:#fecaca;font-weight:bold;">卸下 ${_petEsc(DB.items[cur.id] ? DB.items[cur.id].n : '')}${_petNum(cur.en, 0, -1, 99, true) > 0 ? '+' + _petNum(cur.en, 0, -1, 99, true) : ''}</button>` : ''}
         ${rows || '<div class="text-slate-500" style="text-align:center;padding:12px 0;">背包沒有可用的' + cfg.n + '——可到 亞丁 諾斯 處鍛造。</div>'}
     </div>`;
     document.body.appendChild(ov);
@@ -1272,13 +1317,14 @@ function renderPetStorageNPC(div, confirmUid) {
     let list = petRoster();
     let cha = (player.d && player.d.cha) || 0;
     let rows = list.map(p => {
+        _petNormalize(p);   // 🛡️ 渲染前正規化：lv/hp/mhp 字串不得拼進 innerHTML
         let def = PET_BOOK[p.form] || {};
         let d = petDerive(p) || {};
         let cb = petCharmCombatBonus();
         let need = def.cha || 6;
         let _evoOpts = petEvoOptions(p);   // 🐉 v3.2.63 一般型態才可進化（進化果實→高等／勝利果實→黃金龍）
         let canEvo = _evoOpts.length > 0;
-        let _evoTip = _evoOpts.map(o => (DB.items[o.fruitId] ? DB.items[o.fruitId].n : o.fruitId) + '→' + o.target).join('　或　');
+        let _evoTip = _petEsc(_evoOpts.map(o => (DB.items[o.fruitId] ? DB.items[o.fruitId].n : o.fruitId) + '→' + o.target).join('　或　'));
         let thumb = 'assets/anim/' + encodeURIComponent(p.form) + '/d6/idle_0.png';
         let expPct = Math.min(100, Math.floor((p.exp || 0) / petExpReq(p.lv) * 100));
         let isOut = !!_petCurrentOwnerKey() && String(p.outOwner || '') === _petCurrentOwnerKey();
@@ -1296,25 +1342,25 @@ function renderPetStorageNPC(div, confirmUid) {
             <button type="button" onclick="petToggleLock('${p.uid}')" ${otherOut ? 'disabled' : ''} class="btn shrink-0" style="width:24px;height:30px;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:${p.locked ? 'linear-gradient(135deg,#713f12,#a16207)' : '#1e293b'};border-color:${p.locked ? '#eab308' : '#475569'};color:${p.locked ? '#fef3c7' : '#94a3b8'};${otherOut ? 'opacity:.4;' : ''}" title="${otherOut ? '其他角色出戰中，無法修改' : (p.locked ? '解除鎖定' : '鎖定寵物並隱藏放生選項')}" aria-label="${p.locked ? '解除鎖定' : '鎖定寵物'}">${p.locked ? '🔒' : '🔓'}</button>
             <span class="shrink-0" style="width:44px;height:40px;display:flex;align-items:center;justify-content:center;overflow:hidden;"><img src="${thumb}" alt="" style="max-width:44px;max-height:40px;image-rendering:pixelated;" onerror="this.style.display='none'"></span>
             <span class="flex-1 min-w-0">
-                <span class="font-bold ${isOut ? 'text-emerald-300' : 'text-white'}">${p.form}</span>
+                <span class="font-bold ${isOut ? 'text-emerald-300' : 'text-white'}">${_petEsc(p.form)}</span>
                 <span class="text-amber-300"> Lv.${p.lv}</span>
                 <span class="text-slate-400 text-xs">（${PET_KIND_LABEL[def.kind] || ''}·魅力${need}${isOut ? '·本角色出戰中' : (otherOut ? '·其他角色出戰中' : '')}）</span><br>
                 <span class="text-xs text-slate-300">HP ${p.hp}/${p.mhp}　MP ${p.mp}/${p.mmp + (d.mmpBonus || 0)}　EXP ${expPct}%　攻1D${Math.max(1, Math.round(d.dice * (d.damageMult || 1) * (d.attackMult || 1)))}+${Math.round((d.flat + cb.dmg) * (d.damageMult || 1) * (d.attackMult || 1))} 命中${d.hit + cb.hit} AC${d.ac} 減免${d.dr} ER${d.er} MR${d.mr}</span>
             </span>
             <span class="flex gap-1 shrink-0 flex-wrap justify-end" style="max-width:210px">
                 ${!otherOut && canEvo && p.lv >= 30 ? `<button onclick="petEvolve('${p.uid}')" class="btn px-2 py-1 text-xs font-bold" style="background:linear-gradient(135deg,#713f12,#ca8a04);color:#fef9c3;border-color:#eab308;" title="進化：${_evoTip}（兩種果實都有可選擇）">進化</button>` : ''}
-                <button onclick="petGearOpen('${p.uid}','wpn')" ${otherOut ? 'disabled' : ''} class="btn px-2 py-1 text-xs font-bold" style="border-color:${p.eq && p.eq.wpn ? '#f59e0b' : '#475569'};color:${p.eq && p.eq.wpn ? '#fcd34d' : '#94a3b8'};${otherOut ? 'opacity:.4;' : ''}" title="${p.eq && p.eq.wpn && DB.items[p.eq.wpn.id] ? DB.items[p.eq.wpn.id].n + ((p.eq.wpn.en || 0) > 0 ? '+' + p.eq.wpn.en : '') : '未裝備寵物武器'}">武器</button>
-                <button onclick="petGearOpen('${p.uid}','arm')" ${otherOut ? 'disabled' : ''} class="btn px-2 py-1 text-xs font-bold" style="border-color:${p.eq && p.eq.arm ? '#f59e0b' : '#475569'};color:${p.eq && p.eq.arm ? '#fcd34d' : '#94a3b8'};${otherOut ? 'opacity:.4;' : ''}" title="${p.eq && p.eq.arm && DB.items[p.eq.arm.id] ? DB.items[p.eq.arm.id].n + ((p.eq.arm.en || 0) > 0 ? '+' + p.eq.arm.en : '') : '未裝備寵物防具'}">防具</button>
+                <button onclick="petGearOpen('${p.uid}','wpn')" ${otherOut ? 'disabled' : ''} class="btn px-2 py-1 text-xs font-bold" style="border-color:${p.eq && p.eq.wpn ? '#f59e0b' : '#475569'};color:${p.eq && p.eq.wpn ? '#fcd34d' : '#94a3b8'};${otherOut ? 'opacity:.4;' : ''}" title="${p.eq && p.eq.wpn && DB.items[p.eq.wpn.id] ? _petEsc(DB.items[p.eq.wpn.id].n) + (_petNum(p.eq.wpn.en, 0, -1, 99, true) > 0 ? '+' + _petNum(p.eq.wpn.en, 0, -1, 99, true) : '') : '未裝備寵物武器'}">武器</button>
+                <button onclick="petGearOpen('${p.uid}','arm')" ${otherOut ? 'disabled' : ''} class="btn px-2 py-1 text-xs font-bold" style="border-color:${p.eq && p.eq.arm ? '#f59e0b' : '#475569'};color:${p.eq && p.eq.arm ? '#fcd34d' : '#94a3b8'};${otherOut ? 'opacity:.4;' : ''}" title="${p.eq && p.eq.arm && DB.items[p.eq.arm.id] ? _petEsc(DB.items[p.eq.arm.id].n) + (_petNum(p.eq.arm.en, 0, -1, 99, true) > 0 ? '+' + _petNum(p.eq.arm.en, 0, -1, 99, true) : '') : '未裝備寵物防具'}">防具</button>
                 <button onclick="petDeployToggle('${p.uid}')" ${otherOut ? 'disabled' : ''} class="btn px-2 py-1 text-xs font-bold" style="background:linear-gradient(135deg,${isOut ? '#374151,#4b5563' : (otherOut ? '#334155,#475569' : '#065f46,#059669')});color:${isOut ? '#e5e7eb' : (otherOut ? '#94a3b8' : '#a7f3d0')};border-color:${isOut ? '#6b7280' : (otherOut ? '#64748b' : '#10b981')};${otherOut ? 'opacity:.65;' : ''}">${isOut ? '收回' : (otherOut ? '使用中' : '出戰')}</button>
                 ${otherOut || p.locked ? '' : `<button onclick="petRelease('${p.uid}')" class="btn px-2 py-1 text-xs font-bold" style="background:linear-gradient(135deg,#7f1d1d,#991b1b);color:#fecaca;border-color:#b91c1c;">放生</button>`}
             </span>
         </div>`;
     }).join('');
-    let evoCnt = player.inv.filter(i => i.id === 'item_evo_fruit').reduce((s, i) => s + (i.cnt || 0), 0);
-    let vicCnt = player.inv.filter(i => i.id === 'item_victory_fruit').reduce((s, i) => s + (i.cnt || 0), 0);
+    let evoCnt = player.inv.filter(i => i.id === 'item_evo_fruit').reduce((s, i) => s + _petNum(i.cnt, 0, 0, 1e15, true), 0);
+    let vicCnt = player.inv.filter(i => i.id === 'item_victory_fruit').reduce((s, i) => s + _petNum(i.cnt, 0, 0, 1e15, true), 0);
     div.innerHTML = `
     <div class="flex flex-col gap-3 p-1" data-petui="1">
-        <div class="text-slate-300 text-sm leading-relaxed">${hostName}：我幫你照顧捕獲的寵物。<b class="text-amber-300">最多保管 ${PET_STORAGE_MAX} 隻，同一模式的角色共通</b>。其他角色出戰中的寵物會顯示「使用中」，<b class="text-amber-200">必須先由原角色收回，不能直接轉移</b>。使用誘捕道具後擊殺對應的動物即可捕獲；點「出戰」讓寵物加入隊伍（最多 ${PET_CARRY_MAX} 隻·依寵物需求消耗魅力）。<b class="text-amber-300">只有「一般型態」的寵物（Lv30 以上）可進化，且有兩條路</b>：用「進化果實」→對應的高等型態，或用「勝利果實」→黃金龍；兩種果實都帶在身上時，進化前可自行選擇要走哪條路。高等型態與黃金龍都是最終型態、不會再進化——身上沒有果實可是不能進化的喔。</div>
+        <div class="text-slate-300 text-sm leading-relaxed">${_petEsc(hostName)}：我幫你照顧捕獲的寵物。<b class="text-amber-300">最多保管 ${PET_STORAGE_MAX} 隻，同一模式的角色共通</b>。其他角色出戰中的寵物會顯示「使用中」，<b class="text-amber-200">必須先由原角色收回，不能直接轉移</b>。使用誘捕道具後擊殺對應的動物即可捕獲；點「出戰」讓寵物加入隊伍（最多 ${PET_CARRY_MAX} 隻·依寵物需求消耗魅力）。<b class="text-amber-300">只有「一般型態」的寵物（Lv30 以上）可進化，且有兩條路</b>：用「進化果實」→對應的高等型態，或用「勝利果實」→黃金龍；兩種果實都帶在身上時，進化前可自行選擇要走哪條路。高等型態與黃金龍都是最終型態、不會再進化——身上沒有果實可是不能進化的喔。</div>
         <div class="flex items-center gap-4 bg-slate-800/60 border border-slate-600 rounded p-3 text-sm flex-wrap">
             <span>保管：<span class="text-amber-300 font-bold">${list.length}/${PET_STORAGE_MAX}</span></span>
             <span>出戰：<span class="text-emerald-300 font-bold">${petsOutList().length}/${PET_CARRY_MAX}</span></span>
@@ -1331,6 +1377,7 @@ function renderPetTeamHTML() {
     let outs = petsOutList();
     if (!outs.length) return '';
     return outs.map(p => {
+        _petNormalize(p);   // 🛡️ 隊伍清單渲染前正規化數值/uid
         let _mmpEff = p.mmp + (((typeof petDerive === 'function' && petDerive(p)) || {}).mmpBonus || 0);   // 🦴 v3.2.42 稽核修：MP 條/浮標含防具精神加成（原本米索莉寵顯示 35/30 爆表）
         let _mhpE = petMhpEff(p); let hpPct = Math.max(0, Math.min(100, Math.floor(p.hp / Math.max(1, _mhpE) * 100)));
         let mpPct = Math.max(0, Math.min(100, Math.floor(p.mp / Math.max(1, _mmpEff) * 100)));
@@ -1340,7 +1387,7 @@ function renderPetTeamHTML() {
         if (p._downed) {
             return `<div class="bg-slate-800/80 border border-red-800 rounded text-xs flex items-center gap-2" style="padding:3px 6px;">
                 <img src="${thumb}" alt="" style="width:26px;height:22px;object-fit:contain;image-rendering:pixelated;filter:grayscale(1);" onerror="this.style.display='none'">
-                <span class="flex-1" style="font-size:10px;line-height:1.3;"><span class="text-red-400 font-bold">🐾 ${p.form}</span> <span class="text-slate-400">Lv.${p.lv}·倒地</span><br>
+                <span class="flex-1" style="font-size:10px;line-height:1.3;"><span class="text-red-400 font-bold">🐾 ${_petEsc(p.form)}</span> <span class="text-slate-400">Lv.${p.lv}·倒地</span><br>
                 <span class="text-slate-400">${(p._reviveCd || 0) > 0 ? `卷軸復活倒數 ${Math.ceil(p._reviveCd / 10)} 秒` : '可用卷軸復活'}</span></span>
                 <span class="flex gap-1">
                     <button onclick="petRevive('${p.uid}','rez')" class="btn font-bold" style="padding:0 6px;font-size:10px;height:18px;background:linear-gradient(135deg,#065f46,#059669);color:#a7f3d0;border-color:#10b981;">返生術</button>
@@ -1351,7 +1398,7 @@ function renderPetTeamHTML() {
         return `<div class="bg-slate-800/80 border border-slate-600 rounded text-xs" style="padding:3px 6px;">
             <div class="flex items-center gap-2">
                 <img src="${thumb}" alt="" style="width:26px;height:22px;object-fit:contain;image-rendering:pixelated;" onerror="this.style.display='none'">
-                <span class="flex-1 min-w-0" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span class="text-emerald-300 font-bold">🐾 ${p.form}</span> <span class="text-amber-300">Lv.${p.lv}</span> <span class="text-slate-400" style="font-size:10px;">EXP ${expPct}%</span></span>
+                <span class="flex-1 min-w-0" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span class="text-emerald-300 font-bold">🐾 ${_petEsc(p.form)}</span> <span class="text-amber-300">Lv.${p.lv}</span> <span class="text-slate-400" style="font-size:10px;">EXP ${expPct}%</span></span>
                 <span class="text-slate-400 whitespace-nowrap" style="font-size:10px;">HP&lt;<input type="number" min="0" max="95" value="${p.potPct || 0}" onchange="petSetPotPct('${p.uid}',this.value)" class="w-11 bg-slate-900 border border-slate-600 rounded px-1 text-center" style="font-size:10px;height:16px;padding-top:0;padding-bottom:0;">%喝水</span>
             </div>
             <div class="compact-dual-vitals" style="margin-top:2px;">

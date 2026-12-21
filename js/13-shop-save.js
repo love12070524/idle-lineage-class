@@ -489,6 +489,141 @@ function _normSaveUid(v, seen){
     if (seen) seen.add(s);
     return s;
 }
+
+// 🛡️ 數值欄位正規化：匯入/還原的 lv/hp/mhp/cnt/en 等若是字串（如 '<img onerror>'）
+//    原樣拼進 innerHTML 即自我 XSS、或讓運算變 NaN 卡死。凡進渲染/運算的數值一律
+//    強制 Number()＋有限檢查＋夾限；合法存檔的數值本來就是 number，不受影響。
+function _normSaveNum(v, dft, min, max, int){
+    let n = (typeof v === 'number' || typeof v === 'string') ? Number(v) : NaN;
+    if (!Number.isFinite(n)) n = dft;
+    if (int) n = Math.floor(n);
+    if (min != null && n < min) n = min;
+    if (max != null && n > max) n = max;
+    return n;
+}
+const _SAVE_NUM_MAX = 1e15;   // HP/MP/經驗等上限：遠高於合法值，只擋天文數字/字串注入
+function _normActorNums(o, hpKey){
+    if (!o || typeof o !== 'object') return o;
+    o.lv = _normSaveNum(o.lv, 1, 1, 100, true);
+    o.exp = _normSaveNum(o.exp, 0, 0, _SAVE_NUM_MAX, false);
+    if (o.gold !== undefined) o.gold = _normSaveNum(o.gold, 0, 0, Number.MAX_SAFE_INTEGER, false);
+    o.mhp = _normSaveNum(o.mhp, 1, 1, _SAVE_NUM_MAX, false);
+    o[hpKey] = _normSaveNum(o[hpKey], o.mhp, 0, o.mhp, false);
+    o.mmp = _normSaveNum(o.mmp, 0, 0, _SAVE_NUM_MAX, false);
+    o.mp = _normSaveNum(o.mp, o.mmp, 0, Math.max(o.mmp, 0), false);
+    if (o.bonus !== undefined) o.bonus = _normSaveNum(o.bonus, 0, 0, 10000, true);
+    for (let bag of ['base', 'alloc', 'panacea']) {
+        if (o[bag] && typeof o[bag] === 'object' && !Array.isArray(o[bag]))
+            for (let k of ['str','dex','con','int','wis','cha'])
+                if (o[bag][k] !== undefined) o[bag][k] = _normSaveNum(o[bag][k], 0, 0, 100000, false);
+    }
+    if (o.d && typeof o.d === 'object' && !Array.isArray(o.d))
+        for (let k in o.d) if (typeof o.d[k] !== 'number' || !Number.isFinite(o.d[k])) {
+            let n = Number(o.d[k]); o.d[k] = Number.isFinite(n) ? Math.max(-_SAVE_NUM_MAX, Math.min(_SAVE_NUM_MAX, n)) : 0;
+        }
+    for (let bag of ['buffs', 'statuses', 'cds']) {
+        if (o[bag] && typeof o[bag] === 'object' && !Array.isArray(o[bag]))
+            for (let k in o[bag]) o[bag][k] = _normSaveNum(o[bag][k], 0, 0, _SAVE_NUM_MAX, false);
+    }
+    return o;
+}
+// 🔮 舊強化石錯 ID 遷移：早期版本用顏色命名（gem_red_1 等），現行定義是寶石名
+//    （gem_ruby_1 等，afk-gems 註冊）。舊存檔的舊 ID 無定義→載入被 purgeOrphanItems
+//    當孤兒清掉且無補償。此處在清孤兒前改名保留數量，含已鑲嵌在裝備 gems 陣列內的。
+const _LEGACY_GEM_ID = {};
+[['red','ruby'],['blue','sapphire'],['green','emerald'],['yellow','topaz']].forEach(([a,b]) => {
+    for (let t = 1; t <= 3; t++) _LEGACY_GEM_ID['gem_' + a + '_' + t] = 'gem_' + b + '_' + t;
+});
+function _migrateLegacyGemId(id){ return _LEGACY_GEM_ID[id] || id; }
+function _normItemNums(it){
+    if (!it || typeof it !== 'object') return it;
+    if (typeof it.id === 'string') it.id = _migrateLegacyGemId(it.id);
+    if (it.cnt !== undefined) it.cnt = _normSaveNum(it.cnt, 1, 1, _SAVE_NUM_MAX, true);
+    if (it.en !== undefined) it.en = _normSaveNum(it.en, 0, -1, 99, true);
+    if (Array.isArray(it.gems)) it.gems = it.gems.filter(g => typeof g === 'string').map(_migrateLegacyGemId).filter(g => /^gem_(ruby|sapphire|emerald|topaz)_[123]$/.test(g)).slice(0, 8);   // 未知字串會被鑲嵌顯示拼進 innerHTML，一律剔除
+    else if (it.gems !== undefined) delete it.gems;
+    return it;
+}
+function _normItemListNums(items){
+    if (!Array.isArray(items)) return items;
+    items.forEach(_normItemNums);
+    // 改名後同 ID 的純堆疊（無強化/鑲嵌/鎖定差異）合併數量，避免背包/倉庫多出一格
+    let seen = {}, out = [];
+    for (let it of items) {
+        let plain = it && typeof it === 'object' && _LEGACY_GEM_ID[it.id] === undefined
+            && /^gem_(ruby|sapphire|emerald|topaz)_[123]$/.test(it.id || '')
+            && !it.en && !it.gems && !it.lock && !it.junk && !it.bless && !it.anc && !it.attr && !it.seteff;
+        if (plain && seen[it.id]) { seen[it.id].cnt = _normSaveNum(seen[it.id].cnt, 1, 1, _SAVE_NUM_MAX, true) + _normSaveNum(it.cnt, 1, 1, _SAVE_NUM_MAX, true); continue; }
+        if (plain) seen[it.id] = it;
+        out.push(it);
+    }
+    if (out.length !== items.length) { items.length = 0; out.forEach(it => items.push(it)); }
+    return items;
+}
+// 🛡️ 型別正規化：未驗證欄位型別錯（如 autoSellRules="x"、config=5、partners="x"）
+//    會在遷移段讀 .equip/.forEach 時拋錯、半載入卡死。容器欄位非 record 一律重置，
+//    陣列欄位非陣列一律重置；只動型別明顯錯誤者，合法存檔原樣通過。
+function _normalizeSaveTypes(p, ms, hpKey){
+    let record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    if (record(p)) {
+        for (let k of ['alloc','panacea','cds','buffs','statuses','siege','config','junkPrefs',
+            'cardDex','equipDex','miscDex','relicDex','summon','charmed','autoSellRules','trialQ',
+            'lastMapByCat','manualCd','hots','prideRank','prideRankSherine',
+            'riftRank','riftRankSherine','afkDaily','mercPrefs']) {
+            if (p[k] != null && !record(p[k])) delete p[k];   // 刪掉讓 applySaveDefaults/getAutoSellRules 補預設
+        }
+        if (record(p.autoSellRules)) {
+            let r = p.autoSellRules;
+            for (let k of ['equip','misc','overrides']) if (r[k] != null && !record(r[k])) delete r[k];
+            if (record(r.equip)) for (let k in r.equip) {
+                if (!record(r.equip[k])) { delete r.equip[k]; continue; }
+                r.equip[k].on = !!r.equip[k].on;
+                r.equip[k].max = _normSaveNum(r.equip[k].max, 0, 0, 99, true);
+            }
+            if (record(r.misc)) for (let k in r.misc) {
+                if (!record(r.misc[k])) { delete r.misc[k]; continue; }
+                r.misc[k].on = !!r.misc[k].on;
+                r.misc[k].keep = _normSaveNum(r.misc[k].keep, 0, 0, _SAVE_NUM_MAX, true);
+            }
+            if (record(r.overrides)) for (let k in r.overrides)
+                if (r.overrides[k] !== 'keep' && r.overrides[k] !== 'sell') delete r.overrides[k];
+            if (r.delaySec !== undefined) r.delaySec = _normSaveNum(r.delaySec, 60, 10, 86400, true);
+            if (r.craftSets !== undefined) r.craftSets = _normSaveNum(r.craftSets, 1, 1, 99, true);
+        }
+        if (record(p.config) && p.config.autoBuffSkills != null && !record(p.config.autoBuffSkills))
+            delete p.config.autoBuffSkills;
+        for (let k of ['inv','skills','grantedSkills','allies','partners','summonsV2','guardsV2','mercLedgerOutbox'])
+            if (p[k] != null && !Array.isArray(p[k])) p[k] = [];
+        if (Array.isArray(p.inv)) p.inv = p.inv.filter(it => record(it) && typeof it.id === 'string' && it.id);
+        if (record(p.eq)) for (let k in p.eq)
+            if (p.eq[k] != null && !(record(p.eq[k]) && typeof p.eq[k].id === 'string' && p.eq[k].id)) p.eq[k] = null;
+        _normActorNums(p, hpKey || 'hp');
+        _normItemListNums(p.inv);
+        if (record(p.eq)) Object.values(p.eq).forEach(_normItemNums);
+        // 變身/頭像等會拼進 innerHTML 的字串欄位：去注入字元、class 只准安全字元
+        for (let k of ['avatar','pledge','bloodPledge','elfEle','mastery','masteryQuest'])
+            if (p[k] != null && typeof p[k] !== 'string') delete p[k];
+            else if (typeof p[k] === 'string') p[k] = _normSaveName(p[k], 24) || null;
+        for (let k of ['poly','_setPoly']) {
+            if (p[k] != null && !record(p[k])) { delete p[k]; continue; }
+            if (record(p[k])) {
+                if (typeof p[k].n === 'string') p[k].n = _normSaveName(p[k].n, 24);
+                if (typeof p[k].c !== 'string' || !/^[A-Za-z0-9 _\-:\/\[\].%]+$/.test(p[k].c)) delete p[k].c;
+                for (let nk in p[k]) if (typeof p[k][nk] === 'number' || /^(lv|hp|mhp|mp|mmp|wlk|atk|dmg)$/.test(nk))
+                    p[k][nk] = _normSaveNum(p[k][nk], 0, -_SAVE_NUM_MAX, _SAVE_NUM_MAX, false);
+            }
+        }
+        for (let k of ['summon','charmed']) if (record(p[k]))
+            for (let nk of ['lv','hp','mhp','mp','mmp','exp','curHp'])
+                if (p[k][nk] !== undefined) p[k][nk] = _normSaveNum(p[k][nk], 0, 0, _SAVE_NUM_MAX, false);
+    }
+    if (record(ms)) {
+        if (ms.mobs != null && !Array.isArray(ms.mobs)) ms.mobs = [];
+        if (typeof ms.current !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(ms.current)) ms.current = 'training';
+    }
+    return p;
+}
+
 function _normItemUids(items, seen){
     (Array.isArray(items) ? items : []).forEach(it => { if (it && typeof it === 'object') it.uid = _normSaveUid(it.uid, seen); });
 }
@@ -505,7 +640,7 @@ function _sanitizeLoadedAllies(allies){
         try {
             if (!record(a) || !_KNOWN_CLS.includes(a.cls)) return false;
             if (!record(a.base) || !record(a.d) || !record(a.eq)) return false;
-            if (!['str', 'dex', 'con', 'int', 'wis'].every(k => Number.isFinite(a.base[k]))) return false;
+            if (!['str', 'dex', 'con', 'int', 'wis'].every(k => Number.isFinite(Number(a.base[k])))) return false;
             a.name = _normSaveName(a.name) || null;
             a._allyName = _normSaveName(a._allyName, 24) || (typeof allyName === 'function' ? allyName(a) : (a.name || '傭兵'));
             a.skills = _normKnownSkills(a.skills);
@@ -516,10 +651,10 @@ function _sanitizeLoadedAllies(allies){
             let seen = new Set();
             _normItemUids(a.inv, seen);
             _normItemUids(Object.values(a.eq), seen);
-            if (!Number.isFinite(a.mhp) || a.mhp < 1) a.mhp = 1;
-            if (!Number.isFinite(a.curHp)) a.curHp = a.mhp;
-            if (!Number.isFinite(a.mmp) || a.mmp < 0) a.mmp = 0;
-            if (!Number.isFinite(a.mp)) a.mp = a.mmp;
+            _normalizeSaveTypes(a, null, 'curHp');   // 🛡️ 傭兵 lv/exp/curHp/mhp/mp/mmp/base/d/buffs 強制數值夾限（字串注入防線）
+            _normActorNums(a, 'curHp');
+            _normItemListNums(a.inv);
+            Object.values(a.eq).forEach(_normItemNums);
             return true;
         } catch (e) { return false; }
     });
@@ -528,6 +663,7 @@ function _sanitizeLoadedAllies(allies){
 function _normalizeSaveIdentity(p){
     let seen = new Set();
     if (!p || typeof p !== 'object') return seen;
+    _normalizeSaveTypes(p, null);   // 🛡️ 型別/數值/舊強化石 ID 正規化（匯入與載入共用）
     p.name = _normSaveName(p.name) || null;
     if (typeof p.enSeed !== 'string' || !_SAFE_SAVE_UID_RE.test(p.enSeed)) delete p.enSeed;
     p.skills = _normKnownSkills(p.skills);
@@ -543,8 +679,23 @@ function portablePetRoster(list){
     return (Array.isArray(list) ? list : []).filter(p => p && typeof p === 'object').map(p => {
         let clean = JSON.parse(JSON.stringify(p));
         clean.name = _normSaveName(clean.name);   // 🛡️ 寵物名正規化（中文保留）
+        if (typeof clean.form === 'string') clean.form = _normSaveName(clean.form, 24);
         clean.uid = _normSaveUid(clean.uid, seen);   // 🛡️ 寵物 uid 正規化＋去重
-        if (clean.eq && typeof clean.eq === 'object') _normItemUids(Object.values(clean.eq), seen);
+        // 🛡️ 寵物數值強制 Number 夾限：lv/hp/mhp 原樣字串拼進保管清單 innerHTML 即 XSS
+        clean.lv = _normSaveNum(clean.lv, 1, 1, 100, true);
+        clean.exp = _normSaveNum(clean.exp, 0, 0, _SAVE_NUM_MAX, false);
+        clean.mhp = _normSaveNum(clean.mhp, 1, 1, _SAVE_NUM_MAX, false);
+        clean.hp = _normSaveNum(clean.hp, clean.mhp, 0, clean.mhp, false);
+        clean.mmp = _normSaveNum(clean.mmp, 0, 0, _SAVE_NUM_MAX, false);
+        clean.mp = _normSaveNum(clean.mp, clean.mmp, 0, clean.mmp, false);
+        clean.potPct = _normSaveNum(clean.potPct, 0, 0, 95, true);
+        clean.eqV = _normSaveNum(clean.eqV, 0, 0, Number.MAX_SAFE_INTEGER, false);
+        clean.locked = !!clean.locked;
+        if (clean._reviveCd !== undefined) clean._reviveCd = _normSaveNum(clean._reviveCd, 0, 0, 1e9, false);
+        if (clean.eq && typeof clean.eq === 'object' && !Array.isArray(clean.eq)) {
+            _normItemUids(Object.values(clean.eq), seen);
+            Object.values(clean.eq).forEach(_normItemNums);
+        } else delete clean.eq;
         clean.outOwner = null;
         clean.outSlot = null;
         clean.outV = stamp();
@@ -566,14 +717,15 @@ function _validatePortableSave(d) {
     if (!['royal', 'knight', 'elf', 'mage', 'dark', 'dragon', 'warrior', 'illusion'].includes(p.cls)) fail('職業');
     if (!record(p.base) || !record(p.d) || !record(p.eq)) fail('能力或裝備');
     for (let key of ['str', 'dex', 'con', 'int', 'wis']) {
-        if (!Number.isFinite(p.base[key])) fail('基本能力 ' + key);
+        if (!Number.isFinite(Number(p.base[key]))) fail('基本能力 ' + key);
     }
-    if (p.base.cha != null && !Number.isFinite(p.base.cha)) fail('基本能力 cha');
+    if (p.base.cha != null && !Number.isFinite(Number(p.base.cha))) fail('基本能力 cha');
     for (let key of ['lv', 'exp', 'gold']) {
-        if (p[key] != null && !Number.isFinite(p[key])) fail(key);
+        // 數值字串交由 _normalizeSaveTypes 強制轉型夾限；完全不可轉者才拒收
+        if (p[key] != null && !Number.isFinite(Number(p[key]))) fail(key);
     }
     let item = value => record(value) && typeof value.id === 'string' && value.id.length > 0
-        && (value.cnt === undefined || (Number.isInteger(value.cnt) && value.cnt > 0));
+        && (value.cnt === undefined || (Number.isFinite(Number(value.cnt)) && Number(value.cnt) > 0));
     if (!Array.isArray(p.inv) || !p.inv.every(item)) fail('背包');
     if (!Object.values(p.eq).every(value => value == null || item(value))) fail('裝備物品');
     if (!Array.isArray(p.skills) || !p.skills.every(value => typeof value === 'string')) fail('技能');
@@ -681,6 +833,7 @@ async function exportSave(slot){
         let _whTombs = _readTransferObject(whKey(_p) + '_rm') || {};
         _obj.wh.items = _obj.wh.items.filter(it => it.uid == null || !_whTombs[it.uid]);
         _normItemUids(_obj.wh.items, _expSeen);   // 🛡️ 倉庫 uid 正規化＋與背包/裝備去重
+        _normItemListNums(_obj.wh.items);   // 🔮 倉庫舊強化石 ID 遷移＋數量正規化
         // 🐾 一併收錄模式共用寵物名冊，但匯出副本全部設為未出戰，避免其他角色歸屬在新環境永久卡住。
         let _petKey = (typeof PET_ROSTER_KEY !== 'undefined' ? PET_ROSTER_KEY : 'fb5_pet_roster') + (typeof modeSuffix === 'function' ? modeSuffix(!!(_p && _p.classicMode), false) : '');
         let _petRaw = _lzGetStrict(_petKey), _arr = [];
@@ -817,6 +970,7 @@ function importSave(n){
             if(whData !== undefined){
                 whData = normalizeWarehouseData(whData);
                 _normItemUids(whData.items, _impSeen);   // 🛡️ 倉庫物品 uid 正規化＋與角色物品去重（onclick 注入防線）
+                _normItemListNums(whData.items);   // 🔮 倉庫舊強化石 ID 遷移＋數量正規化
             }
             if(petData !== undefined){
                 if(!Array.isArray(petData)){ alert('匯入失敗：寵物名冊格式不正確。'); return; }
@@ -1843,6 +1997,10 @@ function purgeOrphanItems(warehouse) {
         let _keepCollar = (typeof _PET_LEGACY_COLLARS !== 'undefined') ? _PET_LEGACY_COLLARS : {};
         let isOrphan = (id) => id != null && !DB.items[id] && !_keepCollar[id];
         let removed = 0;
+        // 🔮 舊強化石錯 ID 先遷移再判孤兒，否則 gem_red_1 等會被當停用物品清掉無補償
+        _normItemListNums(player.inv);
+        if (player.eq) Object.values(player.eq).forEach(_normItemNums);
+        (player.allies || []).forEach(a => { if (a) { _normItemListNums(a.inv); if (a.eq) Object.values(a.eq).forEach(_normItemNums); } });
         if (Array.isArray(player.inv)) {
             let before = player.inv.length;
             player.inv = player.inv.filter(i => i && !isOrphan(i.id));
@@ -1864,8 +2022,10 @@ function purgeOrphanItems(warehouse) {
                 let wh = warehouse && typeof warehouse === 'object' ? warehouse : loadWarehouse();
                 if (typeof _whLoadOk === 'undefined' || _whLoadOk !== false) {
                     let items = (wh && wh.items) || [];
+                    let _beforeIds = items.map(it => it && it.id).join('|');
+                    _normItemListNums(items);   // 🔮 倉庫舊強化石遷移（數量保留）
                     let kept = items.filter(it => it && !isOrphan(it.id));
-                    if (kept.length !== items.length) { wh.items = kept; saveWarehouse(wh); removed += items.length - kept.length; }
+                    if (kept.length !== items.length || kept.map(it => it && it.id).join('|') !== _beforeIds) { wh.items = kept; saveWarehouse(wh); removed += items.length - kept.length; }
                 }
             }
         } catch (e) { console.warn('purgeOrphanItems warehouse', e); }
@@ -1876,7 +2036,7 @@ function purgeOrphanItems(warehouse) {
     } catch (e) { console.warn('purgeOrphanItems', e); return 0; }
 }
 
-function loadGame() {
+function _loadGameInner() {
     _uiConfigReady = false;   // 🛡️ 審計#1：載入期間 DOM 仍是上一個畫面/預設值，禁止 saveGame 以它重建 config
     let _masteryRepair = null;
     // 🐾 v3.3.16 換角色前：先把上一角色未存的寵物進度 flush 進共用桶，再失效記憶體快取→新角色 petRoster() 從桶重載（防跨角色髒鏡像互洗裝備/出戰）。
@@ -1900,12 +2060,13 @@ function loadGame() {
         catch(e){ alert('無法載入：' + e.message + '\n原始存檔尚未變更，請使用完整備份或相容版本。'); return; }
         if (typeof resetWorldChannelSession === 'function') resetWorldChannelSession();
         player = d.p; mapState = d.ms;
-        try { _normalizeSaveIdentity(player); } catch(e) { console.warn('save identity normalize', e); }   // 🛡️ 載入正規化（完整還原/舊檔的壞名稱、uid、未知技能在此剔除，不中斷載入）
+        try { _normalizeSaveIdentity(player); _normalizeSaveTypes(player, mapState); } catch(e) { console.warn('save identity normalize', e); }   // 🛡️ 載入正規化（完整還原/舊檔的壞名稱、uid、未知技能、型別與數值在此剔除/夾限，不中斷載入）
         infernoLoad();
         delete player.offlineHunt;   // 🗑️ v3.7.94 離線掛機已移除：舊存檔的逐地圖速率快照沒有讀取者，載入即丟掉（否則每次存檔都白帶一份）
         normalizeFacingRefsForSave();   // 舊存檔若含 v3.2.12 面向物件副本，載入時立即轉為 UID／隊員鍵並移除物件參照
         if (typeof stripThreatForSave === 'function') stripThreatForSave();   // 舊存檔若帶戰鬥暫存，僅在讀檔時清除。
         if (typeof applyGlobalAutoSellSettings === 'function') applyGlobalAutoSellSettings();   // 🔧 v2.6.91 功能5：載入角色時套用全域自動販賣設定（8 角色共用時覆蓋本檔規則）
+        _normalizeSaveTypes(player, mapState);   // 🛡️ 全域桶的 autoSellRules 若型別錯（="x"）在此重置，避免 getAutoSellRules 讀 .equip 卡死
         if (!player.enSeed) player.enSeed = 'es' + _seedHash((player.name || '') + '|' + (player.cls || '') + '|lz').toString(36);   // 🎲 舊存檔無強化種子：由角色名+職業決定論衍生（重匯入同一份舊檔也得相同種子→不能靠重匯入重洗強化）
         if (typeof sanitizeState === 'function') sanitizeState();   // 🛡️ 讀檔後合理性夾擠（抓改過/竄改的存檔：等級>100、強化值超上限、負金幣等）
         state.ticks = d.ticks || 0;   // 🔧 還原 tick 計數：讓召喚物/迷魅以絕對 tick 記錄的 endTick 在重載後仍然有效
@@ -2202,6 +2363,40 @@ function loadGame() {
         }
         if (_masteryRepair && _masteryRepair.changed) saveGame();   // 修復後立即固化，避免重載時再次遇到同一壞狀態
         try { if (typeof purgeReplacedAllies === 'function') purgeReplacedAllies(); } catch (e) {}   // 🤝 v3.4.23 載入後掃描：出戰傭兵的來源存檔位若已換成新角色（enSeed 不同）→ 自動解散
+    }
+}
+
+// 🛡️ 壞存檔防卡死：遷移段任一步拋錯（未驗欄位型別錯等）不得半載入卡在黑屏。
+//    進場前快照 player/mapState/畫面顯隱，失敗整體還原並回到載入畫面，原始存檔不動。
+function loadGame() {
+    let _prevPlayer = (typeof player !== 'undefined') ? player : null;
+    let _prevMap = (typeof mapState !== 'undefined') ? mapState : null;
+    let _prevRunning = (typeof state !== 'undefined' && state) ? state.running : false;
+    let _prevUiReady = (typeof _uiConfigReady !== 'undefined') ? _uiConfigReady : false;
+    let _domSnap = {};
+    try {
+        for (let id of ['creation-screen','game-screen','main-menu','creation-panel','load-select-panel']) {
+            let el = document.getElementById(id);
+            if (el) _domSnap[id] = el.classList.contains('hidden');
+        }
+    } catch(e) {}
+    try {
+        return _loadGameInner();
+    } catch(e) {
+        try { console.error('[loadGame] 遷移失敗，已還原載入前狀態', e); } catch(_e) {}
+        try { player = _prevPlayer; } catch(_e) {}
+        try { mapState = _prevMap; } catch(_e) {}
+        try { if (typeof state !== 'undefined' && state) state.running = _prevRunning; } catch(_e) {}
+        try { _uiConfigReady = _prevUiReady; } catch(_e) {}
+        try {
+            for (let id in _domSnap) {
+                let el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', _domSnap[id]);
+            }
+            if (document.body) document.body.classList.remove('game-bg-dim');
+        } catch(_e) {}
+        try { alert('此存檔載入時發生錯誤，已取消載入並回到載入畫面。\n原始存檔尚未變更，可改用其他存檔位，或刪除本欄位後匯入先前匯出的 .json 備份檔。'); } catch(_e) {}
+        return false;
     }
 }
 
