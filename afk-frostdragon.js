@@ -1,7 +1,7 @@
 /* afk-frostdragon.js — 新遺物武器「成長聖劍」（單手劍，永久不設開關）
 * 傷害32/32、命中+20、額傷+25、魔傷+8、吸血10%、吸魔30%；攻擊40%冰凍5秒（頭目依核心規則免疫冰凍）；
 * 對冰凍中目標造成的傷害再+50%（普攻/技能結算後追加）；攻擊50%觸發大地崩裂（核心sk_earth_collapse·8D12地全體）。
-* 取得：管理面板「發道具」搜尋「成長聖劍」直接發放（已註冊進 DB.items，發道具 datalist 動態清單含此劍；無怪物掉落）。遺物規格：可+20（afk-enhcap）、
+* 取得：管理面板「⚔️ 發放成長聖劍」按鈕直接發放（發道具列下方；亦補 datalist 選項 value=成長聖劍；無怪物掉落）。遺物規格：可+20（afk-enhcap）、
 * 可鑲強化石（afk-gems）、遺物專用卷強化；配合武器成長（主手打怪累積經驗）。
 */
 (function () {
@@ -83,10 +83,47 @@ wrapped._afkFrostDragon = true;
 window[name] = wrapped;
 } catch (e) {}
 }
+function ensureAdminEntry() {
+try {
+register();
+var dl = document.getElementById('aa-items');
+if (dl && !dl.querySelector('option[value="成長聖劍"]')) {
+var o = document.createElement('option');
+o.value = '成長聖劍';
+o.label = '成長聖劍（管理發放）';
+dl.appendChild(o);
+}
+var body = document.getElementById('aa-body');
+if (body && !document.getElementById('aa-frostdragon')) {
+var btn = document.createElement('button');
+btn.type = 'button';
+btn.id = 'aa-frostdragon';
+btn.className = 'aa-one';
+btn.textContent = '⚔️ 發放成長聖劍 ×1';
+btn.style.cssText = 'border-color:#38bdf8;color:#bae6fd';
+btn.addEventListener('click', function () {
+register();
+if (typeof gainItem === 'function') {
+gainItem(ITEM_ID, 1, true);
+if (typeof logSys === 'function') logSys('🛠 已發放成長聖劍 ×1');
+if (typeof saveGame === 'function') saveGame();
+if (typeof updateUI === 'function') updateUI();
+btn.textContent = '✅ 已發放成長聖劍（可再點）';
+}
+});
+var inp = document.getElementById('aa-item');
+var row = inp && inp.closest ? inp.closest('.aa-row') : null;
+if (row && row.parentNode) row.parentNode.insertBefore(btn, row.nextSibling);
+else body.appendChild(btn);
+}
+} catch (e) {}
+}
 function init() {
 register();
 wrapAttack('playerAttack');
 wrapAttack('castSkill');
+ensureAdminEntry();
+setInterval(ensureAdminEntry, 800);
 console.log(TAG + ' hooks OK — 成長聖劍（單手劍）已註冊，管理面板發道具可直接發放。');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
