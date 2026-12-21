@@ -89,7 +89,7 @@ if (d.safe === undefined) d.safe = 6;
 DB.items[id] = d;
 }
 // 合併修復（2026-12-21）：afk-relics2 為正式定義（數值/掉落池保留不動），本檔只補真實風圖示與深海三叉戟 8% 冰凍
-try { if (ICON_DATA[id]) DB.items[id].img = ICON_DATA[id]; if (id === 'relic_deepsea_trident' && !DB.items[id].procStatusSkill) DB.items[id].procStatusSkill = { skId: 'sk_relic_freeze', rate: 8 }; } catch (e) {}
+try { if (ICON_DATA[id]) DB.items[id].img = ICON_DATA[id]; if (id === 'relic_deepsea_trident') { if (!DB.items[id].procStatusSkill) DB.items[id].procStatusSkill = { skId: 'sk_relic_freeze', rate: 8 }; if (DB.items[id].d && DB.items[id].d.indexOf('冰凍') < 0) DB.items[id].d += '攻擊時 8% 冰凍敵人。'; } } catch (e) {}
 // 補登錄遺物收集冊索引（核心索引在外掛載入前已建立，後加的遺物要自己補）
 try {
 if (typeof RELIC_CAT_ITEMS !== 'undefined' && typeof RELIC_ITEM_CAT !== 'undefined' && typeof equipCatKey === 'function' && !RELIC_ITEM_CAT[id]) {
