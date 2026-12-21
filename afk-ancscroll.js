@@ -11,7 +11,7 @@
  * （數值由核心 applyAncStats／applyBlessStats 計算，本檔不複製一份。）
  *
  * 規則：
- *   - 背包直接使用，作用於「裝備中的主手武器」，成功率 7%（比照碧恩屬性卷軸）、
+ *   - 背包直接使用，作用於「裝備中的主手武器」，成功率 15%（比照碧恩屬性卷軸）、
  *     消耗 1 張；失敗僅消耗卷軸，武器安然無恙。
  *   - 遠古系四種互斥（新賦予覆蓋舊的）；祝福／詛咒互斥；兩大家族可並存
  *     （例：「太初 祝福的」與掉落產出一致）。
@@ -29,7 +29,7 @@
   'use strict';
 
   var DROP_RATE = 0.001;   // 所有怪物 0.1% 掉落
-  var SUCCESS_RATE = 0.07;   // 比照碧恩屬性卷軸 7%（失敗僅消耗卷軸，武器安然無恙）
+  var SUCCESS_RATE = 0.15;   // 賦予成功率 15%（小帆 2026-12-22 拍板，原 7%；失敗僅消耗卷軸，武器安然無恙）
 
   // key → 卷軸定義。anc 值比照核心：true=遠古、eternal/immortal/primordial；
   // bless 值：true=祝福、'cursed'=詛咒。
@@ -65,7 +65,7 @@
         // 實際使用由本檔包 useItem 攔截。
         n: '賦予卷軸', type: 'misc', eff: 'anc_scroll', p: 0, c: s.cls, noJunk: true,
         img: 'assets/icons/items/對武器施法的卷軸.png', gachaWeight: 0,
-        d: '使用後選擇一件裝備中的武器／防具／飾品（含遺物）賦予詞綴，成功率 7%，成功後隨機獲得遠古／太初／永恆／不朽／祝福／詛咒其一，效果依部位套用。失敗僅消耗卷軸、裝備不變；遠古系與祝福／詛咒各自覆蓋同家族詞綴。'
+        d: '使用後選擇一件裝備中的武器／防具／飾品（含遺物）賦予詞綴，成功率 15%，成功後隨機獲得遠古／太初／永恆／不朽／祝福／詛咒其一，效果依部位套用。失敗僅消耗卷軸、裝備不變；遠古系與祝福／詛咒各自覆蓋同家族詞綴。'
       };
     });
     return true;
@@ -138,7 +138,7 @@
         + '<span style="color:#fbbf24;">' + (SLOT_LABEL[t.key] || t.key) + '</span> ' + name + '</button>';
     }).join('');
     m.innerHTML = '<div style="background:#0f172a;border:1px solid #b45309;border-radius:10px;max-width:480px;width:100%;max-height:88dvh;overflow-y:auto;padding:12px;box-sizing:border-box;">'
-      + '<div style="color:#fde68a;font-weight:bold;margin-bottom:6px;">選擇要賦予的裝備（成功率 7%）</div>' + rows
+      + '<div style="color:#fde68a;font-weight:bold;margin-bottom:6px;">選擇要賦予的裝備（成功率 15%）</div>' + rows
       + '<button data-cancel="1" style="display:block;width:100%;margin-top:8px;padding:8px;background:#334155;border:1px solid #475569;border-radius:6px;color:#e2e8f0;">取消</button></div>';
     m.style.display = 'flex';
     m.querySelectorAll('button').forEach(function (b) {
