@@ -11,10 +11,10 @@
 
   var style = document.createElement('style');
   style.textContent =
-    '#poly-modal-list.afk-poly-grid{display:grid !important;grid-template-columns:repeat(2,1fr);gap:8px;grid-auto-rows:max-content;align-content:start;}' +
-    '#poly-modal-list.afk-poly-grid>button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px !important;text-align:center;height:auto !important;min-height:158px;}' +
-    '#poly-modal-list.afk-poly-grid .afk-poly-imgwrap{height:118px;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none;}' +
-    '#poly-modal-list.afk-poly-grid img{width:184px;height:150px;object-fit:none;object-position:center 58%;transform:scale(1.75);image-rendering:pixelated;flex:none;}' +
+    '#poly-modal-list.afk-poly-grid{display:grid !important;grid-template-columns:repeat(3,1fr);gap:6px;grid-auto-rows:max-content;align-content:start;}' +
+    '#poly-modal-list.afk-poly-grid>button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 3px !important;text-align:center;height:auto !important;min-height:118px;}' +
+    '#poly-modal-list.afk-poly-grid .afk-poly-imgwrap{height:84px;width:100%;overflow:hidden;position:relative;flex:none;}' +
+    '#poly-modal-list.afk-poly-grid img{max-width:100%;max-height:84px;width:auto;height:auto;object-fit:contain;image-rendering:pixelated;}' +
     '#poly-modal-list.afk-poly-grid .afk-poly-lv{font-size:11px;color:#94a3b8;}' +
     '#poly-modal-list.afk-poly-grid .afk-poly-name{font-size:13px;font-weight:bold;line-height:1.2;}' +
     // 全形態盔甲改色分等級（小帆指定「全都改上」）：依等級帶偏色，同圖形態再疊組內階差；清單圖與戰鬥 sprite 同步（filter 由 JS 動態設定）
@@ -130,7 +130,7 @@
       }
       if (_form && (_form.classMorph || _form.keepClassAppearance)) btn.setAttribute('data-afk-filter', 'none'); // 職業圖不套盔甲改色（與戰鬥畫面一致）
       btn.innerHTML =
-        '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + (FLIP_LEFT[folder] ? ';transform:scaleX(-1) scale(1.75)' : '') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
+        '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + (FLIP_LEFT[folder] ? ';transform:scaleX(-1)' : '') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
         '<span class="afk-poly-name ' + ((_form && _form.c) || '') + '"' + ((_form && _form._afkColor) ? ' style="color:' + _form._afkColor + '"' : '') + '>' + name + '</span>';
       // 小帆指定：等級沒到的形態一樣顯示圖片，但不能使用（變灰＋標示等級不足）
@@ -145,6 +145,45 @@
       }
     });
     list.classList.add('afk-poly-grid');
+    // 依每張圖的實際內容範圍縮放置中：不裁切、不忽大忽小（小帆 2026-12-22 回報圖片奇怪）
+    list.querySelectorAll('.afk-poly-imgwrap img').forEach(function (img) {
+      var fit = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) return;
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var cx = cv.getContext('2d');
+          cx.drawImage(img, 0, 0);
+          var data = cx.getImageData(0, 0, w, h).data;
+          var minX = w, minY = h, maxX = -1, maxY = -1;
+          for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+            if (data[(y * w + x) * 4 + 3] > 10) {
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+          }
+          if (maxX < 0) return;
+          var bw = maxX - minX + 1, bh = maxY - minY + 1;
+          var wrap = img.parentElement;
+          var wrapW = wrap.clientWidth || 100, wrapH = 84;
+          var s = Math.min(wrapH / bh, wrapW / bw, 3);
+          var flip = (img.style.transform || '').indexOf('scaleX(-1)') >= 0;
+          img.style.width = Math.round(w * s) + 'px';
+          img.style.height = Math.round(h * s) + 'px';
+          img.style.maxWidth = 'none';
+          img.style.maxHeight = 'none';
+          img.style.position = 'absolute';
+          img.style.left = '50%';
+          img.style.top = '50%';
+          var cxOff = (minX + bw / 2) * s - (w * s) / 2;
+          var cyOff = (minY + bh / 2) * s - (h * s) / 2;
+          img.style.transform = 'translate(calc(-50% ' + (flip ? '+' : '-') + ' ' + Math.abs(Math.round(cxOff)) + 'px), calc(-50% - ' + Math.round(cyOff) + 'px))' + (flip ? ' scaleX(-1)' : '');
+        } catch (e) {}
+      };
+      if (img.complete && img.naturalWidth) fit();
+      else img.addEventListener('load', fit);
+    });
   }
 
   function init() {
