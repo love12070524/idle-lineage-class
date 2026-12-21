@@ -257,6 +257,8 @@
     return fetch(LB_FILE + code + '.json', { cache: 'no-store' }).then(function (r) {
       if (r.status === 404) throw new Error('NOTFOUND');
       if (!r.ok) throw new Error('讀取失敗（' + r.status + '）');
+      var len = Number(r.headers && r.headers.get && r.headers.get('content-length'));
+      if (Number.isFinite(len) && len > 67108864) throw new Error('備份檔過大（超過 64MB），請重新匯出一份。');
       return r.text();
     });
   }
@@ -275,6 +277,7 @@
     var keys = d.keys;
     if (!keys || typeof keys !== 'object' || Array.isArray(keys)) return { ok: false, err: '備份檔不完整，請重新匯出一份。' };
     var names = Object.keys(keys);
+    if (names.length > 20000) return { ok: false, err: '備份檔鍵數異常，請重新匯出一份。' };
     if (!names.length || (d.keyCount != null && d.keyCount !== names.length)) return { ok: false, err: '備份檔不完整，請重新匯出一份。' };
     for (var i = 0; i < names.length; i++) if (typeof keys[names[i]] !== 'string') return { ok: false, err: '備份檔不完整，請重新匯出一份。' };
     // 舊版整包備份可能混入同 origin 其他工具的鍵:還原時只寫遊戲前綴鍵,其餘一律不碰。
@@ -376,6 +379,7 @@
     input.onchange = function () {
       var f = input.files && input.files[0];
       if (!f) return;
+      if (f.size > 67108864) { note('❌ 備份檔過大（超過 64MB），請重新匯出一份。', true); return; }
       var reader = new FileReader();
       reader.onerror = function () { note('❌ 讀取檔案失敗。', true); };
       reader.onload = function () {

@@ -20,6 +20,8 @@ var POOL = [
 { id: 'mdmg', n: '魔法傷害 +4%' }
 ];
 
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+function enNum(it) { var n = Number(it && it.en); return Number.isFinite(n) ? Math.max(-1, Math.min(99, Math.floor(n))) : 0; }
 function coins() {
 try { return (typeof window.pandoraGetSharedDiamonds === 'function') ? (window.pandoraGetSharedDiamonds() || 0) : 0; } catch (e) { return 0; }
 }
@@ -53,6 +55,7 @@ return null;
 window.__afkAwaken = function (uid) {
 try {
 if (!enabled() || !player || !player.cls) return;
+try { uid = decodeURIComponent(String(uid == null ? '' : uid)); } catch (e) {}
 var it = findWeapon(uid);
 if (!it || !isWpn(it) || (it.en || 0) < 15) return;
 if (coins() < COST) {
@@ -62,7 +65,7 @@ return;
 if (typeof window.pandoraAdjustSharedDiamonds === 'function') window.pandoraAdjustSharedDiamonds(-COST);
 var pick = POOL[Math.floor(Math.random() * POOL.length)];
 it.awaken = { id: pick.id, n: pick.n };
-if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">⚔ 覺醒：' + wpnName(it) + ' +' + (it.en || 0) + ' 獲得「' + pick.n + '」</span>');
+if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">⚔ 覺醒：' + esc(wpnName(it)) + ' +' + enNum(it) + ' 獲得「' + esc(pick.n) + '」</span>');
 if (typeof calcStats === 'function') calcStats();
 refresh();
 } catch (e) {}
@@ -135,9 +138,10 @@ if (!list.length) return head + '<p>沒有 +15 以上的武器</p>';
 var rows = list.map(function (it) {
 var cur = it.awaken ? it.awaken.n : '未覺醒';
 var btn = it.awaken ? '重洗' : '覺醒';
+// awaken.n/uid/en 可能來自 raw 容器（完整還原）：渲染一律跳脫、uid 編碼傳遞
 return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.3em 0;border-bottom:1px solid #1e293b">' +
-'<span><b>' + wpnName(it) + '</b> +' + (it.en || 0) + ' <span style="font-size:12px;color:#fcd34d">' + cur + '</span></span>' +
-'<button type="button" class="btn" onclick="window.__afkAwaken(\'' + it.uid + '\')">' + btn + '</button></div>';
+'<span><b>' + esc(wpnName(it)) + '</b> +' + enNum(it) + ' <span style="font-size:12px;color:#fcd34d">' + esc(cur) + '</span></span>' +
+'<button type="button" class="btn" onclick="window.__afkAwaken(\'' + encodeURIComponent(String(it.uid == null ? '' : it.uid)) + '\')">' + btn + '</button></div>';
 }).join('');
 return head + rows;
 }

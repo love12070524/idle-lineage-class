@@ -2,6 +2,7 @@
 * 煉獄頭目 5%（煉獄系列）／試煉塔頭目 5%（登塔系列）／菁英變異怪 1%（菁英系列）／一般頭目 2%（職業系列）
 * 深海系列 9 件（2026-12-21 進一般掉落池）：一般頭目 2%／菁英變異怪 1% 獨立判定（照職業/菁英系列基礎率；
 *   不進 afk-relicrate ×5 補判定，避免與深海遺跡地圖池 3%/20% 疊成遺物氾濫）；深海遺跡地圖另有專屬池（afk-deepsea）。
+* 核心不發獎的死亡不進遺物池：安塔瑞斯已通關再殺、軍王之室小怪（比照核心掉落排除）。
 * 全部 relic:true 自動進黑市遺物布告搜尋（js/24 依武/防/飾分類）與轉蛋遺物池（afk-gacha）。
 * 遺物可強化至 +20（afk-enhcap）、可鑲寶石（afk-gems）。圖示借用現有裝備圖。
 */
@@ -64,6 +65,15 @@ DB.items[id] = d;
 } else if (!DB.items[id].img && ITEMS[id].img) {
 DB.items[id].img = ITEMS[id].img; // 補舊定義缺圖（深海之心/耳環/鑰匙）
 }
+// 補登錄遺物收集冊索引（核心索引在外掛載入前已建立，後加的遺物要自己補；
+// 先前漏了這段，relic2_* 20 件不在收集冊分母、獲得也不登錄。深海 9 件靠
+// afk-deepsea 同名清單補到。比照 afk-relics3/afk-deepsea 寫法）
+try {
+if (typeof RELIC_CAT_ITEMS !== 'undefined' && typeof RELIC_ITEM_CAT !== 'undefined' && typeof equipCatKey === 'function' && !RELIC_ITEM_CAT[id]) {
+var ck = equipCatKey(id, DB.items[id]);
+if (ck && RELIC_CAT_ITEMS[ck]) { if (RELIC_CAT_ITEMS[ck].indexOf(id) < 0) RELIC_CAT_ITEMS[ck].push(id); RELIC_ITEM_CAT[id] = ck; }
+}
+} catch (e) {}
 });
 }
 function drop(pool) {
@@ -71,20 +81,57 @@ var id = pool[Math.floor(Math.random() * pool.length)];
 gainItem(id, 1);
 if (typeof logSys === 'function') logSys('<span class="text-yellow-300">✨ 遺物掉落：' + ITEMS[id].n + '！</span>');
 }
+// 遺物圖鑑計數：只算現行 ITEMS 的鍵，過濾舊存檔殘留的已移除/改名舊鍵
+// （舊鍵若計入會灌水解鎖進度與每 5 件 +1 傷害加成）。
+function dexCount() {
+if (!player || !player.afkRelicDex) return 0;
+return Object.keys(player.afkRelicDex).filter(function (id) { return !!ITEMS[id]; }).length;
+}
 function equipped(id) {
 if (!player ||!player.eq) return false;
 return Object.keys(player.eq).some(function (k) { return player.eq[k] && player.eq[k].id === id;});
 }
+// 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+// 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+function coreNoReward(mob) {
+try {
+if (!mob) return false;
+var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+var name = mob._afkOrigName || mob.n;
+if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+typeof state !== 'undefined' && state && state.antharas) {
+if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+return Number(player.antharasClearDay) === antharasDayKey();
+}
+return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+}
+} catch (e) { return true; }
+return false;
+}
 function init() {
 registerItems();
+// 已持有遺物補登錄：索引剛補上時，若角色已載入，把背包/已裝備的本檔遺物
+// 補進遺物收集冊（ensureRelicDex）與本檔圖鑑；角色未載入時不動，之後
+// 讀檔/創角的核心 ensureRelicDex 會用已補好的索引登錄。
+try {
+if (typeof player !== 'undefined' && player && player.cls) {
+if (typeof ensureRelicDex === 'function') ensureRelicDex();
+player.afkRelicDex = player.afkRelicDex || {};
+(player.inv || []).forEach(function (i) { if (i && ITEMS[i.id]) player.afkRelicDex[i.id] = 1; });
+Object.keys(player.eq || {}).forEach(function (k) { var e = player.eq[k]; if (e && ITEMS[e.id]) player.afkRelicDex[e.id] = 1; });
+}
+} catch (e) {}
 if (typeof killMob === 'function' &&!killMob._afkRelics2) {
 var origKill = killMob;
 var wrapped = function (idx) {
 var mob = (typeof mapState !== 'undefined' && mapState.mobs && mapState.mobs[idx]) || null; // ⚠ 全域 mobs 不存在(怪在 mapState.mobs):舊寫法 mob 恆 null,本檔全部掉落池從未觸發(2026-12-21 實測修正,比照 afk-relics3)
 var wasDead = mob && mob._dead;
+var noReward = coreNoReward(mob);
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && mob &&!wasDead && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward && mob.race!== '建築') {
+if (enabled() && mob &&!wasDead && mob._dead && !noReward && !mob._infernoReviveAt &&!mob._infernoNoReward && mob.race!== '建築') {
 if (mob._afkElite) { if (Math.random() < 0.01) drop(POOLS.elite); if (Math.random() < 0.01) drop(POOLS.deepsea); }
 else if (mob.boss) {
 if (typeof infernoActive === 'function' && infernoActive()) { if (Math.random() < 0.05) drop(POOLS.inferno);}
@@ -117,7 +164,7 @@ var cnt = POOLS[k].filter(equipped).length;
 if (cnt >= 2) player.d.extraDmg = (player.d.extraDmg || 0) + 2;
 if (cnt >= 4) { player.d.extraDmg = (player.d.extraDmg || 0) + 3; player.d.extraHit = (player.d.extraHit || 0) + 3; }
 });
-var dexCnt = Object.keys(player.afkRelicDex || {}).length;
+var dexCnt = dexCount();
 player.d.extraDmg = (player.d.extraDmg || 0) + Math.min(4, Math.floor(dexCnt / 5));
 }
 } catch (e) {}
@@ -135,7 +182,7 @@ if (enabled() && ITEMS[id] && player) {
 player.afkRelicDex = player.afkRelicDex || {};
 if (!player.afkRelicDex[id]) {
 player.afkRelicDex[id] = 1;
-if (typeof logSys === 'function') logSys('📖 遺物圖鑑解鎖：' + ITEMS[id].n + '（' + Object.keys(player.afkRelicDex).length + '/29）');
+if (typeof logSys === 'function') logSys('📖 遺物圖鑑解鎖：' + ITEMS[id].n + '（' + dexCount() + '/' + Object.keys(ITEMS).length + '）');
 }
 }
 } catch (e) {}

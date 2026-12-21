@@ -10,7 +10,8 @@
  *     減傷型（<1）減半。
  *   - 除數/冷卻類（lvDmgDiv/lvHitDiv/drPerEr/onDmgHealCd/cdSec/interval/
  *     slaughterHits）減半（等效加強 1 倍）。
- *   - 不動：售價 p、gachaWeight、aggroWeight、maxLv、tick。
+ *   - 不動：售價 p、gachaWeight、aggroWeight、maxLv、tick、safe（安定值不是
+ *     屬性，×2 會把安定 6 變 12、與強化卷軸說明「安定值 6」不一致）。
  *   - 巢狀物件（procPoison/partnerHit/skillDmgMult 等）遞迴同規則；
  *     procInstakill.p 為 0~1 機率，×2 上限 1。
  * 不含：席琳遺骸套裝效果（seteff，硬編於 recomputeStats）、遺骸升級加成；
@@ -20,7 +21,7 @@
  */
 (function () {
 'use strict';
-var EXCLUDE = { p: 1, gachaWeight: 1, aggroWeight: 1, maxLv: 1, tick: 1 };
+var EXCLUDE = { p: 1, gachaWeight: 1, aggroWeight: 1, maxLv: 1, tick: 1, safe: 1 };
 var HALVE = { lvDmgDiv: 1, lvHitDiv: 1, drPerEr: 1, onDmgHealCd: 1, cdSec: 1, interval: 1, slaughterHits: 1 };
 var CAP100 = { block: 1, rapidfire: 1, comboRate: 1, procRateBase: 1, pierceChance: 1, instakillFull: 1, dblStrikeRate: 1, missGrazeRate: 1, rate: 1, pct: 1 };
 

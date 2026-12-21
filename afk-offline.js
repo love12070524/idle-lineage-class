@@ -10,6 +10,9 @@
  *   - 離線戰鬥直接跑核心 tick()/killMob() 管線,平衡/掉落與在線一致。
  *   - 撞死即停、結算到死亡前(不做不死,避免無敵 exploit);存活則結算後接回原狩獵圖續掛。
  *   - per-slot 心跳:多分頁掛不同角色用各自的 afk_ts_<slot>,互不干擾。
+ *   - per-slot 結算 claim 鎖(afk_offline_claim_<slot>,60 秒效期+結算中續鎖):同一角色
+ *     雙分頁同時載入只准一邊結算,另一邊不重複結算/不存檔/不蓋錨點,避免共用惡搞幣
+ *     被同一段離線時間重複入帳;不同角色分頁仍可平行結算。鎖過期(分頁被殺)可接手續算。
  *   - 時間切片 + 進度遮罩,長補跑不凍結頁面。
  *   - 💾 分段檢查點:結算每 ~CKPT_MS 就 saveGame 並把錨點推進到「已結算到的時間點」——
  *     結算中被關頁/重整/系統殺掉,下次載入只補剩下沒算的,整晚收益不再無聲蒸發。
@@ -113,7 +116,64 @@
   //   否則心跳/存檔/落點 changeMap 把錨點蓋成「現在」,結算一被中斷整段離線時間就此蒸發(2026-07-10 修)。
   function stamp() {
     if (catchingUp) return;
+    if (_blockedSlot != null && validSlot() && +currentSlot === +_blockedSlot) return;   // 被 claim 鎖擋下的分頁不蓋錨點(不吃掉另一邊的剩餘離線時間)
     stampCore(Date.now());
+  }
+  // ----- 結算 claim 鎖(per-slot,防同角色雙分頁重複結算共用惡搞幣)-----------
+  var CLAIM_TTL_MS = 60 * 1000;      // 鎖效期:結算中每 CLAIM_RENEW_MS 續鎖;分頁被殺/關閉後最多等這麼久可接手
+  var CLAIM_RENEW_MS = 10 * 1000;
+  var _claimToken = null, _claimSlot = null, _claimRenewAt = 0;
+  var _blockedSlot = null;           // 本分頁被另一分頁的結算鎖擋下的 slot(該 slot 不存檔/不蓋錨點,重新載入才解除)
+  function claimKey(slot) { return 'afk_offline_claim_' + slot; }
+  function readClaim(slot) {
+    try {
+      var raw = localStorage.getItem(claimKey(slot));
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && typeof o === 'object') ? o : { corrupt: true };
+    } catch (e) { return { corrupt: true }; }
+  }
+  function writeClaim(slot, rec) {
+    try { localStorage.setItem(claimKey(slot), JSON.stringify(rec)); return true; } catch (e) { return false; }
+  }
+  // 同步 claim(寫後回讀驗 token):已有未過期他鎖/寫入失敗/回讀不符一律不結算(fail-closed)。
+  function acquireClaim(closeTs) {
+    if (!validSlot()) return true;
+    var slot = currentSlot, now = Date.now(), cur = readClaim(slot);
+    if (cur && !cur.corrupt && cur.token !== _claimToken && (+cur.expiresAt || 0) > now) { _blockedSlot = slot; return false; }
+    var token = now.toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    var rec = { token: token, slot: slot, closeTs: closeTs || 0, startedAt: now, expiresAt: now + CLAIM_TTL_MS };
+    if (!writeClaim(slot, rec)) { _blockedSlot = slot; return false; }
+    var back = readClaim(slot);
+    if (!back || back.token !== token) { _blockedSlot = slot; return false; }
+    _claimToken = token; _claimSlot = slot; _claimRenewAt = now;
+    if (_blockedSlot != null && +_blockedSlot === +slot) _blockedSlot = null;
+    return true;
+  }
+  function renewClaim(force) {
+    if (!_claimToken || _claimSlot == null) return;
+    var now = Date.now();
+    if (!force && now - _claimRenewAt < CLAIM_RENEW_MS) return;
+    var cur = readClaim(_claimSlot);
+    if (!cur || cur.token !== _claimToken) {
+      // 鎖已被其他分頁接手(本分頁曾凍結到鎖過期):立刻停結算,避免兩邊同時入帳共用幣；
+      // 本分頁轉為 blocked:收尾不存檔/不蓋錨點,不吃掉接手分頁的剩餘離線時間。
+      _abortCatchup = true;
+      _blockedSlot = _claimSlot;
+      try { if (typeof logSys === 'function') logSys('<span class="text-amber-300 font-bold">🌙 離線結算鎖已被其他分頁接手，本分頁停止結算，避免惡搞幣重複入帳；請關閉本分頁後重新載入。</span>'); } catch (e) {}
+      return;
+    }
+    cur.expiresAt = now + CLAIM_TTL_MS;
+    if (writeClaim(_claimSlot, cur)) _claimRenewAt = now;
+  }
+  function releaseClaim() {
+    try {
+      if (_claimToken && _claimSlot != null) {
+        var cur = readClaim(_claimSlot);
+        if (cur && cur.token === _claimToken) localStorage.removeItem(claimKey(_claimSlot));
+      }
+    } catch (e) {}
+    _claimToken = null; _claimSlot = null; _claimRenewAt = 0;
   }
   function stampCore(ts) {
     try {
@@ -559,6 +619,11 @@
   }
   async function runCatchup(totalTicks, withOverlay, huntMap, prePride, preObl, timing) {
     if (catchingUp) return;
+    if (!acquireClaim(timing && timing.closeTs)) {
+      // 同角色另一分頁正在結算(或 claim 寫入失敗):本分頁不重複結算,避免共用惡搞幣重複入帳。
+      skipNote('另一分頁正在結算這隻角色的離線收益，本分頁不重複結算（避免惡搞幣重複入帳）。請關閉本分頁，等結算完成後重新載入再玩；本分頁在此之前不會存檔或蓋離線錨點。');
+      return;
+    }
     catchingUp = true;
     killTally = {};   // 📜 本次補跑的擊殺計數歸零
     gainTally = {};   // ⚡ 本次補跑的獲得計數歸零
@@ -1285,6 +1350,7 @@
       } catch (e) {}
     };
     function doCheckpoint() {
+      renewClaim(true);   // 檢查點順手續 claim 鎖(長結算/背景分頁不讓鎖過期被另一分頁接手重算)
       // ⏱ 量自己花掉多少真實時間:存檔(壓縮)在慢裝置上可能很貴,而它是「每 CKPT_MS 一次」——
       //   單次成本一旦逼近 CKPT_MS,結算時間就會失控放大(越慢→存越多次→更慢)。
       //   把它跟結算總耗時並排記進離線紀錄,才分得出「真的在算」還是「卡在存檔」(2026-07-30 玩家回報結算 30 分鐘時加)。
@@ -1418,6 +1484,7 @@
         if (withOverlay) updateOverlay(done / totalTicks, done, totalTicks);
         // 💾 分段檢查點(見上方宣告):間隔依結算長短動態;壓縮 Worker 還沒消化完就先跳過(背壓,
         //    避免多份數 MB 存檔字串同時堆在記憶體),但拖過 CKPT_MAX_MS 一定補存一次。
+        renewClaim(false);   // 每切片檢查續鎖(內部節流 10 秒;背景靠 Worker 節拍續跑時也續得到)
         if (timing && timing.closeTs && done > 0 && !player.dead && state.running) {
           var sinceCkpt = performance.now() - _ckptLastMs;
           if (sinceCkpt >= CKPT_MAX_MS || (sinceCkpt >= CKPT_MS && !lzBacklog())) doCheckpoint();
@@ -1574,7 +1641,8 @@
       try { if (typeof startGameTimers === 'function') startGameTimers(); } catch (e3) {}   // 內含去重,正常路徑已重啟 → 無事
       removeOverlay();
       catchingUp = false;   // 先解旗標再 stamp(stamp 在 catchingUp 期間一律跳過)
-      stamp();
+      stamp();              // 先蓋新錨點再釋放 claim:其他分頁接手時只會看到結算後的錨點,不重算同一段
+      releaseClaim();
     }
   }
 
@@ -1696,6 +1764,7 @@
 
   // ----- 心跳 + 關閉前蓋章 -------------------------------------------------
   setInterval(function () {
+    if (catchingUp) renewClaim(false);   // 結算中續 claim 鎖(切片續鎖的後備)
     if (validSlot() && state && state.running) stamp();
   }, HEARTBEAT_MS);
   window.addEventListener('beforeunload', stamp);
@@ -1711,6 +1780,7 @@
     // 對外:結算是否進行中。結算迴圈是非同步的(每個檢查點讓出主執行緒),期間「換掉 currentSlot/player」
     //   會讓剩下的 tick 與錨點推進算到新角色頭上 → 任何「就地換角」都必須先問這個(afk-mobile 換角在用)。
     busy: function () { return catchingUp; },
+    claimBlockedSlot: function () { return _blockedSlot; },   // 本分頁被另一分頁結算鎖擋下的 slot(null=未被擋)
     histKey: histKey,   // 對外:目前角色的離線紀錄 key(供 afk-history)
     fastWhyText: fastWhyText,   // 對外:離線紀錄的 fastWhy 代碼→中文(供 afk-history／afk-diag 顯示,對照表只留這一份)
     setCkptMs: function (ms) { CKPT_MS = Math.max(200, +ms || 5000); },   // 🧪 測試用:縮短檢查點間隔(驗「結算中斷只丟尾段」)
@@ -1725,6 +1795,7 @@
       var _save = saveGame;
       window.saveGame = function () {
         if (_saveSquelch) return;   // ⚡ 結算迴圈期間擋核心逐殺存檔(頭目擊殺後 saveGame 無 ff 守衛);檢查點/結算尾經 doCheckpoint 放行
+        if (_blockedSlot != null && validSlot() && +currentSlot === +_blockedSlot) return false;   // 被結算 claim 鎖擋下的分頁:不存檔,避免舊狀態蓋掉另一邊結算後的存檔(幣已入帳、角色回滾再重刷)
         var r = _save.apply(this, arguments); try { stamp(); } catch (e) {} return r;
       };
     }

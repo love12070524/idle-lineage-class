@@ -1,4 +1,6 @@
-/* afk-mobimgfix.js — 缺圖怪物補圖：老虎→黑虎、被侵蝕的狂怒/瘋狂安塔瑞斯→被侵蝕的安塔瑞斯、白目玩家→玩家圖 */
+/* afk-mobimgfix.js — 缺圖怪物補圖：老虎→黑虎、被侵蝕的狂怒/瘋狂安塔瑞斯→被侵蝕的安塔瑞斯、白目玩家→玩家圖
+   另含惡搞幣掉落（一般怪 0.1%、頭目 1%）：核心不發獎的死亡不掉——
+   安塔瑞斯已通關再殺、軍王之室小怪（比照核心掉落排除）。 */
 (function () {
   'use strict';
   var MAP = [
@@ -84,6 +86,25 @@
       return { ok: true, diamonds: st.diamonds };
     } catch (e) { return { ok: false, error: '惡搞幣入帳失敗' }; }
   }
+  // 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+  // 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+  function coreNoReward(mob) {
+    try {
+      if (!mob) return false;
+      var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+      if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+      var name = mob._afkOrigName || mob.n;
+      if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+          typeof state !== 'undefined' && state && state.antharas) {
+        if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+        if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+          return Number(player.antharasClearDay) === antharasDayKey();
+        }
+        return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+      }
+    } catch (e) { return true; }
+    return false;
+  }
   function coinFailText(r) {
     if (r && r.corrupt) return '惡搞幣資料損壞，已保留物品未販售（請先匯出/修復存檔）';
     if (r && r.busy) return '惡搞幣資料忙碌（其他分頁使用中），已保留物品，請稍後再試';
@@ -141,9 +162,10 @@
         var mob = (typeof mapState !== 'undefined' && mapState.mobs) ? mapState.mobs[idx] : null;
         var wasDead = !mob || !!mob._dead;
         var isBoss = !!(mob && (mob.boss || mob.isBoss));
+        var noReward = coreNoReward(mob);
         var r = origKill.apply(this, arguments);
         try {
-          if (mob && !wasDead && mob._dead && !mob._infernoReviveAt && !mob._infernoNoReward && mob.race !== '建築' &&
+          if (mob && !wasDead && mob._dead && !noReward && !mob._infernoReviveAt && !mob._infernoNoReward && mob.race !== '建築' &&
               Math.random() < (isBoss ? 0.01 : 0.001)) {
             var grant = function (tries) {
               var res = adjustCoins(1);

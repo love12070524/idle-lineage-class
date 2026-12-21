@@ -16,7 +16,8 @@
  *   - 遠古系四種互斥（新賦予覆蓋舊的）；祝福／詛咒互斥；兩大家族可並存
  *     （例：「太初 祝福的」與掉落產出一致）。
  *   - 已是該詞綴時拒絕使用、不消耗卷軸。
- *   - 取得：所有怪物擊殺時 1% 機率掉落任一張（六種等機率）；不在任何 NPC 販售。
+ *   - 取得：所有怪物擊殺時 0.1% 機率掉落任一張（六種等機率）；不在任何 NPC 販售。
+ *     核心不發獎的死亡不掉：安塔瑞斯已通關再殺、軍王之室小怪（比照核心掉落排除）。
  *     掉落掛 killMob，離線結算走同一條管線、機率一致；用 Math.random 而非
  *     committed lootRng，不位移既有掉落序列。
  *
@@ -153,6 +154,26 @@
     });
   }
 
+  // 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+  // 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+  function coreNoReward(mob) {
+    try {
+      if (!mob) return false;
+      var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+      if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+      var name = mob._afkOrigName || mob.n;
+      if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+          typeof state !== 'undefined' && state && state.antharas) {
+        if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+        if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+          return Number(player.antharasClearDay) === antharasDayKey();
+        }
+        return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+      }
+    } catch (e) { return true; }
+    return false;
+  }
+
   function init() {
     if (!registerItems() || typeof window.useItem !== 'function') {
       console.warn('[AFK-ancscroll] 缺 DB.items/useItem，賦予卷軸停用');
@@ -177,10 +198,11 @@
       window.killMob = function (idx) {
         var mob = null, wasDead = true;
         try { mob = mapState.mobs[idx]; wasDead = !mob || !!mob._dead; } catch (e) {}
+        var noReward = coreNoReward(mob);
         var r = origKill.apply(this, arguments);
         try {
-          // 真死亡才擲：變身/復活/木人場攔截後 _dead 會被還原；建築與無獎勵衍生怪不掉
-          if (enabled() && mob && !wasDead && mob._dead && !mob._infernoReviveAt && mob.race !== '建築' && !mob._infernoNoReward &&
+          // 真死亡才擲：變身/復活/木人場攔截後 _dead 會被還原；建築、無獎勵衍生怪與核心不發獎死亡不掉
+          if (enabled() && mob && !wasDead && mob._dead && !noReward && !mob._infernoReviveAt && mob.race !== '建築' && !mob._infernoNoReward &&
               Math.random() < DROP_RATE && typeof gainItem === 'function') {
             var keys = Object.keys(SCROLLS);
             gainItem(SCROLLS[keys[Math.floor(Math.random() * keys.length)]].id, 1);
@@ -190,7 +212,7 @@
       };
       window.killMob.__afkAncScroll = true;
     }
-    console.log('[AFK-ancscroll] hooks OK — 賦予武器強化卷軸已註冊（全怪物 1% 掉落）。');
+    console.log('[AFK-ancscroll] hooks OK — 賦予武器強化卷軸已註冊（全怪物 0.1% 掉落）。');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

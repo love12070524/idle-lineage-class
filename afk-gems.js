@@ -1,5 +1,6 @@
 /* ============================================================================
 * afk-gems.js — 強化石鑲嵌：全怪物掉強化石（一般 0.1%、頭目 2%），鑲進裝備加屬性。
+* 核心不發獎的死亡不掉：安塔瑞斯已通關再殺、軍王之室小怪（比照核心掉落排除）。
 * 紅強化石：傷害+1/2/4｜藍強化石：命中+1/2/4、魔傷+1/2/3
 * 綠強化石：HP+2%/4%/7%｜黃強化石：AC-1/2/3、MR+3/6/10（一/二/三階）
 * 孔數：武器 2、防具 2、飾品 1（含遺物）。拆卸收費 10,000 金幣/件，強化石全數返還。
@@ -85,9 +86,9 @@ var gear = gearList();
 var gearRows = gear.length? gear.map(function (x) {
 var d = DB.items[x.it.id];
 var name = (typeof getItemFullName === 'function')? getItemFullName(x.it): d.n;
-var socked = (x.it.gems || []).map(function (id) { return GEM_BY_ID[id]? GEM_BY_ID[id].name: id;}).join('、') || '無';
+var socked = (x.it.gems || []).map(function (id) { return GEM_BY_ID[id]? GEM_BY_ID[id].name: '未知強化石';}).join('、') || '無';
 var removeBtn = (x.it.gems && x.it.gems.length)
-? '<button type="button" class="btn" onclick="window.__afkGemRemove(\'' + x.it.uid + '\',' + x.isEq + ')">拆下全部（' + REMOVE_COST.toLocaleString() + ' 金幣）</button>': '';
+? '<button type="button" class="btn" onclick="window.__afkGemRemove(\'' + String(x.it.uid||'').replace(/[^A-Za-z0-9_-]/g,'') + '\',' + x.isEq + ')">拆下全部（' + REMOVE_COST.toLocaleString() + ' 金幣）</button>': '';
 return '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5em;padding:.3em 0;border-bottom:1px solid #1e293b">' +
 '<span>' + name + (x.isEq? ' <span class="text-slate-400">裝備中</span>': '') +
 '<br><span class="text-slate-400">孔 ' + (x.it.gems || []).length + '/' + socketsFor(d) + '：' + socked + '</span></span>' + removeBtn + '</div>';
@@ -116,7 +117,7 @@ if (!gear.length) { logSys('<span class="text-amber-300">沒有還有空孔的�
 var btns = gear.map(function (x) {
 var name = (typeof getItemFullName === 'function')? getItemFullName(x.it): DB.items[x.it.id].n;
 return '<button type="button" class="btn" style="display:block;width:100%;margin:.3em 0;text-align:left" ' +
-'onclick="window.__afkGemSocket(\'' + gemId + '\',\'' + x.it.uid + '\',' + x.isEq + ')">' + name +
+'onclick="window.__afkGemSocket(\'' + gemId + '\',\'' + String(x.it.uid||'').replace(/[^A-Za-z0-9_-]/g,'') + '\',' + x.isEq + ')">' + name +
 ' <span class="text-slate-400">孔 ' + (x.it.gems || []).length + '/' + socketsFor(DB.items[x.it.id]) + (x.isEq? '・裝備中': '') + '</span></button>';
 }).join('');
 el.innerHTML = '<div style="padding:.5em;line-height:1.7"><p>把 <b>' + GEM_BY_ID[gemId].name + '</b> 鑲進哪件裝備？</p>' + btns +
@@ -209,6 +210,25 @@ if (g) g.type.apply(b, g.val, g.tier);
 return b;
 }
 
+// 核心不發獎死亡守衛（須在 killMob 前判定：核心結算後地圖/state 已被改掉）：
+// 安塔瑞斯已通關再殺（核心提前 return 不發獎）、軍王之室小怪（核心 _kbNoReward）。
+function coreNoReward(mob) {
+try {
+if (!mob) return false;
+var map = (typeof mapState !== 'undefined' && mapState) ? mapState.current : null;
+if (map && typeof KING_ROOMS !== 'undefined' && KING_ROOMS[map] && !mob.boss) return true;
+var name = mob._afkOrigName || mob.n;
+if (map === 'antharas_lair' && name === '被侵蝕的瘋狂安塔瑞斯' &&
+typeof state !== 'undefined' && state && state.antharas) {
+if (typeof antharasPartyUsedToday === 'function') return antharasPartyUsedToday().length > 0;
+if (typeof antharasDayKey === 'function' && typeof player !== 'undefined' && player) {
+return Number(player.antharasClearDay) === antharasDayKey();
+}
+return true; // 最終頭目但查不到通關狀態：保守不掉外掛獎勵
+}
+} catch (e) { return true; }
+return false;
+}
 function init() {
 registerGems();
 addNpc();
@@ -217,9 +237,10 @@ var origKill = window.killMob;
 window.killMob = function (idx) {
 var mob = null, wasDead = true;
 try { mob = mapState.mobs[idx]; wasDead =!mob ||!!mob._dead;} catch (e) {}
+var noReward = coreNoReward(mob);
 var r = origKill.apply(this, arguments);
 try {
-if (enabled() && mob &&!wasDead && mob._dead && !mob._infernoReviveAt &&!mob._infernoNoReward &&
+if (enabled() && mob &&!wasDead && mob._dead && !noReward && !mob._infernoReviveAt &&!mob._infernoNoReward &&
 mob.race!== '建築' && mob.race!== '寶箱' && typeof gainItem === 'function') {
 if (Math.random() < (mob.boss? BOSS_DROP_RATE: DROP_RATE)) {
 var type = GEM_TYPES[Math.floor(Math.random() * GEM_TYPES.length)];
@@ -262,7 +283,7 @@ var r = origName.apply(this, arguments);
 try {
 if (enabled() && item && Array.isArray(item.gems) && item.gems.length) {
 r += ' <span class="text-cyan-300">◆' + item.gems.map(function (id) {
-return GEM_BY_ID[id]? GEM_BY_ID[id].name: id;
+return GEM_BY_ID[id]? GEM_BY_ID[id].name: '未知強化石';
 }).join('・') + '</span>';
 }
 } catch (e) {}

@@ -128,7 +128,7 @@
       var name = (typeof getItemFullName === 'function') ? getItemFullName(x.it) : DB.items[x.it.id].n;
       return '<button type="button" class="btn" style="display:block;width:100%;margin:.3em 0;text-align:left" ' +
         'onclick="window.__afkRelicEnhPick(\'' + x.it.uid + '\',' + x.isEq + ',\'' + scrollId + '\')">' + name +
-        ' <span class="text-slate-400">安定 ' + (DB.items[x.it.id].safe || 0) + (x.isEq ? '・裝備中' : '') + '</span></button>';
+        ' <span class="text-slate-400">安定 ' + (DB.items[x.it.id].safe == null ? 6 : DB.items[x.it.id].safe) + (x.isEq ? '・裝備中' : '') + '</span></button>';
     }).join('');
     openOverlay('選擇要強化的遺物' + cfg.label + '（上限 +20，超過安定值可能爆裝）', btns);
   }
@@ -141,6 +141,26 @@
     openOverlay('舊版共用卷軸已停產，選擇要兌換的新卷軸（1:1）', btns);
   }
 
+  // 標記全部遺物可強化至 +20：移除 noEnhance、安定值預設 6、補 _afkRelicCap。
+  // ⚠️ 本檔載入早於 afk-relics2/afk-deepsea 等（同在 DOMContentLoaded 註冊，
+  // 依 script 順序本檔先跑），晚註冊的遺物（深海之心/鑰匙/耳環等 acc 型）
+  // 當下不在 DB.items、沒被標記：結算時 d.relic 被暫時拿掉又無標記，
+  // enhanceCap 落回飾品上限 +10，與 UI 顯示 +20 不一致。故 init 後排
+  // setTimeout(0)（必在本次 DOMContentLoaded 派發、即所有外掛註冊結束後）
+  // 與 window load 各補掃一次；doEnhance 包裝另在結算當下補標記兜底。
+  function markRelics() {
+    if (typeof DB === 'undefined' || !DB.items) return;
+    Object.keys(DB.items).forEach(function (id) {
+      var d = DB.items[id];
+      if (d && d.relic) {
+        delete d.noEnhance; if (d.safe == null) d.safe = 6;
+        // doEnhance 結算期間會暫時拿掉 d.relic，enhanceCap 靠這個標記
+        // 仍認得它是遺物（否則飾品型遺物會被夾到飾品上限 +10）。
+        d._afkRelicCap = true;
+      }
+    });
+  }
+
   function init() {
     if (!enabled()) { console.log('[AFK-enhcap] 已關閉，維持核心上限'); return; }
     try {
@@ -149,16 +169,11 @@
         WPN_EN_HIT_OVER10[16] = 10; WPN_EN_HIT_OVER10[17] = 12; WPN_EN_HIT_OVER10[18] = 14;
         WPN_EN_HIT_OVER10[19] = 16; WPN_EN_HIT_OVER10[20] = 18;
       }
-      if (typeof DB !== 'undefined' && DB.items) {
-        Object.keys(DB.items).forEach(function (id) {
-          var d = DB.items[id];
-          if (d && d.relic) {
-            delete d.noEnhance; if (d.safe == null) d.safe = 6;
-            // doEnhance 結算期間會暫時拿掉 d.relic，enhanceCap 靠這個標記
-            // 仍認得它是遺物（否則飾品型遺物會被夾到飾品上限 +10）。
-            d._afkRelicCap = true;
-          }
-        });
+      markRelics();
+      if (typeof setTimeout === 'function') setTimeout(markRelics, 0); // 補掃晚註冊遺物（見 markRelics 註解）
+      if (typeof window !== 'undefined' && window.addEventListener &&
+          typeof document !== 'undefined' && document.readyState !== 'complete') {
+        window.addEventListener('load', markRelics);
       }
     } catch (e) { console.warn('[AFK-enhcap] 上限調整失敗', e); return; }
 
@@ -187,6 +202,10 @@
             if (typeof logSys === 'function') logSys('<span class="text-red-400">遺物只能用遺物專用強化卷軸強化。</span>');
             return;
           }
+          // 結算當下補標記兜底：晚註冊遺物可能沒被 markRelics 掃到，
+          // 無 _afkRelicCap 時 acc 型會被夾到 +10（UI 卻顯示 +20）；
+          // noEnhance 未移除也會被核心擋下「無法強化」。
+          d._afkRelicCap = true; delete d.noEnhance; if (d.safe == null) d.safe = 6;
           d.relic = false;   // 結算期間暫時拿掉遺物旗標，繞過核心「遺物無法強化」
           try { return origDo.apply(this, arguments); }
           finally { d.relic = true; }

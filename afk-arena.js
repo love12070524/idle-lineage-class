@@ -10,7 +10,9 @@
 *   成功進場即記當日挑戰，未通關（死亡/離開）也算用掉、當日該級不可再進，避免故意不通關
 *   反覆刷頭目掉落/經驗/遺物；進行中存檔可續戰同一場（不重複扣次）。每日重置，通關領獎同為共用。
 *   傲慢之塔101~200新頭目不進競技場池（避免倍率疊加）。
-* 入口：地圖區域列「🏟 競技場」。死亡或離開地圖即結束。沿用核心出怪/戰鬥流程。
+* 入口：地圖區域列「🏟 競技場」。離開地圖即結束；陣亡強制回村、不可原地復活
+*   （返生術/復活卷軸在競技場一律改走回村復活、不消耗），非進行中狀態競技場不出怪，
+*   避免陣亡清掉進行中狀態後人留原圖、原地復活續刷 DB.maps 全頭目池。正常通關/離場不受影響。
 * ========================================================================== */
 (function () {
 'use strict';
@@ -187,8 +189,38 @@ mob._born = mob._born || 1;
 mob._magCd = {};
 return mob;
 }
+function atArenaMap() {
+return!!(enabled() && typeof mapState!== 'undefined' && mapState && mapState.current === ARENA_MAP);
+}
 function inArena() {
-return!!(enabled() && player && player.afkArena && typeof mapState!== 'undefined' && mapState.current === ARENA_MAP);
+return!!(atArenaMap() && player && player.afkArena);
+}
+// 陣亡/殘留競技場圖時強制回村：死亡走核心 revive()（依職業回家鄉村莊、清狀態、存檔），
+// 不走原地復活；revive 不可用或切圖失敗才退回席琳村。呼叫前先 endRun 結算挑戰。
+function forceReturnTown() {
+// 離線/背景補跑(ff)期間不即時 revive：保持死亡狀態讓結算撞死即停、落點送回村莊；
+// 此時競技場已結算、非進行中不出怪，不會續刷。ff 結束後定時收口/回村鈕照常處理。
+if (typeof state !== 'undefined' && state && state.ff) return;
+try {
+var b1 = document.getElementById('btn-revive'); if (b1) b1.classList.add('hidden');
+var b2 = document.getElementById('btn-revive-inplace'); if (b2) b2.classList.add('hidden');
+} catch (e) {}
+try {
+if (player && player.dead && typeof revive === 'function') revive();
+} catch (e) {}
+if (atArenaMap()) {
+try {
+if (player) player.dead = false;
+if (typeof setMapSelectors === 'function') setMapSelectors('town_sherine');
+if (typeof changeMap === 'function') changeMap(true);
+} catch (e) {}
+}
+}
+// 競技場內死亡的統一收口：先結算挑戰（陣亡、次數已用掉），再強制回村，不留原地復活續刷的窗口。
+function arenaDeathReturn() {
+if (!player || !atArenaMap()) return;
+if (player.afkArena) endRun('陣亡', false);
+forceReturnTown();
 }
 function elapsed() { return player.afkArena? Math.floor((Date.now() - player.afkArena.startTs) / 1000): 0;}
 function fmtTime(s) { return Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒';}
@@ -220,7 +252,7 @@ if (rewardAlready) logSys('<span class="text-yellow-300 font-bold">🏟 競技�
 else if (rewardOk) logSys('<span class="text-yellow-300 font-bold">🏟 競技場' + tier.name + '級 10 連戰全通關！用時 ' + fmtTime(t) + '，惡搞幣 +' + tier.reward.toLocaleString() + '，獲得稱號「' + tier.title + '」！今日該級已通關，明日重置後可再挑戰。</span>');
 else logSys('<span class="text-red-400 font-bold">🏟 競技場' + tier.name + '級 10 連戰全通關！用時 ' + fmtTime(t) + '，但惡搞幣 +' + tier.reward.toLocaleString() + ' 入帳失敗，已記錄待補發（下次進場自動重試），獲得稱號「' + tier.title + '」。</span>');
 } else {
-logSys('<span class="text-amber-300 font-bold">🏟 競技場' + tier.name + '級挑戰結束（' + reason + '），用時 ' + fmtTime(t) + '。今日該級挑戰次數已用掉（全角色共用），每日重置後可再挑戰。</span>');
+logSys('<span class="text-amber-300 font-bold">🏟 競技場' + tier.name + '級挑戰結束（' + reason + '），用時 ' + fmtTime(t) + '。今日該級挑戰次數已用掉（全角色共用），每日重置後可再挑戰。' + (reason === '陣亡' ? '競技場陣亡強制回村、不可原地復活續刷。' : '') + '</span>');
 }
 if (typeof saveGame === 'function') saveGame();
 ensureTitle();
@@ -266,7 +298,7 @@ return;
 }
 player.afkArena._entered = true;
 respawnAll();
-logSys('<span class="text-amber-300 font-bold">🏟 競技場開戰！' + tierText(player.afkArena.tier) + '，今日挑戰次數已記（全角色共用、未通關離場也算用掉），連續討伐 ' + ROUNDS + ' 隻頭目，第 ' + (player.afkArena.round || 1) + ' 隻登場。</span>');
+logSys('<span class="text-amber-300 font-bold">🏟 競技場開戰！' + tierText(player.afkArena.tier) + '，今日挑戰次數已記（全角色共用、未通關離場也算用掉），陣亡強制回村、不可原地復活，連續討伐 ' + ROUNDS + ' 隻頭目，第 ' + (player.afkArena.round || 1) + ' 隻登場。</span>');
 if (typeof saveGame === 'function') saveGame();
 } catch (e) {
 try { unmarkSharedDay('arenaAttemptDay', player.afkArena ? player.afkArena.tier : tierForLevel(player.lv), attemptPrev); if (!resuming) player.afkArena = null; } catch (e2) {}
@@ -314,18 +346,18 @@ setInterval(ensureTitle, 1500);
 if (typeof window.spawnMob === 'function' &&!window.spawnMob.__afkArena) {
 var origSpawn = window.spawnMob;
 window.spawnMob = function (idx) {
-var r = origSpawn.apply(this, arguments);
+// 競技場圖一律不走核心出怪：DB.maps[afk_arena] 是全頭目池，進行中只出本輪頭目、
+// 非進行中（陣亡已結算/殘留原圖/舊存檔）完全不出怪，杜絕原地復活續刷全頭目池。
+if (atArenaMap()) {
 try {
-if (inArena() && mapState.mobs) {
-if (idx!== 1) mapState.mobs[idx] = null;
-else {
-var mob = makeArenaMob(player.afkArena.round || 1);
-if (mob) mapState.mobs[idx] = mob;
-}
+if (mapState.mobs) {
+mapState.mobs[idx] = (inArena() && idx === 1) ? makeArenaMob(player.afkArena.round || 1) : null;
 if (typeof renderMobs === 'function') renderMobs();
 }
 } catch (e) {}
-return r;
+return;
+}
+return origSpawn.apply(this, arguments);
 };
 window.spawnMob.__afkArena = true;
 }
@@ -378,8 +410,47 @@ return r;
 };
 window.changeMap.__afkArena = true;
 }
+if (typeof window.killPlayer === 'function' &&!window.killPlayer.__afkArena) {
+var origKillPlayer = window.killPlayer;
+window.killPlayer = function () {
+var r = origKillPlayer.apply(this, arguments);
+try { if (player && player.dead && atArenaMap()) arenaDeathReturn(); } catch (e) {}
+return r;
+};
+window.killPlayer.__afkArena = true;
+}
+if (typeof window.reviveInPlace === 'function' &&!window.reviveInPlace.__afkArena) {
+var origReviveInPlace = window.reviveInPlace;
+window.reviveInPlace = function () {
+// 競技場禁原地復活（返生術/復活卷軸都不消耗）：陣亡一律結算挑戰並強制回村復活。
+if (player && player.dead && atArenaMap()) {
+logSys('<span class="text-amber-300 font-bold">🏟 競技場不可原地復活，強制回村復活（返生術/復活卷軸未消耗）。</span>');
+arenaDeathReturn();
+return;
+}
+return origReviveInPlace.apply(this, arguments);
+};
+window.reviveInPlace.__afkArena = true;
+}
+if (typeof window.updateReviveInPlaceBtn === 'function' &&!window.updateReviveInPlaceBtn.__afkArena) {
+var origUpdateReviveBtn = window.updateReviveInPlaceBtn;
+window.updateReviveInPlaceBtn = function () {
+if (atArenaMap()) {
+try { var b = document.getElementById('btn-revive-inplace'); if (b) b.classList.add('hidden'); } catch (e) {}
+return;
+}
+return origUpdateReviveBtn.apply(this, arguments);
+};
+window.updateReviveInPlaceBtn.__afkArena = true;
+}
 setInterval(function () {
-try { if (enabled() && player && player.afkArena && player.dead) endRun('陣亡', false);} catch (e) {}
+try {
+// 後備收口：死亡未經 killPlayer、或非進行中卻殘留在競技場圖（舊存檔/切圖失敗），一律強制回村。
+if (enabled() && player && player.cls && atArenaMap() && (player.dead || !player.afkArena)) {
+if (player.dead) arenaDeathReturn();
+else forceReturnTown();
+}
+} catch (e) {}
 }, 1000);
 console.log('[AFK-arena] hooks OK — 競技場連戰，入口地圖區域列。');
 }
