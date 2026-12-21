@@ -12,7 +12,8 @@
 var COST = 500;
 var SUFFIX = '_afktrue';
 var SCALE_FIELDS = ['ac','atkSpdPct','cha','comboRate','con','crit','crushDr','dex','dmgBonus','dmgL','dmgReflect','dmgS','dotMpRefund','dr','er','extraDmg','extraHit','extraMp','hit','hpR','int','mdmg','mhp','mmp','mpR','rangedDmg','rangedHit','rcrit','resEarth','resFire','resNone','resWater','resWind','spd','statusHealHp','str','summonDmg','summonHit','summonMdmg','swordStr','thorns','vampPct','weakHitBonus','wis','abnormalResist','freezeResist','sleepResist','dblStrikeRate','procRateBase','grazeDmgPct','slowedBonusDmg','silencedBonusDmg','frozenBonusDmg','windbladeProc','windSpellProcRate','bossEncounterPct','block','dmg','magicDmg','meleeDmg'];
-var CAP100 = { block: 1, comboRate: 1, crit: 1, rcrit: 1, dblStrikeRate: 1, procRateBase: 1, bossEncounterPct: 1, windbladeProc: 1, windSpellProcRate: 1, grazeDmgPct: 1};
+var CAP100 = { block: 1, comboRate: 1, crit: 1, rcrit: 1, dblStrikeRate: 1, procRateBase: 1, bossEncounterPct: 1, windbladeProc: 1, windSpellProcRate: 1, grazeDmgPct: 1, rapidfire: 1, instakillFull: 1, pierceChance: 1, missGrazeRate: 1, mcrit: 1 };
+SCALE_FIELDS = SCALE_FIELDS.concat(['mr','meleeHit','magicHit','mcrit','mcritDmg','pierceChance','missGrazeRate','rapidfire','instakillFull','petDmgAll','petHitAll','petHpAll','petMpRAll','petMdmgAll','petDmg','petHit','petAc','moveSpeedPct','poisonedBonusDmg','heavyBonusDmg','immParalyzeBonusDmg','hpOnHit','mpOnHitAmt','killHealHp','polyAtkSpdPct','polyAllStats','mrPerWis','lowMpRegenBonus','potionBonus','physDrGated','hardWear','meleeCrit','rangedCrit','magicCrit','meleeCritDmg','rangedCritDmg','magicCritDmg','extraMpRegen','hpRegenMax']);
 var NESTED = { procStatusSkill: ['rate'], procSkill2: ['rate'], castOnHurt: ['rate'], dragonSlayStrike: ['rate', 'flat'], eleBonusDmg: ['add'], raceFlat: ['add'], raceDr: ['pct'], critDmgLowHp: ['add'], waterFreezeProc: ['pct'], traumaProc: ['pct', 'dmg'], strawCurse: ['rate'], crushInstakill: ['healHp'], auraDmg: ['dmg']};
 
 function esc(v) { return String(v == null? '': v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c];});}
@@ -20,12 +21,28 @@ function coins() { try { return (typeof window.pandoraGetSharedDiamonds === 'fun
 function scaleVal(v, cap) {
 if (typeof v!== 'number' ||!isFinite(v) || v === 0) return v;
 var r;
-if (v > 0) { r = (v < 1) ? Math.round(v * 1.2 * 10000) / 10000 : Math.round(v * 1.2); if (r === v) r = v + (v < 1 ? 0.01 : 1); }
+if (v > 0) { r = (v < 1) ? Math.round(v * 1.2 * 10000) / 10000 : Math.round(v * 1.2); if (r === v && v >= 5) r = v + 1; else if (r === v && v < 1) r = v + 0.01; }
 else { r = Math.ceil(v * 0.8);}
 if (cap && r > 100) r = 100;
 return r;
 }
 
+function boostDesc12(text) {
+  if (!text) return text;
+  return String(text).replace(/(每\s*\d+(?:\.\d+)?\s*點(?:體質|敏捷|力量|智力|精神|魅力))|(消耗\s*\d+(?:\.\d+)?\s*點)|×\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*倍|(\d+(?:\.\d+)?)\s*%|(雙擊|穿透|格檔)\s*(\d+(?:\.\d+)?)|(^|[^～\d])AC-(\d+(?:\.\d+)?)(?!～)|(傷害|攻擊力)(\s*永久)?\s*-\s*(\d+(?:\.\d+)?)|ER÷(\d+(?:\.\d+)?)|([+＋])\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)(\s*(?:點|HP|MP))/g,
+    function (m, keepPer, keepCost, mult, times, pct, rateWord, rateNum, acPre, acNum, negWord, negPerm, negNum, erDiv, sign, plusNum, plainNum, unit) {
+      if (keepPer != null || keepCost != null) return m;
+      if (mult != null || times != null) { var mv = parseFloat(mult != null ? mult : times); var nv = mv > 1 ? 1 + (mv - 1) * 1.2 : (mv < 1 ? mv / 1.2 : mv); nv = Math.round(nv * 100) / 100; return m.replace(String(mult != null ? mult : times), String(nv)); }
+      if (pct != null) return m.replace(pct, String(Math.min(100, Math.round(parseFloat(pct) * 1.2))));
+      if (rateNum != null) return m.replace(rateNum, String(Math.min(100, Math.round(parseFloat(rateNum) * 1.2))));
+      if (acNum != null) return m.replace(acNum, String(Math.round(parseFloat(acNum) * 1.2)));
+      if (negNum != null) return m.replace(negNum, String(Math.round(parseFloat(negNum) * 1.2)));
+      if (erDiv != null) return m.replace(erDiv, String(Math.round(parseFloat(erDiv) * 1.2 * 100) / 100));
+      if (plusNum != null) return m.replace(plusNum, String(Math.round(parseFloat(plusNum) * 1.2)));
+      if (plainNum != null) return m.replace(plainNum, String(Math.round(parseFloat(plainNum) * 1.2)));
+      return m;
+    });
+}
 function registerTrueForms() {
 if (typeof DB === 'undefined' ||!DB.items) return 0;
 var n = 0;
@@ -47,7 +64,17 @@ NESTED[f].forEach(function (sk) { if (typeof o[sk] === 'number') o[sk] = scaleVa
 nd[f] = o;
 }
 });
-nd.d = (d.d || '') + '';
+Object.keys(nd).forEach(function (k) {
+var v = nd[k];
+if (typeof v === 'number' && (/Mult$/.test(k) || k === 'mult' || k === 'dragonMult') && v !== 0 && v !== 1) {
+nd[k] = v > 1 ? Math.round((1 + (v - 1) * 1.2) * 100) / 100 : Math.round((v / 1.2) * 1000) / 1000;
+}
+});
+if (nd.armguard && Array.isArray(nd.armguard.th)) { var ag = {}; Object.keys(nd.armguard).forEach(function (k) { ag[k] = nd.armguard[k]; }); ag.th = nd.armguard.th.map(function (x) { return scaleVal(x, false); }); nd.armguard = ag; }
+if (nd.skillDmgMult && typeof nd.skillDmgMult === 'object') { var sm = {}; Object.keys(nd.skillDmgMult).forEach(function (k) { var v = nd.skillDmgMult[k]; sm[k] = (typeof v === 'number' && v > 1) ? Math.round((1 + (v - 1) * 1.2) * 100) / 100 : v; }); nd.skillDmgMult = sm; }
+['eleWpnMult', 'raceBonus'].forEach(function (f) { if (nd[f] && typeof nd[f].mult === 'number' && nd[f].mult > 1) { var o = {}; Object.keys(nd[f]).forEach(function (k) { o[k] = nd[f][k]; }); o.mult = Math.round((1 + (o.mult - 1) * 1.2) * 100) / 100; nd[f] = o; } });
+if (nd.spellProc && Array.isArray(nd.spellProc.dice)) { var sp = {}; Object.keys(nd.spellProc).forEach(function (k) { sp[k] = nd.spellProc[k]; }); sp.dice = nd.spellProc.dice.map(function (x) { return scaleVal(x, false); }); nd.spellProc = sp; }
+nd.d = boostDesc12(d.d || '') + '【真・進化：全數值 +20%】';
 DB.items[tid] = nd;
 n++;
 });
@@ -128,7 +155,7 @@ document.body.appendChild(overlay);
 return overlay;
 }
 function panelHTML() {
-var head = '<p>+20 遺物可進化為「真・」版，全數值 +20%，花 ' + COST + ' 惡搞幣（目前 <b>' + coins().toLocaleString() + '</b>）</p>';
+var head = '<p>+20 遺物可進化為「真・」版，全數值 +20%，花 ' + COST + ' 惡搞幣（目前 <b>' + coins().toLocaleString() + '</b>）</p><p class="text-slate-400">傭兵身上或倉庫內的遺物，請先移回背包再進化。</p>';
 var list = listCandidates();
 if (!list.length) return head + '<p>沒有 +20 的遺物（先用遺物專用卷把遺物強化到 +20）</p>';
 var rows = list.map(function (it) {
@@ -142,7 +169,21 @@ function refresh() { var el = document.getElementById('afk-relicevo-body'); if (
 window.__afkRelicEvoOpen = function () { registerTrueForms(); buildOverlay(); overlay.style.display = 'flex'; refresh();};
 window.__afkRelicEvoClose = function () { if (overlay) overlay.style.display = 'none';};
 
+function wrapGain() {
+if (typeof window.gainItem !== 'function' || window.gainItem.__afkRelicEvo) return;
+var origGain = window.gainItem;
+window.gainItem = function (id) {
+try {
+if (typeof id === 'string' && id.slice(-SUFFIX.length) === SUFFIX && DB.items[id] && DB.items[id].afkBaseId) {
+arguments[0] = DB.items[id].afkBaseId;
+}
+} catch (e) {}
+return origGain.apply(this, arguments);
+};
+window.gainItem.__afkRelicEvo = true;
+}
 function init() {
+wrapGain();
 var n = registerTrueForms();
 console.log('[AFK-relicevo] hooks OK — 遺物進化已就緒（真版 ' + n + ' 件）。');
 }

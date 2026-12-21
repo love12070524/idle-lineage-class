@@ -216,17 +216,66 @@ var ally = buildMerc(def);
 if (!ally) { sys('<span class="text-red-400">招募失敗，請稍後再試。</span>'); return; }
 player.gold -= def.fee;
 player.allies.push(ally);
+writeMercDoc(ally);
 sys('<span class="text-emerald-300 font-bold">' + def.name + ' 加入作戰！</span>');
 refresh();
 } catch (e) {}
 };
 
+// 合成傭兵來源存檔：核心裝備管理（_allyManagerSource）需讀 lineage_idle_save_<slot>，
+// 合成傭兵無此檔 → 換裝全失效。招募/存檔/載入時同步寫入（enSeed 與 ally 一致）。
+function writeMercDoc(ally) {
+try {
+if (!ally || !ally._afkMerc || !ally._slot) return;
+if (typeof _lzSet !== 'function' || typeof _saveWrap !== 'function') return;
+var clone = JSON.parse(JSON.stringify(ally));
+delete clone.allies; delete clone.partners; delete clone.summon; delete clone.charmed;
+var doc = { v: 1, p: clone };
+_lzSet('lineage_idle_save_' + ally._slot, _saveWrap(JSON.stringify(doc)));
+} catch (e) {}
+}
+function syncMercDocs() {
+try { if (player && Array.isArray(player.allies)) player.allies.forEach(writeMercDoc); } catch (e) {}
+}
+// 裝備管理寫回來源存檔後，把 eq/inv/skills/config 同步回隊伍中的合成傭兵並重算
+function refreshMercFromDoc(slotN) {
+try {
+if (!player || !Array.isArray(player.allies)) return;
+var ally = player.allies.find(function (a) { return a && String(a._slot) === slotN; });
+if (!ally) return;
+var stored = (typeof _saveUnwrap === 'function' && typeof _lzGet === 'function') ? _saveUnwrap(_lzGet('lineage_idle_save_' + slotN)) : null;
+if (!stored || !stored.payload) return;
+var doc = JSON.parse(stored.payload), src = doc && doc.p;
+if (!src) return;
+var hpRatio = ally.mhp > 0 ? Math.max(0, Math.min(1, (ally.curHp != null ? ally.curHp : ally.hp || 0) / ally.mhp)) : 1;
+ally.eq = src.eq || ally.eq;
+ally.inv = Array.isArray(src.inv) ? src.inv : ally.inv;
+if (Array.isArray(src.skills)) ally.skills = src.skills;
+if (src.config) ally.config = src.config;
+var save = player, ok = true;
+try { player = ally; try { _recomputingAlly = true; } catch (e) {} recomputeStats(); } catch (e) { ok = false; }
+try { _recomputingAlly = false; } catch (e) {}
+try { player = save; } catch (e) {}
+if (ok) { ally.curHp = Math.max(ally._downed ? 0 : 1, Math.floor((ally.mhp || 1) * hpRatio)); ally.hp = ally.curHp; }
+if (typeof calcStats === 'function') calcStats();
+} catch (e) {}
+}
+if (typeof window.saveGame === 'function' && !window.saveGame.__afkMercs2Doc) {
+var origSave = window.saveGame;
+window.saveGame = function () { var r = origSave.apply(this, arguments); syncMercDocs(); return r; };
+window.saveGame.__afkMercs2Doc = true;
+}
+if (typeof window.loadGame === 'function' && !window.loadGame.__afkMercs2Doc) {
+var origLoad = window.loadGame;
+window.loadGame = function () { var r = origLoad.apply(this, arguments); syncMercDocs(); return r; };
+window.loadGame.__afkMercs2Doc = true;
+}
 function init() {
 // 合成傭兵沒有來源存檔：擋下核心「進安全區依來源存檔重建」與「同角色獨佔」兩條解散路徑
 if (typeof window.refreshAllyOnce === 'function' && !window.refreshAllyOnce.__afkMercs2) {
 var origRefresh = window.refreshAllyOnce;
 window.refreshAllyOnce = function (slotN) {
-if (String(slotN).indexOf('afk_merc_') === 0) return { kind: 'skip', msg: '' };
+if (String(slotN).indexOf('afk_merc_') === 0) { refreshMercFromDoc(String(slotN)); return { kind: 'skip', msg: '' }; }
 return origRefresh.apply(this, arguments);
 };
 window.refreshAllyOnce.__afkMercs2 = true;
@@ -251,6 +300,7 @@ return origNormSlot.apply(this, arguments);
 };
 window._normMercSlot.__afkMercs2 = true;
 }
+
 console.log('[AFK-mercs2] hooks OK — 新傭兵（深海巫女・汐／熔岩騎士・焰）已就緒。');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

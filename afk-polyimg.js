@@ -88,7 +88,7 @@
       var apply = function (img, actor) {
         if (!img || !actor) return;
         var name = (typeof _actorMorphName === 'function') ? _actorMorphName(actor) : null;
-        if (name && !ANIM_FORMS[name] && !/^flamedk\d+$/.test(name)) img.style.setProperty('filter', armorFilter(name, formLv(name)), 'important');
+        if (name && !ANIM_FORMS[name] && !/^flamedk\d+$/.test(name)) { var _f = armorFilter(name, formLv(name)); if (_f && _f !== 'none') img.style.setProperty('filter', _f, 'important'); else img.style.removeProperty('filter'); }
         else if (name) img.style.removeProperty('filter');
         else img.style.removeProperty('filter');
       };
@@ -130,7 +130,7 @@
       }
       if (_form && (_form.classMorph || _form.keepClassAppearance)) btn.setAttribute('data-afk-filter', 'none'); // 職業圖不套盔甲改色（與戰鬥畫面一致）
       btn.innerHTML =
-        '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + (FLIP_LEFT[folder] ? ';transform:scaleX(-1)' : '') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
+        '<span class="afk-poly-imgwrap"><img src="' + img + '" data-fb-src="' + fbImg + '" alt="" loading="lazy" style="filter:' + btn.getAttribute('data-afk-filter') + (FLIP_LEFT[folder] ? ';transform:scaleX(-1) scale(1.75)' : '') + '" onerror="if(this.dataset.fbSrc&&!this.dataset.fb){this.dataset.fb=1;this.src=this.dataset.fbSrc;}else{this.style.display=\'none\';}"></span>' +
         '<span class="afk-poly-lv">Lv' + (lvM ? lvM[1] : '') + '</span>' +
         '<span class="afk-poly-name ' + ((_form && _form.c) || '') + '"' + ((_form && _form._afkColor) ? ' style="color:' + _form._afkColor + '"' : '') + '>' + name + '</span>';
       // 小帆指定：等級沒到的形態一樣顯示圖片，但不能使用（變灰＋標示等級不足）
@@ -157,6 +157,20 @@
       window.openPolySelect.__afkPolyImg = true;
     }
     setInterval(applyBattleArmor, 300);
+    if (typeof window.confirmPolySelect === 'function' && !window.confirmPolySelect.__afkPolyLv) {
+      var origConfirm = window.confirmPolySelect;
+      window.confirmPolySelect = function (uid, name) {
+        try {
+          var f = (typeof findPolyForm === 'function') ? findPolyForm(name) : null;
+          if (f && f.form && typeof player !== 'undefined' && player && (f.form.lv || 0) > (player.lv || 1)) {
+            if (typeof logSys === 'function') logSys('<span class="text-red-400">等級不足（需 Lv' + f.form.lv + '），無法變身為「' + name + '」。</span>');
+            return;
+          }
+        } catch (e) {}
+        return origConfirm.apply(this, arguments);
+      };
+      window.confirmPolySelect.__afkPolyLv = true;
+    }
     console.log('[AFK-polyimg] hooks OK — 變身清單圖片格子已就緒。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
