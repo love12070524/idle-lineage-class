@@ -83,6 +83,35 @@ function init() {
     };
     window.buildAlly.__afkWgMerc = true;
   }
+  // 物品詳情（點開視窗）顯示成長經驗值與趴數
+  if (typeof window.openModal === 'function' && !window.openModal.__afkWgMerc) {
+    var origModal = window.openModal;
+    window.openModal = function (item, isEq, slot) {
+      var r = origModal.apply(this, arguments);
+      try {
+        var g = wg();
+        if (g && item && isWeapon(item)) {
+          var desc = document.getElementById('modal-item-desc');
+          if (desc && !desc.querySelector('.afk-wg-modal')) {
+            var lv = g.lv(item), exp = g.exp(item), stage = g.stage(lv), b = g.bonus(lv);
+            var req = lv >= g.MAX_LV ? 0 : g.reqExp(lv);
+            var pct = lv >= g.MAX_LV ? 100 : Math.min(100, Math.floor(exp * 100 / req));
+            var block = document.createElement('div');
+            block.className = 'afk-wg-modal';
+            block.style.cssText = 'margin:0 0 8px;padding:6px 8px;border:1px solid #475569;border-radius:.35rem;background:rgba(15,23,42,.65);font-size:13px;line-height:1.5';
+            block.innerHTML = '<div>⚔ 武器成長 <span class="' + stage.cls + ' font-bold">Lv.' + lv + '</span>' +
+              (lv >= g.MAX_LV ? '（滿級・彩虹）' : '（' + stage.name + '色・下一進化 Lv.' + (Math.floor(lv / 5) * 5 + 5) + '）') +
+              ' 傷害+' + b.dmg + ' 命中+' + b.hit + ' 魔傷+' + b.mdmg + (b.vamp ? ' 吸血+2%' : '') + '</div>' +
+              '<div style="height:8px;border-radius:4px;background:#1e293b;overflow:hidden;margin-top:3px"><div style="height:100%;width:' + pct + '%;background:' + stage.color + '"></div></div>' +
+              '<div style="color:#94a3b8">' + (lv >= g.MAX_LV ? '經驗 MAX（100%）' : '經驗 ' + exp.toLocaleString() + ' / ' + req.toLocaleString() + '（' + pct + '%）') + '</div>';
+            desc.insertBefore(block, desc.firstChild);
+          }
+        }
+      } catch (e) {}
+      return r;
+    };
+    window.openModal.__afkWgMerc = true;
+  }
   console.log('[AFK-wgmerc] hooks OK — 傭兵成長武器啟用。');
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

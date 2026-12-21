@@ -22,11 +22,36 @@ n: '成長聖劍', type: 'wpn', relic: true, safe: 6, p: 10000, gachaWeight: 0, 
 dmgS: 32, dmgL: 32, hit: 20, dmgBonus: 25, mdmg: 8, vampPct: 0.10, mpVampPct: 0.30, ele: 'water',
 procStatusSkill: { skId: SKILL_ID, rate: 40 },
 procSkill: 'sk_earth_collapse', procRateBase: 50, procRatePerEn: 0,
-img: ICON, req: 'knight,elf,dark',
-d: '【遺物】霜龍之鱗鍛成的單手聖劍，劍鋒凝著不散的寒霜。攻擊時 40% 冰凍敵人 5 秒（頭目免疫冰凍）；對冰凍中的目標造成傷害再 +50%；吸血 10%、吸魔 30%；攻擊時 50% 機率觸發大地崩裂（全體地屬性魔法傷害）。取得：管理面板發道具直接發放。'
+img: ICON, req: 'all',
+d: '【遺物】霜龍之鱗鍛成的單手聖劍，劍鋒凝著不散的寒霜。全職業可用；攻擊速度比照匕首、施法速度比照法杖。攻擊時 40% 冰凍敵人 5 秒（頭目免疫冰凍）；對冰凍中的目標造成傷害再 +50%；吸血 10%、吸魔 30%；攻擊時 50% 機率觸發大地崩裂（全體地屬性魔法傷害）。取得：管理面板發道具直接發放。'
 };
 }
 } catch (e) {}
+}
+// 攻速比照匕首：攻速家族判定對本武器回「匕首」
+if (typeof window.atkSpdFamily === 'function' && !window.atkSpdFamily.__afkFrost) {
+var _origFam = window.atkSpdFamily;
+window.atkSpdFamily = function (wid) { if (wid === ITEM_ID) return '匕首'; return _origFam.apply(this, arguments); };
+window.atkSpdFamily.__afkFrost = true;
+try { if (DB.items[ITEM_ID]) delete DB.items[ITEM_ID]._spdFam; } catch (e) {}
+}
+// 施法速度比照法杖：裝備時施法間隔改法師速度（50 次/分，castLock=12 tick）
+function applyCastSpeed(actor) {
+try {
+if (actor && actor.d && actor.eq && actor.eq.wpn && actor.eq.wpn.id === ITEM_ID) {
+actor.d.castLock = 12; actor.d.supportCastLock = 12;
+}
+} catch (e) {}
+}
+if (typeof window.calcStats === 'function' && !window.calcStats.__afkFrost) {
+var _origCalc = window.calcStats;
+window.calcStats = function () { var r = _origCalc.apply(this, arguments); try { applyCastSpeed(player); } catch (e) {} return r; };
+window.calcStats.__afkFrost = true;
+}
+if (typeof window._allyLevelRecompute === 'function' && !window._allyLevelRecompute.__afkFrost) {
+var _origRec = window._allyLevelRecompute;
+window._allyLevelRecompute = function (ally) { var r = _origRec.apply(this, arguments); try { applyCastSpeed(ally); } catch (e) {} return r; };
+window._allyLevelRecompute.__afkFrost = true;
 }
 function equipped() {
 try { return !!(player && player.eq && player.eq.wpn && player.eq.wpn.id === ITEM_ID); } catch (e) { return false; }
