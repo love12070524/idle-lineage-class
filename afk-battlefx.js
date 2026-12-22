@@ -64,7 +64,7 @@
           clearTimeout(comboTimer);
           comboTimer = setTimeout(function () { combo = 0; showCombo(); }, 4000);
           particles();
-          if (mob && mob.boss) { banner('👑 頭目討伐！'); shake(); }
+          if (mob && mob.boss) { shake(); }
           else if (combo % 25 === 0) shake();
         } catch (e) {}
         return r;
