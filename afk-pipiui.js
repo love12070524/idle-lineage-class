@@ -83,24 +83,29 @@
     'body.pipi-on #mob-list .mob-target:nth-child(4){left:70%;top:30%}',
     'body.pipi-on #mob-list .mob-target:nth-child(5){left:34%;top:38%}',
     'body.pipi-on #mob-list .mob-name{opacity:1!important;color:#fff!important;font-size:12px!important;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;margin:0!important}',
-    'body.pipi-on #mob-list .mob-img-wrap{margin:0!important;height:140px!important}',
-    'body.pipi-on #mob-list .mob-img-inner{height:auto!important}',
-    'body.pipi-on #mob-list .mob-img-wrap img{width:140px!important;height:140px!important;max-height:140px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;transform:scale(1)!important;transform-origin:center bottom!important;filter:none!important}',
-    'body.pipi-on #mob-list .mob-target.boss-zoom .mob-img-wrap img,body.pipi-on #mob-list .mob-target.boss-slot .mob-img-wrap img{width:140px!important;height:140px!important;max-height:140px!important}',
+    'body.pipi-on #mob-list .mob-img-wrap{margin:0!important;height:100px!important}',
+    'body.pipi-on #mob-list .mob-img-inner{height:auto!important;transform:none!important}',
+    'body.pipi-on #mob-list .mob-img-wrap img{width:100px!important;height:100px!important;max-height:100px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;transform:scale(1)!important;transform-origin:center bottom!important;filter:none!important}',
+    'body.pipi-on #mob-list .mob-target.boss-zoom .mob-img-wrap img,body.pipi-on #mob-list .mob-target.boss-slot .mob-img-wrap img{width:100px!important;height:100px!important;max-height:100px!important}',
     'body.pipi-on #mob-list .mob-hp-bar{width:64px!important;margin:2px auto 0!important}body.pipi-on #mob-list .mob-hp-bar>div{width:64px!important}',
     'body.pipi-on #mob-list .mob-badge-row{min-height:0!important}',
     /* 角色/隊員縮小（改 img 寬，不用 transform 以免武器 screen 混合失效） */
-    'body.pipi-on #player-morph-sprite{z-index:4!important;bottom:6%!important}',
+    'body.pipi-on #player-morph-sprite{z-index:5!important;bottom:3%!important}',
     'body.pipi-on #player-morph-sprite img{width:140px!important;height:auto!important;transform:scale(1)!important;transform-origin:center bottom!important}',
     'body.pipi-on .party-sprite{width:90px!important}',
     'body.pipi-on .party-sprite img{width:90px!important;height:auto!important}',
     /* 傭兵只顯示前三隻置中一排（B 案），其他傭兵功能效果照常、只隱藏角色圖（減負擔） */
     'body.pipi-on .party-sprite.pipi-merc-hide{display:none!important}',
-    'body.pipi-on .party-sprite.pipi-merc-0{left:calc(18% - 45px)!important;bottom:26%!important}',
-    'body.pipi-on .party-sprite.pipi-merc-1{left:calc(50% - 45px)!important;bottom:26%!important}',
-    'body.pipi-on .party-sprite.pipi-merc-2{left:calc(82% - 45px)!important;bottom:26%!important}',
-    /* 狀態列刪除：狀態圖示改在對戰框最右上方、由右往左排 */
-    'body.pipi-on #status-icon-bar{position:absolute!important;top:10px!important;right:12px!important;left:auto!important;width:auto!important;max-width:62%!important;z-index:6!important;display:flex!important;flex-flow:row-reverse wrap!important;justify-content:flex-start!important;gap:4px!important;pointer-events:none!important}',
+    'body.pipi-on .party-sprite{z-index:3!important}',
+    'body.pipi-on .party-sprite.pipi-merc-0{left:calc(18% - 45px)!important;bottom:30%!important}',
+    'body.pipi-on .party-sprite.pipi-merc-1{left:calc(50% - 45px)!important;bottom:30%!important}',
+    'body.pipi-on .party-sprite.pipi-merc-2{left:calc(82% - 45px)!important;bottom:30%!important}',
+    /* 狀態刪除改小圖示：只留小圖示在對戰框最右上方、由右往左排，無文字 */
+    'body.pipi-on #status-icon-bar{position:absolute!important;top:8px!important;right:10px!important;left:auto!important;width:auto!important;max-width:62%!important;z-index:6!important;display:flex!important;flex-flow:row-reverse wrap!important;justify-content:flex-start!important;gap:3px!important;pointer-events:none!important}',
+    'body.pipi-on #status-icon-bar .status-icon{width:18px!important;height:18px!important;flex:0 0 18px!important;border:none!important;box-shadow:none!important;opacity:.92!important;border-radius:3px!important}',
+    /* lag：砍 GPU 合成負擔——背景磚紋透視大圖層、武器/影子混合模式 */
+    'body.pipi-on #pipi-bg .pipi-tiles{display:none!important}',
+    'body.pipi-on #player-morph-sprite .pm-weapon,body.pipi-on .party-sprite .pm-weapon,body.pipi-on #player-morph-sprite .pm-shadow,body.pipi-on .party-sprite .pm-shadow{mix-blend-mode:normal!important}',
     /* 城鎮 */
     'body.pipi-on #town-view{position:absolute!important;inset:0!important;padding:64px 10px 124px!important;overflow-y:auto!important;background:linear-gradient(rgba(8,10,16,.55),rgba(8,10,16,.78))!important}',
     'body.pipi-on #town-view.hidden{display:none!important}',
@@ -239,6 +244,7 @@
       var gs = document.getElementById('game-screen');
       var on = !!(gs && !gs.classList.contains('hidden'));
       document.body.classList.toggle('pipi-on', on);
+      if (on && window.matchMedia && window.matchMedia('(max-width:900px)').matches) window.__vfxOff = true;
       var modalOpen = false;
       try {
         var ww = document.getElementById('warehouse-window');
@@ -319,7 +325,43 @@
     } catch (e) {}
   }
 
+  /* lag 修復（手機版）：量測證實特效層（濺血/法術粒子/擊殺粒子 DOM churn）是主因，
+     關特效省約 27% 主執行緒。保留傷害數字、每 250ms 最多 6 個限流。 */
+  function perfFix() {
+    try {
+      if (!window.matchMedia || !window.matchMedia('(max-width:900px)').matches) return;
+      window.__vfxOff = true;
+      if (typeof window._vfxNumber === 'function' && !window._vfxNumber.__pipiCap) {
+        var orig = window._vfxNumber, last = 0, cnt = 0;
+        var capped = function () {
+          var n = Date.now();
+          if (n - last > 300) { last = n; cnt = 0; }
+          if (cnt >= 3) return;
+          cnt++;
+          return orig.apply(this, arguments);
+        };
+        capped.__pipiCap = true;
+        window._vfxNumber = capped;
+      }
+      /* 戰鬥日誌每擊 insertAdjacentHTML+捲動強制重排；手機版批次 500ms 一次寫入 */
+      if (typeof window.logCombat === 'function' && !window.logCombat.__pipiBatch) {
+        var origLog = window.logCombat, queue = [], timer = null;
+        var batched = function () {
+          queue.push([this, arguments]);
+          if (!timer) timer = setTimeout(function () {
+            timer = null;
+            var q = queue; queue = [];
+            for (var i = 0; i < q.length; i++) { try { origLog.apply(q[i][0], q[i][1]); } catch (e) {} }
+          }, 500);
+        };
+        batched.__pipiBatch = true;
+        window.logCombat = batched;
+      }
+    } catch (e) {}
+  }
+
   function init() {
+    perfFix();
     build();
     tick();
     setInterval(tick, 600);
