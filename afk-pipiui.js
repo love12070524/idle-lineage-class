@@ -100,29 +100,23 @@
     /* HUD */
     '#pipi-hud{display:none}',
     'body.pipi-on #pipi-hud{display:block;position:fixed;inset:0;z-index:40;pointer-events:none;font-family:inherit}',
-    '#pipi-player{position:absolute;top:10px;left:10px;width:min(62vw,300px);display:flex;gap:9px;padding:9px 11px;background:linear-gradient(160deg,rgba(16,18,24,.92),rgba(8,9,13,.88));border:1.5px solid #c9a227;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,220,120,.16)}',
-    '#pipi-avatar{width:54px;height:54px;flex:0 0 54px;border:1.5px solid #c9a227;border-radius:10px;background:radial-gradient(circle at 50% 34%,#3a3f4a,#10131a 72%);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}',
-    '#pipi-avatar img{width:120px;height:54px;transform:scale(1.6);object-fit:contain;object-position:center bottom;image-rendering:pixelated}',
+    '#pipi-player{position:absolute;top:10px;left:10px;width:min(59vw,230px);display:flex;gap:7px;padding:6px 8px;background:linear-gradient(160deg,rgba(16,18,24,.72),rgba(8,9,13,.68));border:1.5px solid #c9a227;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,220,120,.16)}',
+    '#pipi-avatar{width:38px;height:38px;flex:0 0 38px;border:1.5px solid #c9a227;border-radius:10px;background:radial-gradient(circle at 50% 34%,#3a3f4a,#10131a 72%);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}',
+    '#pipi-avatar img{width:38px;height:38px;object-fit:contain;object-position:center bottom;image-rendering:pixelated}',
     '#pipi-pinfo{flex:1;min-width:0}',
-    '#pipi-pname{color:#ffe9a8;font-weight:800;font-size:15px;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#pipi-pname{color:#ffe9a8;font-weight:800;font-size:12px;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#pipi-pname .pipi-lv{color:#ffd24d;font-size:13px;margin-right:5px}',
-    '.pipi-bar{position:relative;height:13px;margin-top:4px;background:#14161c;border:1px solid rgba(255,255,255,.22);border-radius:999px;overflow:hidden}',
+    '.pipi-bar{position:relative;height:10px;margin-top:4px;background:#14161c;border:1px solid rgba(255,255,255,.22);border-radius:999px;overflow:hidden}',
     '.pipi-bar>i{position:absolute;inset:0;width:100%;border-radius:999px;transition:width .25s}',
     '#pipi-hp>i{background:linear-gradient(90deg,#b91c1c,#ef4444,#fca5a5)}',
     '#pipi-mp>i{background:linear-gradient(90deg,#1d4ed8,#3b82f6,#93c5fd)}',
-    '.pipi-bar>span{position:absolute;inset:0;color:#fff;font-size:10px;font-weight:800;line-height:13px;text-align:center;text-shadow:0 1px 2px #000}',
+    '.pipi-bar>span{position:absolute;inset:0;color:#fff;font-size:9px;font-weight:800;line-height:10px;text-align:center;text-shadow:0 1px 2px #000}',
     '#pipi-exp{height:6px}.pipi-bar#pipi-exp>i{background:linear-gradient(90deg,#b45309,#f59e0b,#fde68a)}',
     '#pipi-mapbox{position:absolute;top:10px;right:12px;text-align:center}',
-    '#pipi-minimap{width:78px;height:78px;margin:0 auto;transform:rotate(45deg);background:linear-gradient(145deg,rgba(28,32,40,.94),rgba(10,12,17,.94));border:1.5px solid #c9a227;border-radius:12px;box-shadow:0 8px 22px rgba(0,0,0,.65);position:relative;overflow:hidden}',
-    '#pipi-minimap:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 15px),repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 15px)}',
-    '#pipi-minimap i{position:absolute;width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px #ef4444}',
-    '#pipi-minimap i.me{background:#fff;box-shadow:0 0 7px #fff;left:46%;top:46%}',
-    '#pipi-mapname{margin-top:16px;color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 4px #000,0 0 8px #000;white-space:nowrap}',
-    '#pipi-currency{position:absolute;top:138px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}',
+    '#pipi-mapname{margin-top:2px;color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 4px #000,0 0 8px #000;white-space:nowrap}',
+    '#pipi-currency{position:absolute;top:38px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}',
     '.pipi-coin{padding:4px 12px;background:rgba(10,11,16,.88);border:1.5px solid #c9a227;border-radius:999px;color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 2px #000}',
     '.pipi-coin b{color:#ffd24d}.pipi-coin .pipi-gem{color:#7dd3fc}',
-    '#pipi-chat{position:absolute;left:10px;right:10px;bottom:82px;max-width:430px;padding:8px 11px;background:rgba(5,7,11,.62);border:1px solid rgba(201,162,39,.45);border-radius:12px;color:#e7e5df;font-size:12px;line-height:1.55;text-shadow:0 1px 2px #000;pointer-events:none}',
-    '#pipi-chat:empty{display:none}',
     /* 底部導覽（無技能列） */
     '#pipi-nav{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;background:linear-gradient(rgba(24,20,10,.94),rgba(8,7,5,.98));border-top:1.5px solid #c9a227;pointer-events:auto;padding-bottom:env(safe-area-inset-bottom)}',
     '#pipi-nav button{flex:1;background:none;border:none;color:#d8c690;font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}',
@@ -170,10 +164,9 @@
       '<div class="pipi-bar" id="pipi-hp"><i></i><span></span></div>' +
       '<div class="pipi-bar" id="pipi-mp"><i></i><span></span></div>' +
       '<div class="pipi-bar" id="pipi-exp"><i></i></div></div></div>' +
-      '<div id="pipi-mapbox"><div id="pipi-minimap"><i style="left:24%;top:30%"></i><i style="left:66%;top:22%"></i><i style="left:58%;top:68%"></i><i class="me"></i></div><div id="pipi-mapname"></div></div>' +
+      '<div id="pipi-mapbox"><div id="pipi-mapname"></div></div>' +
       '<div id="pipi-currency"><div class="pipi-coin"><b>●</b> <span id="pipi-gold">0</span></div>' +
       '<div class="pipi-coin"><span class="pipi-gem">◆</span> <span id="pipi-dia">0</span></div></div>' +
-      '<div id="pipi-chat"></div>' +
       '<nav id="pipi-nav">' +
       '<button data-tab="stats"><span class="pipi-nico">🛡</span>角色</button>' +
       '<button data-tab="items"><span class="pipi-nico">🎒</span>背包</button>' +
@@ -262,8 +255,13 @@
         var dia = document.getElementById('pipi-dia');
         if (dia) dia.textContent = fmt(diamonds());
         var av = document.querySelector('#pipi-avatar img');
-        var sprite = document.querySelector('#player-morph-sprite .pm-body');
-        if (av && sprite && sprite.src && av.src !== sprite.src) av.src = sprite.src;
+        if (av && nameEl) {
+          var clsName = nameEl.textContent.trim().split(/[\s·]/)[0];
+          if (clsName && av.dataset.cls !== clsName) {
+            av.dataset.cls = clsName;
+            av.src = 'assets/classanim/' + clsName + 'F/unarmed_idle_0.png';
+          }
+        }
       }
 
       var mn = mapName();
@@ -286,13 +284,6 @@
         }
       } catch (e) {}
 
-      var chat = document.getElementById('pipi-chat');
-      var log = document.getElementById('combat-log');
-      if (chat && log) {
-        var lines = Array.prototype.slice.call(log.children, -3);
-        var html = lines.map(function (x) { return x.innerHTML; }).join('<br>');
-        if (chat.innerHTML !== html) chat.innerHTML = html;
-      }
     } catch (e) {}
   }
 
