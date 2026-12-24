@@ -136,7 +136,11 @@
     'body.pipi-on.pipi-sheet #col-right{display:flex!important;flex-direction:column!important;position:fixed!important;left:0;right:0;bottom:72px;top:16dvh;width:100%!important;z-index:45;background:rgba(10,12,18,.97);border-top:2px solid #c9a227;border-radius:18px 18px 0 0;padding:10px;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}',
     'body.pipi-on.pipi-sheet #tab-content-panel{flex:0 0 auto!important;height:auto!important;min-height:0;overflow:visible!important}',
     '#pipi-sheet-close{display:none}',
-    'body.pipi-on.pipi-sheet #pipi-sheet-close{display:block;position:fixed;right:12px;top:calc(16dvh + 10px);z-index:46;width:38px;height:38px;border-radius:50%;border:1.5px solid #c9a227;background:rgba(12,13,18,.95);color:#ffd24d;font-size:17px;font-weight:800}',
+    'body.pipi-on.pipi-sheet #pipi-sheet-close{display:block;position:fixed;right:12px;top:calc(16dvh + 10px);z-index:99999;width:44px;height:44px;border-radius:50%;border:1.5px solid #c9a227;background:rgba(12,13,18,.95);color:#ffd24d;font-size:18px;font-weight:800;pointer-events:auto!important;touch-action:manipulation!important}',
+    /* 裝備欄不能上下滑/不能關（真機回報）：面板內全部元素放行垂直滑動，道具詳情視窗拉到最上層可滑可關 */
+    'body.pipi-on.pipi-sheet #col-right,body.pipi-on.pipi-sheet #col-right *{touch-action:pan-y!important}',
+    'body.pipi-on #item-modal{z-index:99990!important}',
+    'body.pipi-on #item-modal>div{overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y!important;overscroll-behavior:contain;max-height:calc(100dvh - 90px)!important}',
     /* 金幣/鑽石顯示在背包上方 */
     '#pipi-bag-currency{display:none;gap:8px;padding:2px 2px 8px}',
     'body.pipi-on.pipi-sheet[data-pipi-tab="items"] #pipi-bag-currency{display:flex}',
