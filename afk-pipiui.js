@@ -1,20 +1,14 @@
 /* afk-pipiui.js — 皮皮風直式畫面（永久不設開關）
    照預覽佈局：左上頭像血魔條、右上菱形小地圖+貨幣、左側自動狩獵、
-   2D俯視地城滿屏怪、底部五大導覽。不要技能列（右側圓形技能鈕+F快捷欄皆不做，
+   2D俯視地城、底部五大導覽。不要技能列（右側圓形技能鈕+F快捷欄皆不做，
    並隱藏既有 afk-skillbar 手機技能列）。
    背景：依地圖變背景——沿用核心 applyAreaBackground 套在 #battle-view 的
    assets/area 場景圖，疊等角石磚地紋+斷柱+暗角層；依地圖名主題變色
    （地城/塔=灰黑石磚斷柱、森林=綠、沙漠=沙黃、雪原=冰藍、火山=熔紅、海=深藍）。
-   角色/怪物比例縮小、裝飾怪散布滿屏（真怪 3~5 隻照常可點選目標）。 */
+   角色/怪物比例縮小，只顯示真怪（3~5 隻照常可點選目標），不放裝飾假怪。 */
 (function () {
   'use strict';
 
-  var DECOR = [
-    ['哥布林', 6, 20, 92], ['妖魔', 78, 17, 88], ['狼人', 58, 26, 96],
-    ['克特', 3, 46, 90], ['地靈', 84, 42, 84], ['哥布林', 22, 62, 86],
-    ['妖魔', 70, 60, 92], ['狼人', 40, 74, 88], ['克特', 86, 72, 90],
-    ['地靈', 12, 80, 82], ['哥布林', 60, 84, 84]
-  ];
 
   function themeOf(name) {
     var n = name || '';
@@ -68,7 +62,7 @@
     /* 地城背景層：等角石磚+斷柱+暗角，疊在地圖場景圖上、怪物之下 */
     '#pipi-bg{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}',
     '#pipi-bg .pipi-tiles{position:absolute;inset:-20%;background:repeating-linear-gradient(30deg,rgba(0,0,0,.34) 0 2px,transparent 2px 74px),repeating-linear-gradient(-30deg,rgba(0,0,0,.34) 0 2px,transparent 2px 74px),repeating-linear-gradient(30deg,rgba(255,255,255,.045) 0 1px,transparent 1px 74px);transform:perspective(420px) rotateX(38deg) scale(1.35);transform-origin:50% 78%}',
-    '#pipi-bg .pipi-shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 34%,rgba(0,0,0,.52) 100%),linear-gradient(rgba(5,7,12,.34),transparent 26%,transparent 68%,rgba(0,0,0,.55))}',
+    '#pipi-bg .pipi-shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 34%,rgba(0,0,0,.30) 100%),linear-gradient(rgba(5,7,12,.18),transparent 26%,transparent 72%,rgba(0,0,0,.38))}',
     '#pipi-bg .pipi-pillar{position:absolute;top:9%;width:56px;height:34%;background:linear-gradient(90deg,#05070a,#2b3038 28%,#454c57 50%,#22262e 74%,#05070a);border-radius:4px;box-shadow:inset 0 -18px 24px rgba(0,0,0,.75),0 18px 28px rgba(0,0,0,.55);opacity:.92}',
     '#pipi-bg .pipi-pillar:before{content:"";position:absolute;left:-9px;right:-9px;top:-14px;height:18px;background:linear-gradient(#3a404a,#14181f);border-radius:3px;box-shadow:0 4px 10px rgba(0,0,0,.6)}',
     '#pipi-bg .pipi-pillar:after{content:"";position:absolute;left:-11px;right:-11px;bottom:-12px;height:20px;background:linear-gradient(#2c313a,#0c0f14);border-radius:3px}',
@@ -79,10 +73,7 @@
     '#pipi-bg[data-theme="snow"] .pipi-shade{background:radial-gradient(ellipse at 50% 42%,transparent 38%,rgba(10,30,60,.48) 100%),linear-gradient(rgba(140,190,255,.20),transparent 32%,transparent 70%,rgba(0,10,30,.5))}',
     '#pipi-bg[data-theme="lava"] .pipi-shade{background:radial-gradient(ellipse at 50% 46%,rgba(255,80,0,.14),transparent 46%,rgba(20,0,0,.62) 100%),linear-gradient(rgba(80,10,0,.34),transparent 30%,transparent 68%,rgba(0,0,0,.6))}',
     '#pipi-bg[data-theme="sea"] .pipi-shade{background:radial-gradient(ellipse at 50% 42%,transparent 36%,rgba(0,20,50,.52) 100%),linear-gradient(rgba(0,60,110,.30),transparent 32%,transparent 70%,rgba(0,0,20,.55))}',
-    /* 裝飾怪：滿屏感，不可點、不擋真怪 */
-    '#pipi-decor{position:absolute;inset:0;z-index:1;pointer-events:none}',
-    '#pipi-decor img{position:absolute;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 10px 8px rgba(0,0,0,.65)) brightness(.92)}',
-    '#pipi-decor .pipi-decor-name{position:absolute;transform:translate(-50%,-100%);color:#f5e9c9;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap}',
+    '#pipi-bg .pipi-bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}',
     /* 真怪縮小散布滿屏 */
     'body.pipi-on #mob-list{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;z-index:3}',
     'body.pipi-on #mob-list .mob-target{position:absolute!important;width:118px!important;height:auto!important;min-height:0!important;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;transform:none!important}',
@@ -158,6 +149,8 @@
   ].join('\n');
 
   function build() {
+    var oldDecor = document.getElementById('pipi-decor');
+    if (oldDecor) oldDecor.remove();
     if (document.getElementById('pipi-hud')) return;
     var st = document.createElement('style');
     st.id = 'afk-pipiui-style';
@@ -169,29 +162,9 @@
       var bg = document.createElement('div');
       bg.id = 'pipi-bg';
       bg.setAttribute('data-theme', 'dungeon');
-      bg.innerHTML = '<div class="pipi-tiles"></div><div class="pipi-pillar pipi-pillar-l"></div><div class="pipi-pillar pipi-pillar-r"></div><div class="pipi-shade"></div>';
+      bg.innerHTML = '<img class="pipi-bgimg" alt=""><div class="pipi-tiles"></div><div class="pipi-pillar pipi-pillar-l"></div><div class="pipi-pillar pipi-pillar-r"></div><div class="pipi-shade"></div>';
       bv.insertBefore(bg, bv.firstChild);
 
-      var decor = document.createElement('div');
-      decor.id = 'pipi-decor';
-      DECOR.forEach(function (d) {
-        var img = document.createElement('img');
-        img.src = 'assets/morphanim/' + d[0] + '/idle_0.png';
-        img.alt = '';
-        img.style.left = d[1] + '%';
-        img.style.top = d[2] + '%';
-        img.style.width = (d[3]*1.9) + 'px';
-        img.style.height = (d[3]*1.9) + 'px';
-        img.onerror = function () { if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = 'assets/anim/' + d[0] + '/idle_0.png'; } else img.style.display = 'none'; };
-        var nm = document.createElement('span');
-        nm.className = 'pipi-decor-name';
-        nm.textContent = d[0];
-        nm.style.left = 'calc(' + d[1] + '% + ' + Math.round(d[3] * 0.95) + 'px)';
-        nm.style.top = d[2] + '%';
-        decor.appendChild(img);
-        decor.appendChild(nm);
-      });
-      bv.insertBefore(decor, bv.children[1] || null);
     }
 
     var hud = document.createElement('div');
@@ -303,6 +276,17 @@
         var hunt = document.getElementById('pipi-hunt-txt');
         if (hunt) hunt.textContent = '擊殺' + (mn || '此地') + '怪物';
       }
+      try {
+        var bv2 = document.getElementById('battle-view');
+        var bgImg = document.querySelector('#pipi-bg .pipi-bgimg');
+        if (bv2 && bgImg) {
+          if (!bv2.style.backgroundImage && typeof applyAreaBackground === 'function') applyAreaBackground();
+          var m = /url\(["']?([^"')]+)["']?\)/.exec(bv2.style.backgroundImage || '');
+          var src = m ? m[1] : 'assets/area/1920x1080/地監.jpg';
+          if (bgImg.getAttribute('src') !== src) bgImg.src = src;
+          bgImg.onerror = function () { if (!bgImg.dataset.fb) { bgImg.dataset.fb = '1'; bgImg.src = 'assets/area/地監.jpg'; } };
+        }
+      } catch (e) {}
       var alive = 0, total = 0;
       try {
         if (typeof mapState !== 'undefined' && mapState.mobs) {
