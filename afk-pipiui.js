@@ -214,6 +214,14 @@
       if (tcp) colRight.insertBefore(bagCur, tcp); else colRight.appendChild(bagCur);
     }
 
+    /* 工具面板內的分頁鈕（裝備/武器/防具…）：點了要把內容區顯示出來，否則裝備欄不見 */
+    document.querySelectorAll('#col-right .tab-bar button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var m = /switchTab\('([^']+)'/.exec(b.getAttribute('onclick') || '');
+        if (m) document.body.setAttribute('data-pipi-tab', m[1]);
+      });
+    });
+
     hud.querySelectorAll('#pipi-nav button').forEach(function (b) {
       b.onclick = function () {
         var tab = b.getAttribute('data-tab');
