@@ -83,18 +83,18 @@
     'body.pipi-on #mob-list .mob-target:nth-child(4){left:70%;top:30%}',
     'body.pipi-on #mob-list .mob-target:nth-child(5){left:34%;top:38%}',
     'body.pipi-on #mob-list .mob-name{opacity:1!important;color:#fff!important;font-size:12px!important;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;margin:0!important}',
-    'body.pipi-on #mob-list .mob-img-wrap{margin:0!important;height:180px!important}',
+    'body.pipi-on #mob-list .mob-img-wrap{margin:0!important;height:140px!important}',
     'body.pipi-on #mob-list .mob-img-inner{height:auto!important}',
-    'body.pipi-on #mob-list .mob-img-wrap img{width:180px!important;height:180px!important;max-height:180px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;transform:scale(2.3)!important;transform-origin:center bottom!important;filter:drop-shadow(0 12px 9px rgba(0,0,0,.7))}',
-    'body.pipi-on #mob-list .mob-target.boss-zoom .mob-img-wrap img,body.pipi-on #mob-list .mob-target.boss-slot .mob-img-wrap img{width:200px!important;height:200px!important;max-height:200px!important}',
+    'body.pipi-on #mob-list .mob-img-wrap img{width:140px!important;height:140px!important;max-height:140px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;transform:scale(1.8)!important;transform-origin:center bottom!important;filter:drop-shadow(0 12px 9px rgba(0,0,0,.7))}',
+    'body.pipi-on #mob-list .mob-target.boss-zoom .mob-img-wrap img,body.pipi-on #mob-list .mob-target.boss-slot .mob-img-wrap img{width:160px!important;height:160px!important;max-height:160px!important}',
     'body.pipi-on #mob-list .mob-hp-bar{width:64px!important;margin:2px auto 0!important}body.pipi-on #mob-list .mob-hp-bar>div{width:64px!important}',
     'body.pipi-on #mob-list .mob-badge-row{min-height:0!important}',
     /* 角色/隊員縮小（改 img 寬，不用 transform 以免武器 screen 混合失效） */
     'body.pipi-on #player-morph-sprite{z-index:4!important;bottom:6%!important}',
-    'body.pipi-on #player-morph-sprite img{width:300px!important;height:auto!important;transform:scale(2.4)!important;transform-origin:center bottom!important;filter:drop-shadow(0 14px 10px rgba(0,0,0,.7))}',
-    'body.pipi-on .party-sprite img{width:180px!important;height:auto!important}',
+    'body.pipi-on #player-morph-sprite img{width:210px!important;height:auto!important;transform:scale(1.7)!important;transform-origin:center bottom!important;filter:drop-shadow(0 14px 10px rgba(0,0,0,.7))}',
+    'body.pipi-on .party-sprite img{width:130px!important;height:auto!important}',
     /* 狀態列刪除：狀態圖示改在對戰框最右上方、由右往左排 */
-    'body.pipi-on #status-icon-bar{position:absolute!important;top:10px!important;right:12px!important;left:auto!important;z-index:6!important;display:flex!important;flex-flow:row-reverse wrap!important;justify-content:flex-start!important;gap:4px!important;pointer-events:none!important}',
+    'body.pipi-on #status-icon-bar{position:absolute!important;top:10px!important;right:12px!important;left:auto!important;width:auto!important;max-width:62%!important;z-index:6!important;display:flex!important;flex-flow:row-reverse wrap!important;justify-content:flex-start!important;gap:4px!important;pointer-events:none!important}',
     /* 城鎮 */
     'body.pipi-on #town-view{position:absolute!important;inset:0!important;padding:64px 10px 124px!important;overflow-y:auto!important;background:linear-gradient(rgba(8,10,16,.55),rgba(8,10,16,.78))!important}',
     'body.pipi-on #town-view.hidden{display:none!important}',
@@ -132,7 +132,9 @@
     '#pipi-bag-currency .pipi-coin{flex:1;padding:7px 12px;background:rgba(10,11,16,.88);border:1.5px solid #c9a227;border-radius:999px;color:#fff;font-weight:800;font-size:14px;text-align:center;text-shadow:0 1px 2px #000}',
     '#pipi-bag-currency .pipi-coin b{color:#ffd24d}#pipi-bag-currency .pipi-gem{color:#7dd3fc}',
     '#pipi-more-controls{display:none;flex-wrap:wrap;gap:8px;padding:8px 2px}',
-    'body.pipi-on.pipi-sheet #pipi-more-controls{display:flex}',
+    'body.pipi-on.pipi-sheet[data-pipi-tab="tools"] #pipi-more-controls{display:flex}',
+    'body.pipi-on.pipi-sheet:not([data-pipi-tab="tools"]) #col-right .tab-bar{display:none!important}',
+    'body.pipi-on.pipi-sheet[data-pipi-tab="tools"] #tab-content-panel{display:none!important}',
     '#pipi-more-controls select,#pipi-more-controls button{min-height:40px;border-radius:9px}',
     /* 不要技能列：隱藏既有手機技能列 */
     'body.pipi-on #m-skillbar{display:none!important}',
@@ -173,6 +175,7 @@
       '<button data-tab="items"><span class="pipi-nico">🎒</span>背包</button>' +
       '<button data-tab="skill"><span class="pipi-nico">✦</span>技能</button>' +
       '<button data-tab="clan"><span class="pipi-nico">🏰</span>血盟</button>' +
+      '<button data-tab="tools"><span class="pipi-nico">🛠</span>工具</button>' +
       '<button data-tab="automation"><span class="pipi-nico">☰</span>更多</button></nav>';
     document.body.appendChild(hud);
 
@@ -264,7 +267,7 @@
         if (dia) {
           var dn = 0;
           try { dn = (typeof pandoraGetSharedDiamonds === 'function') ? pandoraGetSharedDiamonds() : diamonds(); } catch (e) { dn = diamonds(); }
-          dia.textContent = fmt(dn);
+          dia.textContent = Math.floor(Number(dn) || 0).toLocaleString();
         }
         var av = document.querySelector('#pipi-avatar img');
         if (av && nameEl) {
