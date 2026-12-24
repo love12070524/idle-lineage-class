@@ -85,14 +85,20 @@
     'body.pipi-on #mob-list .mob-name{opacity:1!important;color:#fff!important;font-size:12px!important;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;margin:0!important}',
     'body.pipi-on #mob-list .mob-img-wrap{margin:0!important;height:140px!important}',
     'body.pipi-on #mob-list .mob-img-inner{height:auto!important}',
-    'body.pipi-on #mob-list .mob-img-wrap img{width:140px!important;height:140px!important;max-height:140px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;transform:scale(1)!important;transform-origin:center bottom!important;filter:drop-shadow(0 12px 9px rgba(0,0,0,.7))}',
+    'body.pipi-on #mob-list .mob-img-wrap img{width:140px!important;height:140px!important;max-height:140px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;transform:scale(1)!important;transform-origin:center bottom!important;filter:none!important}',
     'body.pipi-on #mob-list .mob-target.boss-zoom .mob-img-wrap img,body.pipi-on #mob-list .mob-target.boss-slot .mob-img-wrap img{width:140px!important;height:140px!important;max-height:140px!important}',
     'body.pipi-on #mob-list .mob-hp-bar{width:64px!important;margin:2px auto 0!important}body.pipi-on #mob-list .mob-hp-bar>div{width:64px!important}',
     'body.pipi-on #mob-list .mob-badge-row{min-height:0!important}',
     /* 角色/隊員縮小（改 img 寬，不用 transform 以免武器 screen 混合失效） */
     'body.pipi-on #player-morph-sprite{z-index:4!important;bottom:6%!important}',
-    'body.pipi-on #player-morph-sprite img{width:140px!important;height:auto!important;transform:scale(1)!important;transform-origin:center bottom!important;filter:drop-shadow(0 14px 10px rgba(0,0,0,.7))}',
+    'body.pipi-on #player-morph-sprite img{width:140px!important;height:auto!important;transform:scale(1)!important;transform-origin:center bottom!important}',
+    'body.pipi-on .party-sprite{width:90px!important}',
     'body.pipi-on .party-sprite img{width:90px!important;height:auto!important}',
+    /* 傭兵只顯示前三隻置中一排（B 案），其他傭兵功能效果照常、只隱藏角色圖（減負擔） */
+    'body.pipi-on .party-sprite.pipi-merc-hide{display:none!important}',
+    'body.pipi-on .party-sprite.pipi-merc-0{left:calc(18% - 45px)!important;bottom:26%!important}',
+    'body.pipi-on .party-sprite.pipi-merc-1{left:calc(50% - 45px)!important;bottom:26%!important}',
+    'body.pipi-on .party-sprite.pipi-merc-2{left:calc(82% - 45px)!important;bottom:26%!important}',
     /* 狀態列刪除：狀態圖示改在對戰框最右上方、由右往左排 */
     'body.pipi-on #status-icon-bar{position:absolute!important;top:10px!important;right:12px!important;left:auto!important;width:auto!important;max-width:62%!important;z-index:6!important;display:flex!important;flex-flow:row-reverse wrap!important;justify-content:flex-start!important;gap:4px!important;pointer-events:none!important}',
     /* 城鎮 */
@@ -278,6 +284,17 @@
           }
         }
       }
+
+      /* 傭兵只顯示前三隻（置中一排），其餘隱藏角色圖、功能效果不動 */
+      try {
+        var sps = document.querySelectorAll('#battle-view .party-sprite');
+        sps.forEach(function (el, i) {
+          el.classList.toggle('pipi-merc-hide', i >= 3);
+          el.classList.toggle('pipi-merc-0', i === 0);
+          el.classList.toggle('pipi-merc-1', i === 1);
+          el.classList.toggle('pipi-merc-2', i === 2);
+        });
+      } catch (e) {}
 
       var mn = mapName();
       var mapEl = document.getElementById('pipi-mapname');
