@@ -56,8 +56,8 @@
     'body.pipi-on #col-center{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important}',
     'body.pipi-on #map-view-panel{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border:none!important;border-radius:0!important;background:#0a0d12!important;overflow:hidden!important}',
     'body.pipi-on #map-view-panel>.panel-header{display:none!important}',
-    /* 戰鬥區滿版直式，背景圖依地圖（核心套圖）cover 裁切 */
-    'body.pipi-on #battle-view{position:absolute!important;left:0!important;right:0!important;top:calc(50dvh - 170px)!important;width:100%!important;height:auto!important;max-width:none!important;aspect-ratio:16/9!important;padding:0!important;background-size:cover!important;background-position:center!important;background-color:#11141a!important;overflow:hidden!important}',
+    /* 戰鬥區 A 案：加高填滿、等比放大不拉伸（上留地圖名列，下留 HP 列+導覽） */
+    'body.pipi-on #battle-view{position:absolute!important;left:0!important;right:0!important;top:86px!important;width:100%!important;height:calc(100dvh - 194px)!important;max-width:none!important;aspect-ratio:auto!important;padding:0!important;background-size:cover!important;background-position:center!important;background-color:#11141a!important;overflow:hidden!important}',
     'body.pipi-on #battle-view.hidden{display:none!important}',
     /* 地城背景層：等角石磚+斷柱+暗角，疊在地圖場景圖上、怪物之下 */
     '#pipi-bg{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}',
@@ -76,47 +76,45 @@
     '#pipi-bg .pipi-bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}',
     /* 真怪縮小散布滿屏 */
     'body.pipi-on #mob-list{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;z-index:3}',
-    'body.pipi-on #mob-list .mob-target{position:absolute!important;width:104px!important;height:auto!important;min-height:0!important;max-height:150px!important;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;transform:none!important}',
+    'body.pipi-on #mob-list .mob-target{position:absolute!important;width:180px!important;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;transform:none!important}',
     'body.pipi-on #mob-list .mob-target:nth-child(1){left:38%;top:8%}',
     'body.pipi-on #mob-list .mob-target:nth-child(2){left:66%;top:2%}',
     'body.pipi-on #mob-list .mob-target:nth-child(3){left:4%;top:26%}',
     'body.pipi-on #mob-list .mob-target:nth-child(4){left:70%;top:30%}',
     'body.pipi-on #mob-list .mob-target:nth-child(5){left:34%;top:38%}',
     'body.pipi-on #mob-list .mob-name{opacity:1!important;color:#fff!important;font-size:12px!important;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;margin:0!important}',
-    'body.pipi-on #mob-list .mob-img-wrap{margin:0!important;height:104px!important}',
+    'body.pipi-on #mob-list .mob-img-wrap{margin:0!important;height:180px!important}',
     'body.pipi-on #mob-list .mob-img-inner{height:auto!important}',
-    'body.pipi-on #mob-list .mob-img-wrap img{width:104px!important;height:104px!important;max-height:104px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;filter:drop-shadow(0 12px 9px rgba(0,0,0,.7))}',
-    'body.pipi-on #mob-list .mob-target.boss-zoom .mob-img-wrap img,body.pipi-on #mob-list .mob-target.boss-slot .mob-img-wrap img{width:150px!important;height:150px!important;max-height:150px!important}',
+    'body.pipi-on #mob-list .mob-img-wrap img{width:180px!important;height:180px!important;max-height:180px!important;object-fit:contain!important;object-position:center bottom!important;image-rendering:pixelated;transform:scale(2.3)!important;transform-origin:center bottom!important;filter:drop-shadow(0 12px 9px rgba(0,0,0,.7))}',
+    'body.pipi-on #mob-list .mob-target.boss-zoom .mob-img-wrap img,body.pipi-on #mob-list .mob-target.boss-slot .mob-img-wrap img{width:200px!important;height:200px!important;max-height:200px!important}',
     'body.pipi-on #mob-list .mob-hp-bar{width:64px!important;margin:2px auto 0!important}body.pipi-on #mob-list .mob-hp-bar>div{width:64px!important}',
     'body.pipi-on #mob-list .mob-badge-row{min-height:0!important}',
     /* 角色/隊員縮小（改 img 寬，不用 transform 以免武器 screen 混合失效） */
     'body.pipi-on #player-morph-sprite{z-index:4!important;bottom:6%!important}',
-    'body.pipi-on #player-morph-sprite img{width:150px!important;height:auto!important;filter:drop-shadow(0 14px 10px rgba(0,0,0,.7))}',
-    'body.pipi-on .party-sprite img{width:120px!important;height:auto!important}',
-    'body.pipi-on #status-icon-bar{position:absolute;top:118px;left:8px;z-index:6}',
+    'body.pipi-on #player-morph-sprite img{width:300px!important;height:auto!important;transform:scale(2.4)!important;transform-origin:center bottom!important;filter:drop-shadow(0 14px 10px rgba(0,0,0,.7))}',
+    'body.pipi-on .party-sprite img{width:180px!important;height:auto!important}',
+    /* 狀態列刪除：狀態圖示改在對戰框最右上方、由右往左排 */
+    'body.pipi-on #status-icon-bar{position:absolute!important;top:10px!important;right:12px!important;left:auto!important;z-index:6!important;display:flex!important;flex-flow:row-reverse wrap!important;justify-content:flex-start!important;gap:4px!important;pointer-events:none!important}',
     /* 城鎮 */
-    'body.pipi-on #town-view{position:absolute!important;inset:0!important;padding:132px 10px 84px!important;overflow-y:auto!important;background:linear-gradient(rgba(8,10,16,.55),rgba(8,10,16,.78))!important}',
+    'body.pipi-on #town-view{position:absolute!important;inset:0!important;padding:64px 10px 124px!important;overflow-y:auto!important;background:linear-gradient(rgba(8,10,16,.55),rgba(8,10,16,.78))!important}',
     'body.pipi-on #town-view.hidden{display:none!important}',
     /* HUD */
     '#pipi-hud{display:none}',
     'body.pipi-on #pipi-hud{display:block;position:fixed;inset:0;z-index:40;pointer-events:none;font-family:inherit}',
-    '#pipi-player{position:absolute;top:10px;left:10px;width:min(59vw,230px);display:flex;gap:7px;padding:6px 8px;background:linear-gradient(160deg,rgba(16,18,24,.72),rgba(8,9,13,.68));border:1.5px solid #c9a227;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,220,120,.16)}',
-    '#pipi-avatar{width:38px;height:38px;flex:0 0 38px;border:1.5px solid #c9a227;border-radius:10px;background:radial-gradient(circle at 50% 34%,#3a3f4a,#10131a 72%);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}',
-    '#pipi-avatar img{width:38px;height:38px;object-fit:contain;object-position:center bottom;image-rendering:pixelated}',
-    '#pipi-pinfo{flex:1;min-width:0}',
-    '#pipi-pname{color:#ffe9a8;font-weight:800;font-size:12px;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '#pipi-pname .pipi-lv{color:#ffd24d;font-size:13px;margin-right:5px}',
-    '.pipi-bar{position:relative;height:10px;margin-top:4px;background:#14161c;border:1px solid rgba(255,255,255,.22);border-radius:999px;overflow:hidden}',
+    /* HP 面板 B 案：血魔條整合底部導覽上方一整列，左上空出來 */
+    '#pipi-player{position:absolute;left:0;right:0;bottom:72px;width:100%;display:flex;align-items:center;padding:5px 12px;background:rgba(10,11,16,.92);border-top:1.5px solid #c9a227;box-sizing:border-box}',
+    '#pipi-avatar{display:none}',
+    '#pipi-pinfo{flex:1;min-width:0;display:flex;align-items:center;gap:8px}',
+    '#pipi-pname{flex:0 0 auto;color:#ffe9a8;font-weight:800;font-size:11px;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#pipi-pname .pipi-lv{color:#ffd24d;font-size:11px;margin-right:5px}',
+    '.pipi-bar{position:relative;flex:1;height:11px;margin-top:0;background:#14161c;border:1px solid rgba(255,255,255,.22);border-radius:999px;overflow:hidden}',
     '.pipi-bar>i{position:absolute;inset:0;width:100%;border-radius:999px;transition:width .25s}',
     '#pipi-hp>i{background:linear-gradient(90deg,#b91c1c,#ef4444,#fca5a5)}',
     '#pipi-mp>i{background:linear-gradient(90deg,#1d4ed8,#3b82f6,#93c5fd)}',
-    '.pipi-bar>span{position:absolute;inset:0;color:#fff;font-size:9px;font-weight:800;line-height:10px;text-align:center;text-shadow:0 1px 2px #000}',
-    '#pipi-exp{height:6px}.pipi-bar#pipi-exp>i{background:linear-gradient(90deg,#b45309,#f59e0b,#fde68a)}',
+    '.pipi-bar>span{position:absolute;inset:0;color:#fff;font-size:9px;font-weight:800;line-height:11px;text-align:center;text-shadow:0 1px 2px #000}',
+    '#pipi-exp{display:none}',
     '#pipi-mapbox{position:absolute;top:10px;right:12px;text-align:center}',
     '#pipi-mapname{margin-top:2px;color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 4px #000,0 0 8px #000;white-space:nowrap}',
-    '#pipi-currency{position:absolute;top:38px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}',
-    '.pipi-coin{padding:4px 12px;background:rgba(10,11,16,.88);border:1.5px solid #c9a227;border-radius:999px;color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 2px #000}',
-    '.pipi-coin b{color:#ffd24d}.pipi-coin .pipi-gem{color:#7dd3fc}',
     /* 底部導覽（無技能列） */
     '#pipi-nav{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;background:linear-gradient(rgba(24,20,10,.94),rgba(8,7,5,.98));border-top:1.5px solid #c9a227;pointer-events:auto;padding-bottom:env(safe-area-inset-bottom)}',
     '#pipi-nav button{flex:1;background:none;border:none;color:#d8c690;font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}',
@@ -128,6 +126,11 @@
     'body.pipi-on.pipi-sheet #tab-content-panel{flex:1;min-height:0;overflow:hidden}',
     '#pipi-sheet-close{display:none}',
     'body.pipi-on.pipi-sheet #pipi-sheet-close{display:block;position:fixed;right:12px;top:calc(16dvh + 10px);z-index:46;width:38px;height:38px;border-radius:50%;border:1.5px solid #c9a227;background:rgba(12,13,18,.95);color:#ffd24d;font-size:17px;font-weight:800}',
+    /* 金幣/鑽石顯示在背包上方 */
+    '#pipi-bag-currency{display:none;gap:8px;padding:2px 2px 8px}',
+    'body.pipi-on.pipi-sheet[data-pipi-tab="items"] #pipi-bag-currency{display:flex}',
+    '#pipi-bag-currency .pipi-coin{flex:1;padding:7px 12px;background:rgba(10,11,16,.88);border:1.5px solid #c9a227;border-radius:999px;color:#fff;font-weight:800;font-size:14px;text-align:center;text-shadow:0 1px 2px #000}',
+    '#pipi-bag-currency .pipi-coin b{color:#ffd24d}#pipi-bag-currency .pipi-gem{color:#7dd3fc}',
     '#pipi-more-controls{display:none;flex-wrap:wrap;gap:8px;padding:8px 2px}',
     'body.pipi-on.pipi-sheet #pipi-more-controls{display:flex}',
     '#pipi-more-controls select,#pipi-more-controls button{min-height:40px;border-radius:9px}',
@@ -165,8 +168,6 @@
       '<div class="pipi-bar" id="pipi-mp"><i></i><span></span></div>' +
       '<div class="pipi-bar" id="pipi-exp"><i></i></div></div></div>' +
       '<div id="pipi-mapbox"><div id="pipi-mapname"></div></div>' +
-      '<div id="pipi-currency"><div class="pipi-coin"><b>●</b> <span id="pipi-gold">0</span></div>' +
-      '<div class="pipi-coin"><span class="pipi-gem">◆</span> <span id="pipi-dia">0</span></div></div>' +
       '<nav id="pipi-nav">' +
       '<button data-tab="stats"><span class="pipi-nico">🛡</span>角色</button>' +
       '<button data-tab="items"><span class="pipi-nico">🎒</span>背包</button>' +
@@ -191,6 +192,12 @@
         if (el) more.appendChild(el);
       });
       colRight.insertBefore(more, colRight.firstChild);
+      var bagCur = document.createElement('div');
+      bagCur.id = 'pipi-bag-currency';
+      bagCur.innerHTML = '<div class="pipi-coin"><b>●</b> 金幣 <span id="pipi-gold">0</span></div>' +
+        '<div class="pipi-coin"><span class="pipi-gem">◆</span> 惡搞幣 <span id="pipi-dia">0</span></div>';
+      var tcp = document.getElementById('tab-content-panel');
+      if (tcp) colRight.insertBefore(bagCur, tcp); else colRight.appendChild(bagCur);
     }
 
     hud.querySelectorAll('#pipi-nav button').forEach(function (b) {
@@ -199,6 +206,7 @@
         var was = document.body.classList.contains('pipi-sheet') && b.classList.contains('on');
         if (was) { document.body.classList.remove('pipi-sheet'); markNav(null); return; }
         document.body.classList.add('pipi-sheet');
+        document.body.setAttribute('data-pipi-tab', tab);
         markNav(b);
         try {
           var btns = document.querySelectorAll('#col-right .tab-bar button');
@@ -253,7 +261,11 @@
         var gold = document.getElementById('pipi-gold');
         if (gold) gold.textContent = fmt(p.gold);
         var dia = document.getElementById('pipi-dia');
-        if (dia) dia.textContent = fmt(diamonds());
+        if (dia) {
+          var dn = 0;
+          try { dn = (typeof pandoraGetSharedDiamonds === 'function') ? pandoraGetSharedDiamonds() : diamonds(); } catch (e) { dn = diamonds(); }
+          dia.textContent = fmt(dn);
+        }
         var av = document.querySelector('#pipi-avatar img');
         if (av && nameEl) {
           var clsName = nameEl.textContent.trim().split(/[\s·]/)[0];
