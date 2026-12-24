@@ -131,6 +131,8 @@
     } catch (e) {}
   }
   function fullAttrs(p) { p = p || player; p.alloc = p.alloc || {}; ['str','dex','con','int','wis','cha'].forEach(function (k) { p.alloc[k] = 100; }); }
+  /* 全能力滿（小帆 2026-12-25 選 B+C）：六屬性 100＋等級 100＋本職業技能全滿 */
+  function fullAbility(p) { p = p || player; fullAttrs(p); p.lv = 100; fullSkills(p); }
   function fullEnhance(p) { p = p || player; var c = 0; function up(it) { if (!it) return; var d = DB.items[it.id]; if (d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc' || d.slot)) { it.en = Math.max(15, Number(it.en) || 0); it.attr = 'fr3'; it.anc = 'eternal'; it.bless = true; c++; } } /* 身上+背包全部強化到上限 +15（已超過維持）＋三詞：火靈/永恆/祝福 */ Object.values(p.eq || {}).forEach(up); (p.inv || []).forEach(up); return c; }
   function fullPets() {
     var added = 0;
@@ -298,6 +300,8 @@ numRow('points', '配點', cur.points, [['+10', 10], ['+50', 50], ['+100', 100]]
 numRow('rebirth', '轉生次數', cur.rebirth + ' 轉', [['+1轉', 1], ['到10轉', -10]], SETTERS.rebirth) +
 numRow('skillbonus', '技能樹額外點數', cur.skillbonus, [['+10', 10], ['+50', 50]], SETTERS.skillbonus) +
 '<button type="button" class="aa-one" data-one="skills">📖 技能全滿（目前 ' + (player.skills || []).length + ' 招）</button>' +
+'<button type="button" class="aa-one" data-one="fullstat">💪 全能力滿（六屬性100＋等級100＋技能全滿）</button>' +
+'<button type="button" class="aa-one" data-one="fullstatall">👑 全能力滿（全角色 16 隻）</button>' +
 '<div class="aa-cat">🎒 裝備・道具</div>' +
 '<div class="aa-row"><div class="aa-lab">發道具<span class="aa-cur">分類挑選</span></div>' +
 '<div id="aa-give-cats" style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0"></div>' +
@@ -410,6 +414,8 @@ renderGiveList();
 }
 function oneAction(k) {
 if (k === 'skills') { act('技能全滿（本職業共 ' + classSkillIds(player).length + ' 招）', function () { return apply(function (p) { fullSkills(p);});});}
+else if (k === 'fullstat') act('全能力滿（目前角色）', function () { fullAbility(player); });
+else if (k === 'fullstatall') act('全能力滿（全角色）', function () { return applyAll(function (p) { fullAbility(p); }); });
 else if (k === 'enhance') act('裝備強化全滿', function () { return apply(function (p) { fullEnhance(p);});});
 else if (k === 'clearbag') { if (confirm('確定清空背包？（裝備中的保留）')) act('背包已清空', function () { player.inv = (player.inv || []).filter(function (it) { return it.equipped || it.eq;}); return 1;});}
 else if (k === 'item') { /* 發道具改分類清單挑選（initGivePicker），此分支保留相容 */ }
