@@ -34,6 +34,11 @@ var TAG = '[AFK-relicsell]';
 
 function items() { try { return (typeof DB !== 'undefined' && DB.items) ? DB.items : null; } catch (e) { return null; } }
 function isRelicDef(d) { return !!(d && d.relic); }
+// 獨有遺物：快速廢品「全選」排除，避免誤批次販售（逐件手動賣照常；3.4.105）
+var SELECT_ALL_EXCLUDE = { 'relic2_frost_dragon_sword': true, 'relic_romance_ring': true };
+function selectAllList(type) {
+  return _qjEligibleItems(type).filter(function (i) { return !SELECT_ALL_EXCLUDE[i.id]; });
+}
 
 // ---- 1. 遺物定義解禁：noJunk/noSell 拿掉、定價補齊 ----
 function unblockRelics() {
@@ -74,7 +79,7 @@ function init() {
         if (typeof _qjEligibleItems === 'function' && typeof quickJunk !== 'undefined' && quickJunk[type]) {
           var st = quickJunk[type];
           if (!checked) st.sel = {};
-          else _qjEligibleItems(type).forEach(function (i) { st.sel[i.uid] = true; });
+          else selectAllList(type).forEach(function (i) { st.sel[i.uid] = true; });
           if (typeof renderTabs === 'function') renderTabs(true);
           return;
         }
@@ -91,7 +96,7 @@ function init() {
         if (typeof quickJunk !== 'undefined' && quickJunk[type] && quickJunk[type].active && typeof _qjEligibleItems === 'function') {
           var cb = hdr.querySelector('label input[type="checkbox"]');
           if (cb) {
-            var list = _qjEligibleItems(type), sel = quickJunk[type].sel;
+            var list = selectAllList(type), sel = quickJunk[type].sel;
             var all = list.length > 0 && list.every(function (i) { return sel[i.uid]; });
             cb.checked = all;
             cb.indeterminate = !all && list.some(function (i) { return sel[i.uid]; });

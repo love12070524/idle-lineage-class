@@ -114,6 +114,15 @@
       refresh(); return;
     }
     var got = scroll.pool[Math.floor(Math.random() * scroll.pool.length)];
+    // 背包堆疊（cnt>1）先拆出 1 件再賦予，不影響同疊其他件（3.4.105 修整疊賦予）
+    if ((t.item.cnt || 1) > 1 && (player.inv || []).indexOf(t.item) >= 0) {
+      t.item.cnt -= 1;
+      var one = Object.assign({}, t.item, { cnt: 1 });
+      if (typeof uid === 'function') one.uid = uid();
+      else one.uid = 'ancscroll-' + Date.now() + '-' + Math.floor(Math.random() * 1e9);
+      player.inv.push(one);
+      t.item = one;
+    }
     t.item[got.family] = got.value;
     logSys('<span class="text-yellow-300 font-bold">賦予成功！</span>' +
       (typeof getItemFullName === 'function' ? getItemFullName(t.item) : t.d.n) +

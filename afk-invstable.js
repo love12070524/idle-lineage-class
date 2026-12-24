@@ -41,7 +41,11 @@ function fixEscapedNames(host) {
     var orig = window[fn];
     window[fn] = function (div) {
       var r = orig.apply(this, arguments);
+      // 核心 renderWarehouseNPC 在浮動倉庫開啟時會把渲染改道 #warehouse-window-content，
+      // 傳入的 div（interaction-content）是空的，修正必須掃實際渲染的那一面
       fixEscapedNames(div || document);
+      var floating = document.getElementById('warehouse-window-content');
+      if (floating && floating !== div) fixEscapedNames(floating);
       return r;
     };
     window[fn].__afkFix = true;
