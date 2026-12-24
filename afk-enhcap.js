@@ -9,7 +9,7 @@
  * 遺物原本被核心排除強化（noEnhance＋doEnhance 的 isRelic 擋下）：執行期移除
  * 遺物的 noEnhance、安定值預設 6（原本無 safe 欄位＝0，武器 +0 就會 2/3 爆，
  * 不合理），並包 doEnhance 在結算期間暫時拿掉 relic 旗標、結束還原。
- * 遺物強化效果比照其類型（武器傷害/命中、防具 AC 等核心既有公式），上限 +20
+ * 遺物強化效果比照其類型（武器傷害/命中、防具 AC 等核心既有公式），上限 +15
  * （含飾品型遺物，包 enhanceCap 特判）。
  * 另新增三種遺物強化卷軸（武器／盔甲／飾品各自使用各自的）：
  *   遺物武器強化卷軸 → 只能強化武器型遺物
@@ -19,7 +19,7 @@
  * 同一管線，建築與無獎勵衍生怪不掉。道具欄使用後跳選目標清單
  * （裝備中＋背包中同類型的遺物），結算走核心 doEnhance：安定值內必成
  * （多數遺物安定值 6、變體遺物比照原型）、超過比照一般強化機率
- * （失敗可能爆裝），上限 +20。
+ * （失敗可能爆裝），上限 +15。
  * 舊版共用「遺物強化卷軸」保留定義避免讀檔被當孤兒物品清掉；使用後可
  * 1:1 兌換成三種新卷軸任一種，不再掉落。
  * ⚠️ 關閉本外掛後，已超過舊上限（+15/+5）的裝備會在讀檔時被核心夾回舊上限，
@@ -50,7 +50,7 @@
         // 實際使用由本檔包 useItem 攔截，不會落到核心的 eff 分派。
         n: s.name, type: 'misc', eff: 'relic_enhance', p: 0, c: 'c-relic', gachaWeight: 0, noJunk: true,
         img: s.img,
-        d: '使用後選擇一件遺物' + s.label + '進行強化，上限 +20。安定值內必成（多數遺物安定值 6、少數比照原型），超過安定值機率比照一般強化、失敗可能爆裝。只能強化遺物' + s.label + '。'
+        d: '使用後選擇一件遺物' + s.label + '進行強化，上限 +15。安定值內必成（多數遺物安定值 6、少數比照原型），超過安定值機率比照一般強化、失敗可能爆裝。只能強化遺物' + s.label + '。'
       };
     });
     if (!DB.items[LEGACY_SCROLL_ID]) {
@@ -78,7 +78,7 @@
       logSys('<span class="text-red-400">' + cfg.name + '只能強化遺物' + cfg.label + '。</span>');
       return;
     }
-    if ((Number(target.en) || 0) >= 20) { logSys('<span class="text-amber-300">該遺物已達強化上限（+20）。</span>'); return; }
+    if ((Number(target.en) || 0) >= 15) { logSys('<span class="text-amber-300">該遺物已達強化上限（+15）。</span>'); return; }
     // 走核心 executeEnhance（由核心自己設 activeScroll 再呼叫 doEnhance），
     // 不從外掛直接碰核心的頂層 let。
     if (typeof executeEnhance === 'function') executeEnhance(scroll.uid, uidv, !!isEq);
@@ -122,7 +122,7 @@
     (player.inv || []).forEach(function (i) {
       if (DB.items[i.id] && DB.items[i.id].relic && DB.items[i.id].type === cfg.type) list.push({ it: i, isEq: 0 });
     });
-    list = list.filter(function (x) { return (Number(x.it.en) || 0) < 20; });
+    list = list.filter(function (x) { return (Number(x.it.en) || 0) < 15; });
     if (!list.length) { logSys('<span class="text-amber-300">沒有可強化的遺物' + cfg.label + '。</span>'); return; }
     var btns = list.map(function (x) {
       var name = (typeof getItemFullName === 'function') ? getItemFullName(x.it) : DB.items[x.it.id].n;
@@ -130,7 +130,7 @@
         'onclick="window.__afkRelicEnhPick(\'' + x.it.uid + '\',' + x.isEq + ',\'' + scrollId + '\')">' + name +
         ' <span class="text-slate-400">安定 ' + (DB.items[x.it.id].safe == null ? 6 : DB.items[x.it.id].safe) + (x.isEq ? '・裝備中' : '') + '</span></button>';
     }).join('');
-    openOverlay('選擇要強化的遺物' + cfg.label + '（上限 +20，超過安定值可能爆裝）', btns);
+    openOverlay('選擇要強化的遺物' + cfg.label + '（上限 +15，超過安定值可能爆裝）', btns);
   }
 
   function openLegacyPicker() {
@@ -184,7 +184,7 @@
   function init() {
     if (!enabled()) { console.log('[AFK-enhcap] 已關閉，維持核心上限'); return; }
     try {
-      if (typeof ENHANCE_CAP !== 'undefined') { ENHANCE_CAP.wpn = 20; ENHANCE_CAP.arm = 20; ENHANCE_CAP.acc = 10; }
+      if (typeof ENHANCE_CAP !== 'undefined') { ENHANCE_CAP.wpn = 15; ENHANCE_CAP.arm = 15; ENHANCE_CAP.acc = 15; }
       if (typeof WPN_EN_HIT_OVER10 !== 'undefined') {
         WPN_EN_HIT_OVER10[16] = 10; WPN_EN_HIT_OVER10[17] = 12; WPN_EN_HIT_OVER10[18] = 14;
         WPN_EN_HIT_OVER10[19] = 16; WPN_EN_HIT_OVER10[20] = 18;
@@ -200,10 +200,71 @@
     if (typeof window.enhanceCap === 'function' && !window.enhanceCap.__afkEnhCap) {
       var origCap = window.enhanceCap;
       window.enhanceCap = function (d) {
-        if (d && (d.relic || d._afkRelicCap)) return 20;
+        if (d && (d.relic || d._afkRelicCap)) return 15;
         return origCap.apply(this, arguments);
       };
       window.enhanceCap.__afkEnhCap = true;
+    }
+    /* 已超過 +15 的既有裝備不削弱：能力計算不夾擠（只是不能再往上強化） */
+    if (typeof window.capEn === 'function' && !window.capEn.__afkKeep15) {
+      var origCapEn = window.capEn;
+      window.capEn = function (en, d) { var n = Number(en) || 0; return n > 15 ? n : origCapEn.apply(this, arguments); };
+      window.capEn.__afkKeep15 = true;
+    }
+    if (typeof window.capWpnEn === 'function' && !window.capWpnEn.__afkKeep15) {
+      var origCapWpn = window.capWpnEn;
+      window.capWpnEn = function (en) { var n = Number(en) || 0; return n > 15 ? n : origCapWpn.apply(this, arguments); };
+      window.capWpnEn.__afkKeep15 = true;
+    }
+    /* 存/讀檔 sanitizeState 會把 >+15 夾回 +15；快照後還原，既有裝備不削弱 */
+    if (typeof window.sanitizeState === 'function' && !window.sanitizeState.__afkKeep15) {
+      var origSan = window.sanitizeState;
+      window.sanitizeState = function () {
+        var keep = {};
+        try {
+          var scan = function (it) { if (it && it.uid && (Number(it.en) || 0) > 15) keep[it.uid] = Number(it.en); };
+          (player.inv || []).forEach(scan);
+          if (player.eq) Object.values(player.eq).forEach(scan);
+          (player.allies || []).forEach(function (a) { if (a && a.eq) Object.values(a.eq).forEach(scan); });
+        } catch (e) {}
+        var r = origSan.apply(this, arguments);
+        try {
+          var restore = function (it) { if (it && it.uid && keep[it.uid]) it.en = keep[it.uid]; };
+          (player.inv || []).forEach(restore);
+          if (player.eq) Object.values(player.eq).forEach(restore);
+          (player.allies || []).forEach(function (a) { if (a && a.eq) Object.values(a.eq).forEach(restore); });
+        } catch (e) {}
+        return r;
+      };
+      window.sanitizeState.__afkKeep15 = true;
+    }
+    /* 核心讀檔會把 >+15 武器實體降為 +15；讀檔前快照、讀檔後還原，既有裝備不消失不削弱 */
+    if (typeof window.loadGame === 'function' && !window.loadGame.__afkKeep15) {
+      var origLoad = window.loadGame;
+      window.loadGame = function () {
+        var keep = {};
+        try {
+          var raw = (typeof _lzGet === 'function') ? _lzGet('lineage_idle_save_' + currentSlot) : null;
+          var payload = raw && typeof _saveUnwrap === 'function' ? _saveUnwrap(raw).payload : null;
+          var p = payload ? JSON.parse(payload).p : null;
+          var scan = function (it) { if (it && it.uid && (Number(it.en) || 0) > 15) keep[it.uid] = Number(it.en); };
+          if (p) {
+            (p.inv || []).forEach(scan);
+            if (p.eq) Object.values(p.eq).forEach(scan);
+            (p.allies || []).forEach(function (a) { if (a && a.eq) Object.values(a.eq).forEach(scan); });
+          }
+        } catch (e) {}
+        var r = origLoad.apply(this, arguments);
+        try {
+          var restore = function (it) { if (it && it.uid && keep[it.uid]) it.en = keep[it.uid]; };
+          (player.inv || []).forEach(restore);
+          if (player.eq) Object.values(player.eq).forEach(restore);
+          (player.allies || []).forEach(function (a) { if (a && a.eq) Object.values(a.eq).forEach(restore); });
+          if (Object.keys(keep).length && typeof calcStats === 'function') calcStats();
+        } catch (e) {}
+        return r;
+      };
+      window.loadGame.__afkKeep15 = true;
     }
     if (typeof window.doEnhance === 'function' && !window.doEnhance.__afkEnhCap) {
       var origDo = window.doEnhance;
@@ -257,7 +318,7 @@
         if (scroll) {
           act += '<button class="col-span-2 w-full btn border-slate-600 bg-slate-800 hover:bg-slate-700 py-3 text-base font-bold text-white shadow" onclick="executeEnhance(\'' + scroll.uid + '\', \'' + uid + '\', ' + isEq + ')">使用 ' + DB.items[scrollId].n + ' (擁有: ' + (scroll.cnt || 1) + ')</button>';
           var safe = d.safe || 6; var cur = Number(item.en) || 0;
-          var max = Math.min(20, Math.max(safe, cur) + 6);
+          var max = Math.min(15, Math.max(safe, cur) + 6);
           var def = Math.min(max, Math.max(safe, cur + 1));
           var opts = '';
           for (var t = cur + 1; t <= max; t++) opts += '<option value="' + t + '"' + (t === def ? ' selected' : '') + '>+' + t + (t <= safe ? '（安定）' : '') + '</option>';
@@ -308,7 +369,7 @@
       };
       window.killMob.__afkEnhCap = true;
     }
-    console.log('[AFK-enhcap] hooks OK — 武器/防具 +20、飾品 +10、遺物 +20、遺物強化卷軸全怪物掉落（武器 1%、盔甲 0.5%、飾品 0.5%）。');
+    console.log('[AFK-enhcap] hooks OK — 武器/防具/飾品/遺物全 +15、遺物強化卷軸全怪物掉落（武器 1%、盔甲 0.5%、飾品 0.5%）。');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

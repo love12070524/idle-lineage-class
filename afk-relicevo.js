@@ -1,7 +1,7 @@
 /* ============================================================================
 * afk-relicevo.js — 遺物進化（永久生效）
 *
-* +20 遺物花 500 惡搞幣進化為「真・」版：全數值 +20%（格擋等機率類上限 100）。
+* +15 遺物花 500 惡搞幣進化為「真・」版：全數值 +20%（格擋等機率類上限 100）。
 * 真版為新 id（原 id + '_afktrue'），不進掉落/黑市/轉蛋池（relic:true 本就被核心
 * 排除於黑市與抽獎；自家轉蛋池另排除 afkTrue）；套裝收集視同原版（進化時登記）。
 * 入口：「新功能」總覽頁 → 其他 → 遺物進化。
@@ -90,8 +90,8 @@ function listCandidates() {
 var out = [], seen = {};
 try {
 if (!player) return out;
-Object.values(player.eq || {}).forEach(function (it) { if (it && isRelicItem(it) &&!isTrue(it) && enNum(it) >= 20 &&!seen[it.uid]) { seen[it.uid] = 1; out.push(it);}});
-(player.inv || []).forEach(function (it) { if (it && isRelicItem(it) &&!isTrue(it) && enNum(it) >= 20 &&!seen[it.uid]) { seen[it.uid] = 1; out.push(it);}});
+Object.values(player.eq || {}).forEach(function (it) { if (it && isRelicItem(it) &&!isTrue(it) && enNum(it) >= 15 &&!seen[it.uid]) { seen[it.uid] = 1; out.push(it);}});
+(player.inv || []).forEach(function (it) { if (it && isRelicItem(it) &&!isTrue(it) && enNum(it) >= 15 &&!seen[it.uid]) { seen[it.uid] = 1; out.push(it);}});
 } catch (e) {}
 return out;
 }
@@ -111,7 +111,7 @@ try {
 if (!player ||!player.cls) return;
 try { uid = decodeURIComponent(String(uid == null? '': uid));} catch (e) {}
 var it = findItem(uid);
-if (!it ||!isRelicItem(it) || isTrue(it) || enNum(it) < 20) return;
+if (!it ||!isRelicItem(it) || isTrue(it) || enNum(it) < 15) return;
 var baseId = it.id, tid = baseId + SUFFIX;
 if (!DB.items[tid]) { registerTrueForms(); if (!DB.items[tid]) return;}
 if (coins() < COST) { if (typeof logSys === 'function') logSys('<span class="text-red-400">惡搞幣不足（需要 ' + COST + '）</span>'); return;}
@@ -155,9 +155,9 @@ document.body.appendChild(overlay);
 return overlay;
 }
 function panelHTML() {
-var head = '<p>+20 遺物可進化為「真・」版，全數值 +20%，花 ' + COST + ' 惡搞幣（目前 <b>' + coins().toLocaleString() + '</b>）</p><p class="text-slate-400">傭兵身上或倉庫內的遺物，請先移回背包再進化。</p>';
+var head = '<p>+15 遺物可進化為「真・」版，全數值 +20%，花 ' + COST + ' 惡搞幣（目前 <b>' + coins().toLocaleString() + '</b>）</p><p class="text-slate-400">傭兵身上或倉庫內的遺物，請先移回背包再進化。</p>';
 var list = listCandidates();
-if (!list.length) return head + '<p>沒有 +20 的遺物（先用遺物專用卷把遺物強化到 +20）</p>';
+if (!list.length) return head + '<p>沒有 +15 的遺物（先用遺物專用卷把遺物強化到 +15）</p>';
 var rows = list.map(function (it) {
 return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.3em 0;border-bottom:1px solid #1e293b">' +
 '<span><b>' + esc(itemName(it)) + '</b> +' + enNum(it) + ' <span style="font-size:12px;color:#fcd34d">→ 真・' + esc(itemName(it)) + '</span></span>' +

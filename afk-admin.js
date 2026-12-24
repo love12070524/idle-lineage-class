@@ -131,7 +131,7 @@
     } catch (e) {}
   }
   function fullAttrs(p) { p = p || player; p.alloc = p.alloc || {}; ['str','dex','con','int','wis','cha'].forEach(function (k) { p.alloc[k] = 100; }); }
-  function fullEnhance(p) { p = p || player; var c = 0; function up(it) { if (!it) return; var d = DB.items[it.id]; if (d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc' || d.slot)) { it.en = d.type === 'acc' ? 10 : 20; c++; } } /* 只強化身上裝備，不含背包 */ Object.values(p.eq || {}).forEach(up); return c; }
+  function fullEnhance(p) { p = p || player; var c = 0; function up(it) { if (!it) return; var d = DB.items[it.id]; if (d && (d.type === 'wpn' || d.type === 'arm' || d.type === 'acc' || d.slot)) { it.en = Math.max(15, Number(it.en) || 0); it.attr = 'fr3'; it.anc = 'eternal'; it.bless = true; c++; } } /* 身上+背包全部強化到上限 +15（已超過維持）＋三詞：火靈/永恆/祝福 */ Object.values(p.eq || {}).forEach(up); (p.inv || []).forEach(up); return c; }
   function fullPets() {
     var added = 0;
     try {
@@ -306,7 +306,7 @@ numRow('skillbonus', '技能樹額外點數', cur.skillbonus, [['+10', 10], ['+5
 '<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><span style="color:#94a3b8;font-size:12px">數量</span>' +
 '<span id="aa-give-qty"></span>' +
 '<input class="aa-in" id="aa-item-cnt" type="number" inputmode="numeric" value="1" style="width:64px"></div></div>' +
-'<button type="button" class="aa-one" data-one="enhance">⚔️ 全身裝備強化到上限（只身上裝備）</button>' +
+'<button type="button" class="aa-one" data-one="enhance">⚔️ 全身裝備強化到上限（身上+背包，附火靈/永恆/祝福）</button>' +
 '<button type="button" class="aa-one" data-one="clearbag">🗑️ 清空背包（保留裝備中）</button>' +
 '<div class="aa-cat">⚙️ 系統</div>' +
 '<button type="button" class="aa-one" data-one="allmode">👥 全角色模式：' + (allMode? '開（套用到全部 16 隻）': '關（只改目前角色）') + '，點按切換</button>' +
