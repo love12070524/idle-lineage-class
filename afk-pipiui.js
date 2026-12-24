@@ -133,8 +133,8 @@
     '#pipi-nav button.on{color:#ffd24d;text-shadow:0 0 10px rgba(255,190,40,.75)}',
     /* 底部彈出面板：沿用原右欄分頁 */
     'body.pipi-on #col-right{display:none!important}',
-    'body.pipi-on.pipi-sheet #col-right{display:flex!important;position:fixed!important;left:0;right:0;bottom:72px;top:16dvh;width:100%!important;z-index:45;background:rgba(10,12,18,.97);border-top:2px solid #c9a227;border-radius:18px 18px 0 0;padding:10px;overflow:hidden}',
-    'body.pipi-on.pipi-sheet #tab-content-panel{flex:1;min-height:0;overflow:hidden}',
+    'body.pipi-on.pipi-sheet #col-right{display:flex!important;flex-direction:column!important;position:fixed!important;left:0;right:0;bottom:72px;top:16dvh;width:100%!important;z-index:45;background:rgba(10,12,18,.97);border-top:2px solid #c9a227;border-radius:18px 18px 0 0;padding:10px;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}',
+    'body.pipi-on.pipi-sheet #tab-content-panel{flex:0 0 auto!important;height:auto!important;min-height:0;overflow:visible!important}',
     '#pipi-sheet-close{display:none}',
     'body.pipi-on.pipi-sheet #pipi-sheet-close{display:block;position:fixed;right:12px;top:calc(16dvh + 10px);z-index:46;width:38px;height:38px;border-radius:50%;border:1.5px solid #c9a227;background:rgba(12,13,18,.95);color:#ffd24d;font-size:17px;font-weight:800}',
     /* 金幣/鑽石顯示在背包上方 */
