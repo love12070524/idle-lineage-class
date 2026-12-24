@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="afk-code" content="code-2d587ab1343a">
+    <meta name="afk-code" content="code-9e6b463489ce">
     <!-- 🗑️ v3.5.87 移除死的行動裝置偵測 IIFE：applyViewport 無任何分支（mobile 變數算了沒用）、
          DESIGN_W/isMobileDevice/window.__mobileScaling 全專案零呼叫；唯一實際效果 viewport-fit=cover 直接併入上方 meta。
          （width=1180 手機縮放已於桌機專注決策時移除·本作 desktop-only） -->
@@ -625,6 +625,7 @@
     <style>:root{color-scheme:dark}</style>
     <!-- afk-toggles 必須最先載入：外掛開關中樞（逃生門，自己不可被關；某支外掛壞掉時玩家關掉它就能用原版繼續玩） -->
     <script src="afk-toggles.js?v=46083b74d2"></script>
+    <script src="afk-perfpack.js?v=2b60263e36"></script>
     <!-- afk-banner：非官方轉載橫幅讓位（基礎設施、無開關；不可掛在 afk-mobile 裡，玩家關掉手機版面就會整個頂端被蓋住） -->
     <script src="afk-banner.js?v=29fa2d5746"></script>
     <!-- afk-nobanner：隱藏非官方橫幅（預設關；只藏不刪＝不跟 gameLoop 的重掛打架，確認過才生效） -->
@@ -795,6 +796,7 @@
     <script src="afk-hpbar.js?v=db48528581"></script>
     <script src="afk-title.js?v=de13ad6776"></script>
     <script src="afk-mobimgfix.js?v=bcd82be414"></script>
+    <script src="afk-missingimg.js?v=dd85d74160"></script>
     <script src="afk-relicsell.js?v=f8b59897ec"></script>
     <script src="afk-admin.js?v=6cf480cf60"></script>
     <script src="afk-weapongrowth.js?v=f93694ef01"></script>
@@ -828,6 +830,7 @@
 <script src="afk-hourglass.js?v=b2a5e45e9b"></script>
 <script src="afk-skilltree.js?v=0954ee96ed"></script>
 <script src="afk-hub.js?v=4743a04e62"></script>
+<script src="afk-entrydedup.js?v=6804198730"></script>
 <script src="afk-mainbtns.js?v=b0171a37b4"></script>
 <script src="afk-invfilter.js?v=12177a2f7a"></script>
 <script src="afk-invstable.js?v=5a9b039b2b"></script>
@@ -853,6 +856,7 @@
     <script src="afk-castles.js?v=8b8d687e96"></script>
     <script src="afk-skin.js?v=c11a34bfb9"></script>
 <script src="afk-mainframe.js?v=063d293bc2"></script>
+<script src="afk-perfrender.js?v=908e4c4c57"></script>
     <!-- ═══════════ 加掛版外掛層 END ═══════════ -->
 </body>
 </html>
