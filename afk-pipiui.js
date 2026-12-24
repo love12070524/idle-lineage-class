@@ -139,6 +139,11 @@
     'body.pipi-on.pipi-sheet #pipi-sheet-close{display:block;position:fixed;right:12px;top:calc(16dvh + 10px);z-index:99999;width:44px;height:44px;border-radius:50%;border:1.5px solid #c9a227;background:rgba(12,13,18,.95);color:#ffd24d;font-size:18px;font-weight:800;pointer-events:auto!important;touch-action:manipulation!important}',
     /* 裝備欄不能上下滑/不能關（真機回報）：面板內全部元素放行垂直滑動，道具詳情視窗拉到最上層可滑可關 */
     'body.pipi-on.pipi-sheet #col-right,body.pipi-on.pipi-sheet #col-right *{touch-action:pan-y!important}',
+    /* 3.4.118 真機仍不能滑/不能關：iOS 原生捲動在 fixed sheet 內不可靠，改手動轉發（bindSheetTouch）；
+       圖片拖曳/長按選單/content-visibility 都會在 iOS 搶手勢，一併關掉 */
+    'body.pipi-on.pipi-sheet #col-right img{-webkit-user-drag:none!important;user-drag:none!important}',
+    'body.pipi-on.pipi-sheet #col-right *{-webkit-touch-callout:none!important}',
+    'body.pipi-on.pipi-sheet #col-right .list-item{content-visibility:visible!important}',
     'body.pipi-on #item-modal{z-index:99990!important}',
     'body.pipi-on #item-modal>div{overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y!important;overscroll-behavior:contain;max-height:calc(100dvh - 90px)!important}',
     /* 金幣/鑽石顯示在背包上方 */
@@ -197,8 +202,37 @@
     var close = document.createElement('button');
     close.id = 'pipi-sheet-close';
     close.textContent = '✕';
-    close.onclick = function () { document.body.classList.remove('pipi-sheet'); markNav(null); };
+    var closeSheet = function () { document.body.classList.remove('pipi-sheet'); markNav(null); };
+    close.onclick = closeSheet;
+    /* 真機回報關不掉：click 在 iOS 可能被長按攔截/延遲，touchend 直接關（preventDefault 防重複 click） */
+    close.addEventListener('touchend', function (e) { e.preventDefault(); e.stopPropagation(); closeSheet(); }, { passive: false });
     document.body.appendChild(close);
+
+    /* sheet 手動觸控捲動：iOS fixed 面板原生捲動不可靠（模擬器能滑、真機不能），
+       垂直拖曳直接推 #col-right.scrollTop；拖出位移吞掉後續 click 防誤點列。
+       表單控制項（搜尋框/下拉）不接管，維持原生操作。 */
+    var sheetEl = document.getElementById('col-right');
+    if (sheetEl && !sheetEl.__pipiTouchScroll) {
+      sheetEl.__pipiTouchScroll = true;
+      var sy0 = 0, sTop0 = 0, sMoved = false, sSkip = false;
+      sheetEl.addEventListener('touchstart', function (e) {
+        sSkip = !!(e.target && e.target.closest && e.target.closest('input,select,textarea'));
+        if (sSkip || !e.touches[0]) return;
+        sy0 = e.touches[0].clientY; sTop0 = sheetEl.scrollTop; sMoved = false;
+      }, { passive: true });
+      sheetEl.addEventListener('touchmove', function (e) {
+        if (sSkip || !e.touches[0]) return;
+        var dy = e.touches[0].clientY - sy0;
+        if (Math.abs(dy) > 4) {
+          sMoved = true;
+          sheetEl.scrollTop = sTop0 - dy;
+          if (e.cancelable) e.preventDefault();
+        }
+      }, { passive: false });
+      sheetEl.addEventListener('click', function (e) {
+        if (sMoved) { sMoved = false; e.stopPropagation(); e.preventDefault(); }
+      }, true);
+    }
 
     /* 更多面板：把地圖選單/回村/黑市搬進右欄上方，換地圖入口不遺失 */
     var colRight = document.getElementById('col-right');

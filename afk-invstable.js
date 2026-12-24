@@ -59,7 +59,7 @@ if (typeof window.inventorySortMode === 'function' && !window.inventorySortMode.
 }
 
 function invVisible() {
-  var ids = ['tab-weapons', 'tab-armors', 'tab-items'];
+  var ids = ['tab-weapons', 'tab-armors', 'tab-items', 'tab-equip']; // 裝備分頁也要凍結（真機打怪重建重置捲動）
   for (var i = 0; i < ids.length; i++) {
     var el = document.getElementById(ids[i]);
     if (el && el.offsetParent !== null) return true;
@@ -120,12 +120,15 @@ function restoreAnchor(a) {
 }
 function doRender(orig, thisArg, args) {
   var anchors = [];
-  ['tab-weapons', 'tab-armors', 'tab-items'].forEach(function (id) {
+  ['tab-weapons', 'tab-armors', 'tab-items', 'tab-equip'].forEach(function (id) {
     var p = document.getElementById(id);
     if (p) { var a = anchorOf(p); if (a) anchors.push(a); }
   });
+  var sheet = document.getElementById('col-right');
+  var sheetTop = sheet ? sheet.scrollTop : 0;
   var r = orig.apply(thisArg, args);
   anchors.forEach(restoreAnchor);
+  if (sheet && sheet.scrollTop !== sheetTop) sheet.scrollTop = sheetTop; // pipi sheet 實際捲動容器
   return r;
 }
 function scheduleFlush(orig) {
@@ -145,7 +148,7 @@ function refreshCounts() {
     if (typeof player === 'undefined' || !player || !player.inv) return;
     var byUid = {};
     player.inv.forEach(function (it) { byUid[String(it.uid)] = it; });
-    document.querySelectorAll('#tab-weapons .list-item, #tab-armors .list-item, #tab-items .list-item').forEach(function (el) {
+    document.querySelectorAll('#tab-weapons .list-item, #tab-armors .list-item, #tab-items .list-item, #tab-equip .list-item').forEach(function (el) {
       var it = byUid[String(el.getAttribute('data-tip-uid'))];
       if (!it) return;
       var nameSpan = el.querySelector('.classic-name-box > span');
@@ -167,7 +170,7 @@ function init() {
   document.addEventListener('touchstart', function () { lastTouchAt = Date.now(); }, { passive: true, capture: true });
   document.addEventListener('scroll', function (e) {
     var t = e.target;
-    if (t && t.closest && t.closest('#tab-weapons,#tab-armors,#tab-items')) { lastScrollAt = Date.now(); hideTip(); }
+    if (t && t.closest && t.closest('#tab-weapons,#tab-armors,#tab-items,#tab-equip,#col-right')) { lastScrollAt = Date.now(); hideTip(); }
   }, true);
   document.addEventListener('touchmove', function () { hideTip(); }, { passive: true, capture: true });
 
@@ -175,7 +178,7 @@ function init() {
   // 這裡先把外觀翻過來，使用者立刻看得到自己勾了什麼。
   document.addEventListener('click', function (e) {
     if (!quickActive()) return;
-    var row = e.target && e.target.closest ? e.target.closest('#tab-weapons .list-item, #tab-armors .list-item, #tab-items .list-item') : null;
+    var row = e.target && e.target.closest ? e.target.closest('#tab-weapons .list-item, #tab-armors .list-item, #tab-items .list-item, #tab-equip .list-item') : null;
     if (!row) return;
     var cb = row.querySelector('input[type="checkbox"]');
     if (!cb) return;
