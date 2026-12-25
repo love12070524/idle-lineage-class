@@ -144,11 +144,18 @@
     'body.pipi-on.pipi-sheet #col-right img{-webkit-user-drag:none!important;user-drag:none!important}',
     'body.pipi-on.pipi-sheet #col-right *{-webkit-touch-callout:none!important}',
     'body.pipi-on.pipi-sheet #col-right .list-item{content-visibility:visible!important}',
-    'body.pipi-on #item-modal{z-index:99990!important}',
-    'body.pipi-on #item-modal>div{overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y!important;overscroll-behavior:contain;max-height:calc(100dvh - 90px)!important}',
+    'body.pipi-on #item-modal{z-index:99990!important;max-width:calc(100vw - 16px)!important;flex-direction:column!important;gap:8px!important}',
+    'body.pipi-on #item-modal>div{overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y!important;overscroll-behavior:contain;max-height:calc(100dvh - 90px)!important;min-width:0!important;width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;box-sizing:border-box!important}',
+    /* 內文圖 28px（小帆選 C）：詳情標題圖與比對卡圖都夾 28px，不超出手機屏 */
+    'body.pipi-on #item-modal img{width:28px!important;height:28px!important;max-width:28px!important;max-height:28px!important;object-fit:contain!important;flex:0 0 auto}',
+    /* 武器/防具/道具三格切換（背包上方同一處） */
+    '#pipi-bag-tabs{display:none;gap:8px;padding:2px 2px 8px}',
+    'body.pipi-on.pipi-sheet[data-pipi-tab="items"] #pipi-bag-tabs,body.pipi-on.pipi-sheet[data-pipi-tab="weapons"] #pipi-bag-tabs,body.pipi-on.pipi-sheet[data-pipi-tab="armors"] #pipi-bag-tabs{display:flex}',
+    '#pipi-bag-tabs button{flex:1;min-height:42px;border-radius:10px;border:1.5px solid #8a6d1f;background:rgba(20,16,8,.92);color:#d8c690;font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation!important}',
+    '#pipi-bag-tabs button.on{border-color:#ffd24d;color:#ffd24d;background:rgba(60,44,8,.95)}',
     /* 金幣/鑽石顯示在背包上方 */
     '#pipi-bag-currency{display:none;gap:8px;padding:2px 2px 8px}',
-    'body.pipi-on.pipi-sheet[data-pipi-tab="items"] #pipi-bag-currency{display:flex}',
+    'body.pipi-on.pipi-sheet[data-pipi-tab="items"] #pipi-bag-currency,body.pipi-on.pipi-sheet[data-pipi-tab="weapons"] #pipi-bag-currency,body.pipi-on.pipi-sheet[data-pipi-tab="armors"] #pipi-bag-currency{display:flex}',
     '#pipi-bag-currency .pipi-coin{flex:1;padding:7px 12px;background:rgba(10,11,16,.88);border:1.5px solid #c9a227;border-radius:999px;color:#fff;font-weight:800;font-size:14px;text-align:center;text-shadow:0 1px 2px #000}',
     '#pipi-bag-currency .pipi-coin b{color:#ffd24d}#pipi-bag-currency .pipi-gem{color:#7dd3fc}',
     '#pipi-more-controls{display:none;flex-wrap:wrap;gap:8px;padding:8px 2px}',
@@ -250,6 +257,27 @@
         '<div class="pipi-coin"><span class="pipi-gem">◆</span> 惡搞幣 <span id="pipi-dia">0</span></div>';
       var tcp = document.getElementById('tab-content-panel');
       if (tcp) colRight.insertBefore(bagCur, tcp); else colRight.appendChild(bagCur);
+      /* 武器/防具選項改到道具同一處：背包上方三格切換 */
+      var bagTabs = document.createElement('div');
+      bagTabs.id = 'pipi-bag-tabs';
+      bagTabs.innerHTML = '<button type="button" data-bag-tab="weapons">武器</button>' +
+        '<button type="button" data-bag-tab="armors">防具</button>' +
+        '<button type="button" data-bag-tab="items">道具</button>';
+      if (tcp) colRight.insertBefore(bagTabs, tcp); else colRight.appendChild(bagTabs);
+      bagTabs.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var tab = b.getAttribute('data-bag-tab');
+          document.body.setAttribute('data-pipi-tab', tab);
+          bagTabs.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+          try {
+            var target = null;
+            document.querySelectorAll('#col-right .tab-bar button').forEach(function (x) {
+              if ((x.getAttribute('onclick') || '').indexOf("'" + tab + "'") >= 0) target = x;
+            });
+            if (target && typeof switchTab === 'function') switchTab(tab, target);
+          } catch (e) {}
+        });
+      });
     }
 
     /* 工具面板內的分頁鈕（裝備/武器/防具…）：點了要把內容區顯示出來，否則裝備欄不見 */
@@ -274,6 +302,9 @@
           btns.forEach(function (x) { if ((x.getAttribute('onclick') || '').indexOf("'" + tab + "'") >= 0) target = x; });
           if (target && typeof switchTab === 'function') switchTab(tab, target);
         } catch (e) {}
+        document.querySelectorAll('#pipi-bag-tabs button').forEach(function (x) {
+          x.classList.toggle('on', x.getAttribute('data-bag-tab') === tab);
+        });
       };
     });
   }
