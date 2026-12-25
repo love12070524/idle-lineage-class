@@ -5,7 +5,9 @@
    背景：依地圖變背景——沿用核心 applyAreaBackground 套在 #battle-view 的
    assets/area 場景圖，疊等角石磚地紋+斷柱+暗角層；依地圖名主題變色
    （地城/塔=灰黑石磚斷柱、森林=綠、沙漠=沙黃、雪原=冰藍、火山=熔紅、海=深藍）。
-   角色/怪物比例縮小，只顯示真怪（3~5 隻照常可點選目標），不放裝飾假怪。 */
+   角色/怪物比例縮小，只顯示真怪（3~5 隻照常可點選目標），不放裝飾假怪。
+   效能：HUD DOM 快取+值有變才寫入、惡搞幣/頭像/聊天降頻、背景只在換圖時同步、
+   背景圖只解碼一次（關核心同圖 background）、進遊戲且手機寬度才建 HUD（載入不佔）。 */
 (function () {
   'use strict';
 
@@ -39,13 +41,17 @@
     return n.toLocaleString();
   }
 
+  var _diaRaw = null, _diaVal = 0;
   function diamonds() {
     try {
       var raw = localStorage.getItem('fb5_pandora_relic_market_v1');
-      if (!raw) return 0;
+      if (raw === _diaRaw) return _diaVal;
+      _diaRaw = raw;
+      if (!raw) { _diaVal = 0; return 0; }
       var st = JSON.parse(typeof _saveUnwrap === 'function' ? _saveUnwrap(raw) : raw);
-      return st.diamonds || 0;
-    } catch (e) { return 0; }
+      _diaVal = st.diamonds || 0;
+      return _diaVal;
+    } catch (e) { return _diaVal; }
   }
 
   var CSS = [
@@ -119,7 +125,7 @@
     '#pipi-pname{flex:0 0 auto;color:#ffe9a8;font-weight:800;font-size:11px;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#pipi-pname .pipi-lv{color:#ffd24d;font-size:11px;margin-right:5px}',
     '.pipi-bar{position:relative;flex:1;height:11px;margin-top:0;background:#14161c;border:1px solid rgba(255,255,255,.22);border-radius:999px;overflow:hidden}',
-    '.pipi-bar>i{position:absolute;inset:0;width:100%;border-radius:999px;transition:width .25s}',
+    '.pipi-bar>i{position:absolute;inset:0;width:100%;border-radius:999px;transform-origin:left center;transform:scaleX(1);transition:transform .25s}',
     '#pipi-hp>i{background:linear-gradient(90deg,#b91c1c,#ef4444,#fca5a5)}',
     '#pipi-mp>i{background:linear-gradient(90deg,#1d4ed8,#3b82f6,#93c5fd)}',
     '.pipi-bar>span{position:absolute;inset:0;color:#fff;font-size:9px;font-weight:800;line-height:11px;text-align:center;text-shadow:0 1px 2px #000}',
@@ -129,8 +135,7 @@
     /* 底部導覽（無技能列） */
     '#pipi-nav{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;background:linear-gradient(rgba(24,20,10,.94),rgba(8,7,5,.98));border-top:1.5px solid #c9a227;pointer-events:auto;padding-bottom:env(safe-area-inset-bottom)}',
     '#pipi-nav button{flex:1;background:none;border:none;color:#d8c690;font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}',
-    '#pipi-nav button .pipi-nico{font-size:21px;line-height:1;filter:drop-shadow(0 2px 3px #000)}',
-    '#pipi-nav button.on{color:#ffd24d;text-shadow:0 0 10px rgba(255,190,40,.75)}',
+    '#pipi-nav button .pipi-nico{font-size:21px;line-height:1;text-shadow:0 0 10px rgba(255,190,40,.75)}',
     /* 底部彈出面板：沿用原右欄分頁 */
     'body.pipi-on #col-right{display:none!important}',
     'body.pipi-on.pipi-sheet #col-right{display:flex!important;flex-direction:column!important;position:fixed!important;left:0;right:0;bottom:72px;top:16dvh;width:100%!important;z-index:45;background:rgba(10,12,18,.97);border-top:2px solid #c9a227;border-radius:18px 18px 0 0;padding:10px;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}',
@@ -169,29 +174,34 @@
     '}'
   ].join('\n');
 
+  var els = null, navBtns = [], moreBuilt = false;
   function build() {
     var oldDecor = document.getElementById('pipi-decor');
     if (oldDecor) oldDecor.remove();
-    if (document.getElementById('pipi-hud')) return;
+    if (els) return;
     var st = document.createElement('style');
     st.id = 'afk-pipiui-style';
     st.textContent = CSS;
     document.head.appendChild(st);
 
     var bv = document.getElementById('battle-view');
+    var bg = null, bgImg = null;
     if (bv) {
-      var bg = document.createElement('div');
+      bg = document.createElement('div');
       bg.id = 'pipi-bg';
       bg.setAttribute('data-theme', 'dungeon');
-      bg.innerHTML = '<img class="pipi-bgimg" alt=""><div class="pipi-tiles"></div><div class="pipi-pillar pipi-pillar-l"></div><div class="pipi-pillar pipi-pillar-r"></div><div class="pipi-shade"></div>';
+      bg.innerHTML = '<img class="pipi-bgimg" alt="" decoding="async"><div class="pipi-tiles"></div><div class="pipi-pillar pipi-pillar-l"></div><div class="pipi-pillar pipi-pillar-r"></div><div class="pipi-shade"></div>';
       bv.insertBefore(bg, bv.firstChild);
-
+      bgImg = bg.querySelector('.pipi-bgimg');
+      bgImg.onerror = function () {
+        if (!bgImg.dataset.fb) { bgImg.dataset.fb = '1'; bgImg.src = 'assets/area/1920x1080/地監.jpg'; }
+      };
     }
 
     var hud = document.createElement('div');
     hud.id = 'pipi-hud';
     hud.innerHTML =
-      '<div id="pipi-player"><div id="pipi-avatar"><img alt=""></div><div id="pipi-pinfo">' +
+      '<div id="pipi-player"><div id="pipi-avatar"><img alt="" decoding="async"></div><div id="pipi-pinfo">' +
       '<div id="pipi-pname"><span class="pipi-lv">Lv.1</span><span class="pipi-nm"></span></div>' +
       '<div class="pipi-bar" id="pipi-hp"><i></i><span></span></div>' +
       '<div class="pipi-bar" id="pipi-mp"><i></i><span></span></div>' +
@@ -213,7 +223,25 @@
     close.onclick = closeSheet;
     /* 真機回報關不掉：click 在 iOS 可能被長按攔截/延遲，touchend 直接關（preventDefault 防重複 click） */
     close.addEventListener('touchend', function (e) { e.preventDefault(); e.stopPropagation(); closeSheet(); }, { passive: false });
-    document.body.appendChild(close);
+    document.body.appendChild(close); els = {
+      bv: bv, bg: bg, bgImg: bgImg,
+      nm: hud.querySelector('#pipi-pname .pipi-nm'),
+      lv: hud.querySelector('#pipi-pname .pipi-lv'),
+      hpBar: hud.querySelector('#pipi-hp i'), hpTxt: hud.querySelector('#pipi-hp span'),
+      mpBar: hud.querySelector('#pipi-mp i'), mpTxt: hud.querySelector('#pipi-mp span'),
+      expBar: hud.querySelector('#pipi-exp i'),
+      gold: hud.querySelector('#pipi-gold'), dia: hud.querySelector('#pipi-dia'),
+      avatar: hud.querySelector('#pipi-avatar img'),
+      mapName: hud.querySelector('#pipi-mapname'),
+      huntTxt: hud.querySelector('#pipi-hunt-txt'),
+      huntFill: hud.querySelector('#pipi-hunt-fill'),
+      chat: hud.querySelector('#pipi-chat'),
+      expSrc: document.getElementById('bar-exp'),
+      nameSrc: document.getElementById('st-class'),
+      log: document.getElementById('combat-log')
+    };
+    navBtns = Array.prototype.slice.call(hud.querySelectorAll('#pipi-nav button'));
+
 
     /* sheet 手動觸控捲動：iOS fixed 面板原生捲動不可靠（模擬器能滑、真機不能），
        垂直拖曳直接推 #col-right.scrollTop；拖出位移吞掉後續 click 防誤點列。
@@ -293,6 +321,7 @@
         var tab = b.getAttribute('data-tab');
         var was = document.body.classList.contains('pipi-sheet') && b.classList.contains('on');
         if (was) { document.body.classList.remove('pipi-sheet'); markNav(null); return; }
+        buildMore();
         document.body.classList.add('pipi-sheet');
         document.body.setAttribute('data-pipi-tab', tab);
         markNav(b);
@@ -309,98 +338,133 @@
     });
   }
 
-  function markNav(active) {
-    document.querySelectorAll('#pipi-nav button').forEach(function (b) {
-      b.classList.toggle('on', b === active);
+  /* 更多面板延到第一次開面板才搬 DOM，載入/進遊戲不佔 */
+  function buildMore() {
+    if (moreBuilt || document.getElementById('pipi-more-controls')) { moreBuilt = true; return; }
+    moreBuilt = true;
+    var colRight = document.getElementById('col-right');
+    if (!colRight) return;
+    var more = document.createElement('div');
+    more.id = 'pipi-more-controls';
+    ['map-category', 'map-select', 'btn-return-town', 'btn-pandora-shortcut', 'btn-teleport', 'btn-revive', 'btn-revive-inplace'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) more.appendChild(el);
     });
+    colRight.insertBefore(more, colRight.firstChild);
   }
 
-  var lastMap = '';
+  function markNav(active) {
+    navBtns.forEach(function (b) { b.classList.toggle('on', b === active); });
+  }
+
+  /* 值有變才寫 DOM，避免每 tick 觸發 layout/paint */
+  var last = {};
+  function setText(key, el, val) {
+    if (el && last[key] !== val) { last[key] = val; el.textContent = val; }
+  }
+  function setBar(key, el, frac) {
+    var v = Math.round(Math.max(0, Math.min(1, frac)) * 200) / 200;
+    if (el && last[key] !== v) { last[key] = v; el.style.transform = 'scaleX(' + v + ')'; }
+  }
+
+  var mq = window.matchMedia('(max-width:900px)');
+  var wasOn = false, tickN = 0, lastMapId = null, lastBgInline = null, lastChatNode = null;
   function tick() {
     try {
+      if (document.hidden) return;
       var gs = document.getElementById('game-screen');
-      var on = !!(gs && !gs.classList.contains('hidden'));
-      document.body.classList.toggle('pipi-on', on);
-      if (on && window.matchMedia && window.matchMedia('(max-width:900px)').matches) window.__vfxOff = true;
-      var modalOpen = false;
-      try {
-        var ww = document.getElementById('warehouse-window');
-        var ew = document.getElementById('equipment-window');
-        modalOpen = !!((ww && !ww.classList.contains('hidden')) || (ew && !ew.classList.contains('hidden')));
-      } catch (e) {}
-      document.body.classList.toggle('pipi-modal', modalOpen);
-      if (!on) { document.body.classList.remove('pipi-sheet'); return; }
+      var on = !!(mq.matches && gs && !gs.classList.contains('hidden'));
+      if (on !== wasOn) {
+        wasOn = on;
+        document.body.classList.toggle('pipi-on', on);
+        if (!on) document.body.classList.remove('pipi-sheet');
+      }
+      if (!on) return;
       build();
+      tickN++;
+      var slow = (tickN % 8 === 1); /* 約每 4 秒：聊天強制刷新 */
+      var medium = (tickN % 2 === 1); /* 約每 1 秒：惡搞幣/頭像/名字 */
 
       var p = (typeof player !== 'undefined') ? player : null;
       if (p) {
-        var nm = document.querySelector('#pipi-pname .pipi-nm');
-        var lv = document.querySelector('#pipi-pname .pipi-lv');
-        var nameEl = document.getElementById('st-class');
-        if (nm) nm.textContent = (nameEl && nameEl.textContent.trim()) || p.name || '';
-        if (lv) lv.textContent = 'Lv.' + (p.lv || 1);
+        setText('lv', els.lv, 'Lv.' + (p.lv || 1));
         var hp = Math.max(0, p.hp || 0), mhp = Math.max(1, p.mhp || 1);
         var mp = Math.max(0, p.mp || 0), mmp = Math.max(1, p.mmp || 1);
-        var hpBar = document.querySelector('#pipi-hp i'), hpTxt = document.querySelector('#pipi-hp span');
-        var mpBar = document.querySelector('#pipi-mp i'), mpTxt = document.querySelector('#pipi-mp span');
-        if (hpBar) hpBar.style.width = Math.min(100, hp / mhp * 100) + '%';
-        if (hpTxt) hpTxt.textContent = 'HP ' + Math.floor(hp).toLocaleString() + ' / ' + Math.floor(mhp).toLocaleString();
-        if (mpBar) mpBar.style.width = Math.min(100, mp / mmp * 100) + '%';
-        if (mpTxt) mpTxt.textContent = 'MP ' + Math.floor(mp).toLocaleString() + ' / ' + Math.floor(mmp).toLocaleString();
-        var expEl = document.getElementById('bar-exp');
-        var expBar = document.querySelector('#pipi-exp i');
-        if (expBar && expEl) expBar.style.width = expEl.style.width || '0%';
-        var gold = document.getElementById('pipi-gold');
-        if (gold) gold.textContent = fmt(p.gold);
-        var dia = document.getElementById('pipi-dia');
-        if (dia) {
-          var dn = 0;
-          try { dn = (typeof pandoraGetSharedDiamonds === 'function') ? pandoraGetSharedDiamonds() : diamonds(); } catch (e) { dn = diamonds(); }
-          dia.textContent = Math.floor(Number(dn) || 0).toLocaleString();
+        setBar('hp', els.hpBar, hp / mhp);
+        setBar('mp', els.mpBar, mp / mmp);
+        setText('hpTxt', els.hpTxt, 'HP ' + Math.floor(hp).toLocaleString() + ' / ' + Math.floor(mhp).toLocaleString());
+        setText('mpTxt', els.mpTxt, 'MP ' + Math.floor(mp).toLocaleString() + ' / ' + Math.floor(mmp).toLocaleString());
+        if (els.expSrc && !els.expSrc.isConnected) els.expSrc = document.getElementById('bar-exp');
+        if (els.expSrc) {
+          var ew = parseFloat(els.expSrc.style.width) || 0;
+          setBar('exp', els.expBar, ew / 100);
         }
-        var av = document.querySelector('#pipi-avatar img');
-        if (av && nameEl) {
-          var clsName = nameEl.textContent.trim().split(/[\s·]/)[0];
-          if (clsName && av.dataset.cls !== clsName) {
-            av.dataset.cls = clsName;
-            av.src = 'assets/classanim/' + clsName + 'F/unarmed_idle_0.png';
+        setText('gold', els.gold, fmt(p.gold));
+        if (medium) {
+          setText('dia', els.dia, fmt(window.pandoraGetSharedDiamonds ? window.pandoraGetSharedDiamonds() : diamonds()));
+          if (els.nameSrc && !els.nameSrc.isConnected) els.nameSrc = document.getElementById('st-class');
+          setText('nm', els.nm, (els.nameSrc && els.nameSrc.textContent.trim()) || p.name || '');
+          var sprite = document.querySelector('#player-morph-sprite .pm-body');
+          if (sprite && sprite.src) {
+            /* 頭像只在換形態時換圖，不跟著 idle 幀一直重解碼 */
+            var morphKey = sprite.src.replace(/\/[^\/]*$/, '');
+            if (last.morph !== morphKey) { last.morph = morphKey; els.avatar.src = sprite.src; }
           }
         }
       }
 
-      /* 傭兵只顯示前三隻（置中一排），其餘隱藏角色圖、功能效果不動 */
-      try {
-        var sps = document.querySelectorAll('#battle-view .party-sprite');
-        sps.forEach(function (el, i) {
-          el.classList.toggle('pipi-merc-hide', i >= 3);
-          el.classList.toggle('pipi-merc-0', i === 0);
-          el.classList.toggle('pipi-merc-1', i === 1);
-          el.classList.toggle('pipi-merc-2', i === 2);
-        });
-      } catch (e) {}
-
-      var mn = mapName();
-      var mapEl = document.getElementById('pipi-mapname');
-      if (mapEl) mapEl.textContent = mn;
-      if (mn !== lastMap) {
-        lastMap = mn;
-        var bg = document.getElementById('pipi-bg');
-        if (bg) bg.setAttribute('data-theme', themeOf(mn));
-      }
-      try {
-        var bv2 = document.getElementById('battle-view');
-        var bgImg = document.querySelector('#pipi-bg .pipi-bgimg');
-        if (bv2 && bgImg) {
-          if (!bv2.style.backgroundImage && typeof applyAreaBackground === 'function') applyAreaBackground();
-          var m = /url\(["']?([^"')]+)["']?\)/.exec(bv2.style.backgroundImage || '');
+      /* 地圖/背景：id 或核心 inline 背景有變才同步 */
+      var mapId = '';
+      try { if (typeof mapState !== 'undefined') mapId = mapState.current || ''; } catch (e) {}
+      var bgInline = els.bv ? (els.bv.style.backgroundImage || '') : '';
+      if (mapId !== lastMapId || bgInline !== lastBgInline) {
+        var mapChanged = mapId !== lastMapId;
+        lastMapId = mapId; lastBgInline = bgInline;
+        if (mapChanged) {
+          var mn = mapName();
+          setText('map', els.mapName, mn);
+          if (els.bg) els.bg.setAttribute('data-theme', themeOf(mn));
+          setText('hunt', els.huntTxt, '擊殺' + (mn || '此地') + '怪物');
+        }
+        if (els.bv && els.bgImg) {
+          if (!bgInline && typeof applyAreaBackground === 'function') {
+            try { applyAreaBackground(); } catch (e) {}
+            bgInline = els.bv.style.backgroundImage || '';
+            lastBgInline = bgInline;
+          }
+          var m = /url\(["']?([^"')]+)["']?\)/.exec(bgInline);
           var src = m ? m[1] : 'assets/area/1920x1080/地監.jpg';
-          if (bgImg.getAttribute('src') !== src) bgImg.src = src;
-          bgImg.onerror = function () { if (!bgImg.dataset.fb) { bgImg.dataset.fb = '1'; bgImg.src = 'assets/area/地監.jpg'; } };
+          if (els.bgImg.getAttribute('src') !== src) {
+            delete els.bgImg.dataset.fb;
+            els.bgImg.src = src;
+          }
+        }
+      }
+
+      var alive = 0, total = 0;
+      try {
+        if (typeof mapState !== 'undefined' && mapState.mobs) {
+          total = mapState.mobs.length;
+          for (var i = 0; i < total; i++) if (mapState.mobs[i] && mapState.mobs[i].curHp > 0) alive++;
         }
       } catch (e) {}
+      var huntPct = total ? Math.round((total - alive) / total * 100) : 0;
+      if (last.huntPct !== huntPct) {
+        last.huntPct = huntPct;
+        els.huntFill && (els.huntFill.style.width = huntPct) + '%';
+      }
 
+      /* 聊天：log 最後一筆有變（或慢 tick）才重組 innerHTML */
+      if (els.log && !els.log.isConnected) els.log = document.getElementById('combat-log');
+      if (els.log && (slow || els.log.lastElementChild !== lastChatNode)) {
+        lastChatNode = els.log.lastElementChild;
+        var lines = Array.prototype.slice.call(els.log.children, -3);
+        var html = lines.map(function (x) { return x.innerHTML; }).join('<br>');
+        if (last.chat !== html) { last.chat = html; els.chat && (els.chat.innerHTML = html); }
+      }
     } catch (e) {}
   }
+
 
   /* lag 修復（手機版）：量測證實特效層（濺血/法術粒子/擊殺粒子 DOM churn）是主因，
      關特效省約 27% 主執行緒。保留傷害數字、每 250ms 最多 6 個限流。 */
@@ -441,7 +505,8 @@
     perfFix();
     build();
     tick();
-    setInterval(tick, 600);
+    setInterval(tick, 500);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
     console.log('[AFK-pipiui] hooks OK — 皮皮風直式畫面已啟用（無技能列）。');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
